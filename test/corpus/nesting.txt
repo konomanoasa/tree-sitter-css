@@ -1,0 +1,234 @@
+==================
+Declarations surrounding a type-prefixed nested rule retain source order
+==================
+a { color: red; p:hover {} color: blue }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (identifier (identifier_content))))
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (identifier (identifier_content)))
+                (pseudo_class_selector
+                  (identifier (identifier_content)))))))
+        (block))
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (identifier (identifier_content)))))))
+
+==================
+Explicit nesting selector and leading combinator own separate nested rules
+==================
+a { &:hover {} > p {} }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (nesting_selector)
+                (pseudo_class_selector
+                  (identifier (identifier_content)))))))
+        (block))
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (combinator)
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (identifier (identifier_content)))))))
+        (block)))))
+
+==================
+Nested group rules keep declarations and relative selectors
+==================
+a { @media screen { color: red; & {} } }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (at_rule
+        (at_keyword (identifier_content))
+        (at_rule_prelude
+          (identifier (identifier_content)))
+        (block
+          (declaration
+            (identifier (identifier_content))
+            (declaration_value
+              (identifier (identifier_content))))
+          (style_rule
+            (relative_selector_list
+              (relative_selector
+                (complex_selector
+                  (compound_selector
+                    (nesting_selector)))))
+            (block)))))))
+
+==================
+Top-level group rules contain full style selectors
+==================
+@supports (a:b) { p:hover {} }
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword (identifier_content))
+    (at_rule_prelude
+      (simple_block
+        (identifier (identifier_content))
+        (identifier (identifier_content))))
+    (block
+      (style_rule
+        (selector_list
+          (complex_selector
+            (compound_selector
+              (type_selector
+                (identifier (identifier_content)))
+              (pseudo_class_selector
+                (identifier (identifier_content))))))
+        (block)))))
+
+==================
+Custom property block value and dashed type selector remain distinct
+==================
+a { --x: hover {}; --y {} }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (identifier (identifier_content))
+          (simple_block)))
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (identifier (identifier_content)))))))
+        (block)))))
+
+==================
+Layout around a colon keeps a lone curly block inside the declaration value
+==================
+a { x : { y:z } ; p :hover {} }
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    body: (block
+      (declaration
+        name: (identifier (identifier_content))
+        value: (declaration_value (simple_block (identifier (identifier_content)) (identifier (identifier_content)))))
+      (style_rule
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector (type_selector name: (identifier (identifier_content))))
+              (descendant_combinator)
+              (compound_selector (pseudo_class_selector name: (identifier (identifier_content)))))))
+        body: (block)))))
+
+==================
+An adjacent class and namespace bar start a nested rule and the next declaration stays outside
+==================
+a{ns|p.x{v:1}w:0}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list (relative_selector (complex_selector
+          (compound_selector (type_selector (namespace_prefix (identifier (identifier_content))) name: (identifier (identifier_content)))
+            (class_selector name: (identifier (identifier_content)))))))
+        body: (block (declaration name: (identifier (identifier_content)) value: (declaration_value (number)))))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (number))))))
+
+==================
+A missing pseudo name owns its colon while a custom property keeps the same block inside its value
+==================
+a{p:#x{}y:0;--p:#x{}y:0}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list (relative_selector (complex_selector (compound_selector
+          (type_selector name: (identifier (identifier_content)))
+          (pseudo_class_selector issue: (syntax_issue (invalid_syntax (missing_identifier))))
+          (id_selector name: (hash (identifier_content)))))))
+        body: (block))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (number)))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (hash (identifier_content)) (simple_block) (identifier (identifier_content)) (number))))))
+
+==================
+An unknown at-rule interrupts style nesting for a media rule while its outer sibling stays a declaration
+==================
+a{@media all{color:red}@unknown{@media all{color:red}}width:0}
+
+---
+
+(stylesheet (style_rule
+  selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+  body: (block
+    (at_rule name: (at_keyword (identifier_content)) prelude: (at_rule_prelude (identifier (identifier_content)))
+      body: (block (declaration name: (identifier (identifier_content)) value: (declaration_value (identifier (identifier_content))))))
+    (at_rule name: (at_keyword (identifier_content)) body: (block
+      (at_rule name: (at_keyword (identifier_content)) prelude: (at_rule_prelude (identifier (identifier_content))) body: (block
+        (style_rule selector: (selector_list (complex_selector (compound_selector
+          (type_selector name: (identifier (identifier_content))) (pseudo_class_selector name: (identifier (identifier_content))))))
+          issue: (syntax_issue (invalid_syntax (missing_rule_block))))))))
+    (declaration name: (identifier (identifier_content)) value: (declaration_value (number))))))

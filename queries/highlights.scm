@@ -1,0 +1,218 @@
+([
+  (identifier
+    (identifier_content) @string.special.symbol)
+  (hash
+    [
+      "#"
+      (identifier_content)
+    ] @string.special.symbol)
+]
+  (#not-eq? @string.special.symbol ""))
+
+([
+  (number)
+  (unicode_range)
+] @number
+  (#not-eq? @number ""))
+
+([
+  (function_token
+    name: (identifier
+      (identifier_content) @function.call))
+  (url_start
+    name: (identifier
+      (identifier_content) @function.call))
+]
+  (#not-eq? @function.call ""))
+
+([
+  (string_content)
+  "\""
+  "'"
+] @string
+  (#not-eq? @string ""))
+
+((url_content) @string.special.url
+  (#not-eq? @string.special.url ""))
+
+((escape) @string.escape
+  (#not-eq? @string.escape ""))
+
+([
+  (comment_content)
+  "/*"
+  "*/"
+] @comment
+  (#not-eq? @comment ""))
+
+([
+  "("
+  ")"
+  "["
+  "]"
+  "{"
+  "}"
+] @punctuation.bracket
+  (#not-eq? @punctuation.bracket ""))
+
+([
+  ":"
+  ","
+  ";"
+] @punctuation.delimiter
+  (#not-eq? @punctuation.delimiter ""))
+
+((class_selector
+  "." @punctuation.delimiter)
+  (#not-eq? @punctuation.delimiter ""))
+
+((namespace_prefix
+  "|" @punctuation.delimiter)
+  (#not-eq? @punctuation.delimiter ""))
+
+((dimension
+  unit: (identifier
+    (identifier_content) @type))
+  (#not-eq? @type ""))
+
+((percentage
+  "%" @punctuation.special)
+  (#not-eq? @punctuation.special ""))
+
+((function
+  reference: (identifier
+    (identifier_content) @variable))
+  (#not-eq? @variable ""))
+
+((type_selector
+  name: [
+    (identifier
+      (identifier_content) @tag)
+    "*" @tag
+  ])
+  (#not-eq? @tag ""))
+
+((namespace_prefix
+  [
+    (identifier
+      (identifier_content) @module)
+    "*" @module
+  ])
+  (#not-eq? @module ""))
+
+((class_selector
+  name: (identifier
+    (identifier_content) @type))
+  (#not-eq? @type ""))
+
+((id_selector
+  name: (hash
+    [
+      "#"
+      (identifier_content)
+    ] @label))
+  (#not-eq? @label ""))
+
+((invalid_id_hash
+  (hash
+    [
+      "#"
+      (identifier_content)
+    ] @label))
+  (#not-eq? @label ""))
+
+((pseudo_class_selector
+  name: [
+    (identifier
+      (identifier_content) @attribute)
+    (function_token
+      name: (identifier
+        (identifier_content) @attribute))
+  ])
+  (#not-eq? @attribute ""))
+
+((pseudo_element_selector
+  name: (identifier
+    (identifier_content) @attribute))
+  (#not-eq? @attribute ""))
+
+((nested_has
+  (function_token
+    name: (identifier
+      (identifier_content) @attribute)))
+  (#not-eq? @attribute ""))
+
+([
+  (pseudo_class_selector
+    (function
+      name: (function_token
+        name: (identifier
+          (identifier_content) @attribute))))
+  (pseudo_element_selector
+    (function
+      name: (function_token
+        name: (identifier
+          (identifier_content) @attribute))))
+]
+  (#not-eq? @attribute ""))
+
+((attribute_selector
+  name: (identifier
+    (identifier_content) @tag.attribute))
+  (#not-eq? @tag.attribute ""))
+
+((attribute_selector
+  modifier: (identifier
+    (identifier_content) @keyword.modifier))
+  (#not-eq? @keyword.modifier ""))
+
+((combinator
+  [
+    ">"
+    "+"
+    "~"
+    "|"
+  ] @operator)
+  (#not-eq? @operator ""))
+
+((attribute_matcher
+  [
+    "~"
+    "|"
+    "^"
+    "$"
+    "*"
+    "="
+  ] @operator)
+  (#not-eq? @operator ""))
+
+((nesting_selector) @variable.builtin
+  (#not-eq? @variable.builtin ""))
+
+((declaration
+  name: (identifier
+    (identifier_content) @property))
+  (#not-eq? @property ""))
+
+((at_rule
+  name: (at_keyword
+    [
+      "@"
+      (identifier_content)
+    ] @keyword.directive))
+  (#not-eq? @keyword.directive ""))
+
+((important
+  "!" @punctuation.special)
+  (#not-eq? @punctuation.special ""))
+
+((important
+  name: (identifier
+    (identifier_content) @keyword.modifier))
+  (#not-eq? @keyword.modifier ""))
+
+([
+  "<!--"
+  "-->"
+] @punctuation.special
+  (#not-eq? @punctuation.special ""))
