@@ -119,6 +119,26 @@ test("escaped names, function brackets, units and var references have exact capt
   );
 });
 
+test("leading numeric signs are operators and exponent signs keep the number capture", () => {
+  assert.deepEqual(captures("a{x:-1.5e+2px +.3E-4%}").slice(4, -1), [
+    ["-", "operator"],
+    ["1", "number"],
+    [".", "number"],
+    ["5", "number"],
+    ["e", "number"],
+    ["+", "number"],
+    ["2", "number"],
+    ["px", "type"],
+    ["+", "operator"],
+    [".", "number"],
+    ["3", "number"],
+    ["E", "number"],
+    ["-", "number"],
+    ["4", "number"],
+    ["%", "punctuation.special"],
+  ]);
+});
+
 test("the CLI accepts the configured CSS highlight captures", () => {
   const result = runTreeSitter(
     ["highlight", "--check", "--quiet", "--grammar-path", "."],

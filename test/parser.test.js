@@ -24,8 +24,9 @@ for (const { name, source, nodeType, count } of [
     assert.equal(root.hasError, false);
     assert.equal(root.descendantsOfType("syntax_issue").length, 0);
     assert.equal(root.descendantsOfType(nodeType).length, count);
-    const value = root.namedDescendantForIndex(source.indexOf("0"));
-    assert.equal(value.type, "number");
+    const start = source.indexOf("0");
+    const value = root.namedDescendantForIndex(start, start + 1);
+    assert.equal(value.type, "number_digits");
     assert.equal(value.text, "0");
   });
 }

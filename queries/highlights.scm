@@ -10,7 +10,10 @@
   (#not-eq? @string.special.symbol ""))
 
 ([
-  (number)
+  (number_digits)
+  (decimal_point)
+  (exponent_marker)
+  (exponent_sign)
   (unicode_range)
 ] @number
   (#not-eq? @number ""))
@@ -216,3 +219,6 @@
   "-->"
 ] @punctuation.special
   (#not-eq? @punctuation.special ""))
+
+((number_sign) @operator
+  (#not-eq? @operator ""))

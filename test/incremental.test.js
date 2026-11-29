@@ -30,6 +30,16 @@ function publicTree(node) {
 
 for (const { name, initial, edits } of [
   {
+    name: "editing an exponent switches between a number and a dimension",
+    initial: "a{x:-1e+2px}",
+    edits: [
+      { at: 8, from: "2", to: "", reasons: [] },
+      { at: 8, from: "", to: "2", reasons: [] },
+      { at: 6, from: "", to: ".", reasons: [] },
+      { at: 7, from: "", to: "5", reasons: [] },
+    ],
+  },
+  {
     name: "renaming var and editing its first argument reclassifies the reference",
     initial: "a{x:var(--gap, --other)}",
     edits: [
@@ -352,7 +362,9 @@ test("editing a declaration in the middle of a long stylesheet preserves the nei
       [middle, value],
       [middle + 1, "1px"],
     ]) {
-      const number = root.namedDescendantForIndex(row * rule.length + column);
+      const start = row * rule.length + column;
+      const number = root.namedDescendantForIndex(start, start + 1).parent;
+      assert.ok(number);
       assert.equal(number.type, "number");
       assert.equal(number.parent?.type, "dimension");
       assert.equal(number.parent.text, expected);

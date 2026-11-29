@@ -429,17 +429,21 @@ ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
 
 static void digits(TSLexer *l) {
   while (digit(l->lookahead)) advance(l);
-  l->mark_end(l);
 }
 
 static bool numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
   bool integer = !fraction;
-  enum Token integer_token = has_sign ? SIGNED_INTEGER : SIGNLESS_INTEGER;
+  enum Token integer_token =
+    has_sign ? LEX_SIGNED_INTEGER : LEX_SIGNLESS_INTEGER;
   digits(l);
   if (!fraction && l->lookahead == '.') {
     advance(l);
     if (!digit(l->lookahead))
-      return emit(l, v, integer && v[integer_token] ? integer_token : NUMBER);
+      return emit(
+        l,
+        v,
+        integer && v[integer_token] ? integer_token : LEX_NUMBER
+      );
     integer = false;
     digits(l);
   }
@@ -468,7 +472,7 @@ static bool numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
     advance(l);
   }
   if (!name_start(l, &unit))
-    return emit(l, v, integer && v[integer_token] ? integer_token : NUMBER);
+    return emit(l, v, integer && v[integer_token] ? integer_token : LEX_NUMBER);
   name_tail(l, &unit);
   if (integer) {
     if (v[LEX_N_DIMENSION] && strcmp(unit.keyword, "n") == 0)
@@ -667,6 +671,21 @@ bool tree_sitter_css_external_scanner_scan(
     while (input(l) == -1);
     return emit(l, v, DECODE_ERROR);
   }
+  if (v[LAST_DIGITS] && digit(c)) {
+    digits(l);
+    l->mark_end(l);
+    if (v[BEFORE_FRACTION] && l->lookahead == '.') {
+      advance(l);
+      if (digit(l->lookahead)) return emit(l, v, BEFORE_FRACTION);
+    } else if (
+      v[BEFORE_EXPONENT] && (l->lookahead == 'e' || l->lookahead == 'E')
+    ) {
+      advance(l);
+      if (l->lookahead == '+' || l->lookahead == '-') advance(l);
+      if (digit(l->lookahead)) return emit(l, v, BEFORE_EXPONENT);
+    }
+    return emit(l, v, LAST_DIGITS);
+  }
   if (v[LAST_NAME_TEXT]) return name_piece(l, v);
   if (v[URL_START_SPACE] && space(c)) {
     take_space(l);
@@ -769,7 +788,10 @@ bool tree_sitter_css_external_scanner_scan(
     return priority_follows(l) && emit(l, v, IMPORTANT_BANG);
   }
   if (c == '@' || c == '#') return prefixed_name(l, v, c);
-  if (digit(c)) return numeric(l, v, false, false);
+  if (digit(c)) {
+    l->mark_end(l);
+    return numeric(l, v, false, false);
+  }
   Name name = {0};
   l->mark_end(l);
   if (c == '-' || c == '+' || c == '.') {

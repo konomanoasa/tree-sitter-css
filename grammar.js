@@ -195,6 +195,9 @@ function spellingFamily(names, build) {
   }
 }
 
+spellingFamily(["number", "_signed_integer", "_signless_integer"], ($, start) =>
+  seq(start, $._number_spelling),
+);
 spellingFamily(["identifier"], ($, start) =>
   choice(
     alias($._plain_identifier, $.identifier_content),
@@ -247,7 +250,8 @@ spellingFamily(
   ],
   ($, start) =>
     seq(
-      field("value", alias(start, $.number)),
+      start,
+      field("value", alias($._number_spelling, $.number)),
       field("unit", alias($._name_spelling, $.identifier)),
     ),
 );
@@ -699,7 +703,9 @@ export default grammar({
     $._last_name_text,
     $._last_name_escape,
     $._url_start_space,
-    $.number,
+    $._last_digits,
+    $._before_fraction,
+    $._before_exponent,
     $.url_content,
     $._bad_url_character,
     $._bad_url_space,
@@ -724,8 +730,6 @@ export default grammar({
     $._layout_end,
     $._matcher_gap,
     $._matcher_equals_boundary,
-    $._signed_integer,
-    $._signless_integer,
     $.unicode_range,
     $._important_bang,
     $._item_start,
@@ -1391,8 +1395,35 @@ export default grammar({
           alias($._last_name_escape, $.escape),
         ),
       ),
+    _number_spelling: ($) => {
+      const last = alias($._last_digits, $.number_digits);
+      const exponent = seq(
+        alias($._before_exponent, $.number_digits),
+        $.exponent_marker,
+        optional($.exponent_sign),
+        last,
+      );
+      const fraction = seq($.decimal_point, choice(last, exponent));
+      return seq(
+        optional($.number_sign),
+        choice(
+          last,
+          exponent,
+          fraction,
+          seq(alias($._before_fraction, $.number_digits), fraction),
+        ),
+      );
+    },
+    number_sign: () => token.immediate(choice("+", "-")),
+    decimal_point: () => token.immediate("."),
+    exponent_marker: () => token.immediate(choice("e", "E")),
+    exponent_sign: () => token.immediate(choice("+", "-")),
     percentage: ($) =>
-      seq(field("value", alias($._percentage_number, $.number)), "%"),
+      seq(
+        $._percentage_number,
+        field("value", alias($._number_spelling, $.number)),
+        "%",
+      ),
     _function_spelling: ($) =>
       seq(field("name", alias($._name_spelling, $.identifier)), "("),
     function_token: ($) => choice($._ordinary_open, $._quoted_url_open),

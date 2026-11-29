@@ -602,6 +602,11 @@
     }
   },
   {
+    "type": "exponent_sign",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "extra_attribute_modifier",
     "named": true,
     "fields": {},
@@ -1470,6 +1475,42 @@
     }
   },
   {
+    "type": "number",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "decimal_point",
+          "named": true
+        },
+        {
+          "type": "exponent_marker",
+          "named": true
+        },
+        {
+          "type": "exponent_sign",
+          "named": true
+        },
+        {
+          "type": "number_digits",
+          "named": true
+        },
+        {
+          "type": "number_sign",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "number_sign",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "percentage",
     "named": true,
     "fields": {
@@ -2248,6 +2289,10 @@
     "named": true
   },
   {
+    "type": "decimal_point",
+    "named": true
+  },
+  {
     "type": "delimiter",
     "named": true
   },
@@ -2257,6 +2302,10 @@
   },
   {
     "type": "escape",
+    "named": true
+  },
+  {
+    "type": "exponent_marker",
     "named": true
   },
   {
@@ -2340,7 +2389,7 @@
     "named": true
   },
   {
-    "type": "number",
+    "type": "number_digits",
     "named": true
   },
   {

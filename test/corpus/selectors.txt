@@ -139,8 +139,8 @@ Nth-child owns the An+B argument and its of-list
           (pseudo_class_selector
             (function_token (identifier (identifier_content)))
             (an_plus_b
-              (dimension (number) (identifier (identifier_content)))
-              (number))
+              (dimension (number (number_digits)) (identifier (identifier_content)))
+              (number (number_digits)))
             (identifier (identifier_content))
             (selector_list
               (complex_selector
@@ -286,7 +286,7 @@ a:dir():nth-child(1e1) {} b {}
             issue: (syntax_issue (invalid_syntax (missing_pseudo_argument))))
           (pseudo_class_selector
             name: (function_token name: (identifier (identifier_content)))
-            issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (number))))))))
+            issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (number (number_digits) (exponent_marker) (number_digits)))))))))
     body: (block))
   (style_rule
     selector: (selector_list
@@ -388,7 +388,7 @@ Invalid attribute operands keep their tokens and an ASCII-case-insensitive modif
     selector: (selector_list
       (complex_selector (compound_selector (attribute_selector
         name: (identifier (identifier_content)) operator: (attribute_matcher)
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number)))))))
+        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number (number_digits))))))))
       (complex_selector (compound_selector (attribute_selector
         name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
         issue: (syntax_issue (invalid_syntax (invalid_attribute_modifier (identifier (identifier_content))))))))
@@ -425,13 +425,13 @@ Malformed An+B separates the number tokens while a spaced sign before the offset
     selector: (selector_list
       (complex_selector (compound_selector (pseudo_class_selector
         name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (identifier (identifier_content)) (number)))))))
+        issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (identifier (identifier_content)) (number (number_digits))))))))
       (complex_selector (compound_selector (pseudo_class_selector
         name: (function_token name: (identifier (identifier_content)))
         issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (delimiter) (identifier (identifier_content))))))))
       (complex_selector (compound_selector (pseudo_class_selector
         name: (function_token name: (identifier (identifier_content)))
-        argument: (an_plus_b (identifier (identifier_content)) (number))))))
+        argument: (an_plus_b (identifier (identifier_content)) (number (number_digits)))))))
     body: (block)))
 
 ==================
@@ -445,16 +445,16 @@ Nonidentifier names and numeric comparison values retain the surrounding attribu
   (style_rule
     selector: (selector_list
       (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number))))
+        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number (number_digits)))))
         operator: (attribute_matcher) value: (identifier (identifier_content)))))
       (complex_selector (compound_selector (attribute_selector
         (namespace_prefix (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number))))
+        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number (number_digits)))))
         operator: (attribute_matcher) value: (identifier (identifier_content)))))
       (complex_selector (compound_selector (attribute_selector
         name: (identifier (identifier_content))
         issue: (syntax_issue (invalid_syntax (missing_attribute_matcher)))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number))))))))
+        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number (number_digits)))))))))
     body: (block)))
 
 ==================

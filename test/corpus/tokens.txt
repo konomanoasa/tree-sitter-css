@@ -15,12 +15,12 @@ a{x:-1.2e+2px +.5% 0e4 1e+ 2.}
       (declaration
         (identifier (identifier_content))
         (declaration_value
-          (dimension (number) (identifier (identifier_content)))
-          (percentage (number))
-          (number)
-          (dimension (number) (identifier (identifier_content)))
+          (dimension (number (number_sign) (number_digits) (decimal_point) (number_digits) (exponent_marker) (exponent_sign) (number_digits)) (identifier (identifier_content)))
+          (percentage (number (number_sign) (decimal_point) (number_digits)))
+          (number (number_digits) (exponent_marker) (number_digits))
+          (dimension (number (number_digits)) (identifier (identifier_content)))
           (delimiter)
-          (number)
+          (number (number_digits))
           (delimiter))))))
 
 ==================
@@ -68,7 +68,7 @@ a{x:x\20 y #\31 2 @ab 3\70 x}
           (identifier (identifier_content) (escape) (identifier_content))
           (hash (escape) (identifier_content))
           (at_keyword (identifier_content))
-          (dimension (number) (identifier (escape) (identifier_content))))))))
+          (dimension (number (number_digits)) (identifier (escape) (identifier_content))))))))
 
 ==================
 Whitespace inside a URL owns an invalid issue and its remaining source
@@ -184,7 +184,7 @@ A descriptor retokenizes literal Unicode ranges throughout its value
         name: (identifier (identifier_content))
         value: (declaration_value
           (identifier (identifier_content))
-          (number))))))
+          (number (number_sign) (number_digits)))))))
 
 ==================
 Literal HTML comment delimiters and an escaped hyphen have distinct token boundaries

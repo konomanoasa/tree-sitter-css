@@ -54,7 +54,7 @@ int main(void) {
     {'\\', '7', '5', 'r', 'l', '(', ' ', ' ', '"', 'x', '"', ')'};
   expect_token(escaped_url, 12, LEX_QUOTED_URL_OPEN, 0);
   const int32_t number_before_dot[] = {'1', '2', '.', 'x'};
-  expect_token(number_before_dot, 4, NUMBER, 2);
+  expect_token(number_before_dot, 4, LEX_NUMBER, 0);
   const int32_t embedded_nul[] = {'-', 0, 'a'};
   expect_token(embedded_nul, 3, PLAIN_IDENTIFIER, 3);
   expect_token(embedded_nul, 3, LAST_NAME_TEXT, 3);
@@ -70,7 +70,7 @@ int main(void) {
   const int32_t wildcard[] = {'u', '+', '?', '?', '-', 'f'};
   expect_token(wildcard, 6, UNICODE_RANGE, 4);
   const int32_t dimension_eof[] = {'1', 'e', 'm', '\\'};
-  expect_token(dimension_eof, 4, LEX_DIMENSION_EOF, 1);
+  expect_token(dimension_eof, 4, LEX_DIMENSION_EOF, 0);
   const int32_t hash_eof[] = {'#', '1', '\\'};
   expect_token(hash_eof, 3, LEX_HASH_EOF, 1);
   const int32_t id_eof[] = {'#', 'a', '\\'};

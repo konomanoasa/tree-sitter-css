@@ -52,7 +52,7 @@ a { color red; width: 1px }
       (declaration
         (identifier (identifier_content))
         (declaration_value
-          (dimension (number) (identifier (identifier_content))))))))
+          (dimension (number (number_digits)) (identifier (identifier_content))))))))
 
 ==================
 Unknown at-rules retain their prelude and block
@@ -148,12 +148,12 @@ Percentage preludes in a generic at-rule keep their declaration block
     (block
       (qualified_rule
         (qualified_rule_prelude
-          (percentage (number)))
+          (percentage (number (number_digits))))
         (block
           (declaration
             (identifier (identifier_content))
             (declaration_value
-              (dimension (number) (identifier (identifier_content))))))))))
+              (dimension (number (number_digits)) (identifier (identifier_content))))))))))
 
 ==================
 Mismatched closing tokens remain with their owners and later declarations survive
@@ -176,13 +176,13 @@ a { x: f([) 1] } 2) ]; y: 3 }
             name: (function_token name: (identifier (identifier_content)))
             (simple_block
               issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-              (number))
+              (number (number_digits)))
             issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-            (number))
+            (number (number_digits)))
           issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))))
       (declaration
         name: (identifier (identifier_content))
-        value: (declaration_value (number))))))
+        value: (declaration_value (number (number_digits)))))))
 
 ==================
 An initial unmatched brace remains in the qualified prelude through its body
@@ -199,7 +199,7 @@ An initial unmatched brace remains in the qualified prelude through its body
     body: (block
       (declaration
         name: (identifier (identifier_content))
-        value: (declaration_value (number)))))
+        value: (declaration_value (number (number_digits))))))
   (style_rule
     selector: (selector_list
       (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
@@ -221,11 +221,11 @@ a { ]x:0; y:1 }
         prelude: (qualified_rule_prelude
           issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
           (identifier (identifier_content))
-          (number))
+          (number (number_digits)))
         issue: (syntax_issue (invalid_syntax (missing_rule_block))))
       (declaration
         name: (identifier (identifier_content))
-        value: (declaration_value (number))))))
+        value: (declaration_value (number (number_digits)))))))
 
 ==================
 A stylesheet at-rule accepts a closing brace in its prelude and a rules-only group diagnoses a custom property prefix
@@ -301,7 +301,7 @@ a{.first; z:0; .last } p{}
       (style_rule
         selector: (relative_selector_list (relative_selector (complex_selector (compound_selector (class_selector name: (identifier (identifier_content)))))))
         issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number)))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))
       (style_rule
         selector: (relative_selector_list (relative_selector (complex_selector (compound_selector (class_selector name: (identifier (identifier_content)))))))
         issue: (syntax_issue (invalid_syntax (missing_rule_block))))))
@@ -323,13 +323,13 @@ a{?x; y:1} @unknown{3px; {} y:1}
       (qualified_rule
         prelude: (qualified_rule_prelude issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter)))) (identifier (identifier_content)))
         issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number)))))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))))
   (at_rule name: (at_keyword (identifier_content))
     body: (block
-      (qualified_rule prelude: (qualified_rule_prelude (dimension value: (number) unit: (identifier (identifier_content))))
+      (qualified_rule prelude: (qualified_rule_prelude (dimension value: (number (number_digits)) unit: (identifier (identifier_content))))
         issue: (syntax_issue (invalid_syntax (missing_rule_block))))
       (qualified_rule body: (block))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number))))))
+      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
 
 ==================
 A rules-only group closes after a bodyless selector and a bare property still requires a colon

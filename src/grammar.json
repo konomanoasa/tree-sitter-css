@@ -15575,9 +15575,276 @@
         }
       ]
     },
+    "_number_spelling": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "number_sign"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_last_digits"
+              },
+              "named": true,
+              "value": "number_digits"
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_before_exponent"
+                  },
+                  "named": true,
+                  "value": "number_digits"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "exponent_marker"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "exponent_sign"
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_last_digits"
+                  },
+                  "named": true,
+                  "value": "number_digits"
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "decimal_point"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_last_digits"
+                      },
+                      "named": true,
+                      "value": "number_digits"
+                    },
+                    {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "_before_exponent"
+                          },
+                          "named": true,
+                          "value": "number_digits"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "exponent_marker"
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "SYMBOL",
+                              "name": "exponent_sign"
+                            },
+                            {
+                              "type": "BLANK"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "_last_digits"
+                          },
+                          "named": true,
+                          "value": "number_digits"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_before_fraction"
+                  },
+                  "named": true,
+                  "value": "number_digits"
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "decimal_point"
+                    },
+                    {
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "_last_digits"
+                          },
+                          "named": true,
+                          "value": "number_digits"
+                        },
+                        {
+                          "type": "SEQ",
+                          "members": [
+                            {
+                              "type": "ALIAS",
+                              "content": {
+                                "type": "SYMBOL",
+                                "name": "_before_exponent"
+                              },
+                              "named": true,
+                              "value": "number_digits"
+                            },
+                            {
+                              "type": "SYMBOL",
+                              "name": "exponent_marker"
+                            },
+                            {
+                              "type": "CHOICE",
+                              "members": [
+                                {
+                                  "type": "SYMBOL",
+                                  "name": "exponent_sign"
+                                },
+                                {
+                                  "type": "BLANK"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ALIAS",
+                              "content": {
+                                "type": "SYMBOL",
+                                "name": "_last_digits"
+                              },
+                              "named": true,
+                              "value": "number_digits"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "number_sign": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "+"
+          },
+          {
+            "type": "STRING",
+            "value": "-"
+          }
+        ]
+      }
+    },
+    "decimal_point": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "STRING",
+        "value": "."
+      }
+    },
+    "exponent_marker": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "e"
+          },
+          {
+            "type": "STRING",
+            "value": "E"
+          }
+        ]
+      }
+    },
+    "exponent_sign": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "+"
+          },
+          {
+            "type": "STRING",
+            "value": "-"
+          }
+        ]
+      }
+    },
     "percentage": {
       "type": "SEQ",
       "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_percentage_number"
+        },
         {
           "type": "FIELD",
           "name": "value",
@@ -15585,7 +15852,7 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_percentage_number"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -15629,6 +15896,45 @@
         {
           "type": "SYMBOL",
           "name": "_quoted_url_open"
+        }
+      ]
+    },
+    "number": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_lex_number"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_number_spelling"
+        }
+      ]
+    },
+    "_signed_integer": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_lex_signed_integer"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_number_spelling"
+        }
+      ]
+    },
+    "_signless_integer": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_lex_signless_integer"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_number_spelling"
         }
       ]
     },
@@ -16012,13 +16318,17 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_lex_dimension"
+        },
+        {
           "type": "FIELD",
           "name": "value",
           "content": {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_lex_dimension"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -16043,13 +16353,17 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_lex_dimension_eof"
+        },
+        {
           "type": "FIELD",
           "name": "value",
           "content": {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_lex_dimension_eof"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -16074,13 +16388,17 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_lex_n_dimension"
+        },
+        {
           "type": "FIELD",
           "name": "value",
           "content": {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_lex_n_dimension"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -16105,13 +16423,17 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_lex_n_dash_dimension"
+        },
+        {
           "type": "FIELD",
           "name": "value",
           "content": {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_lex_n_dash_dimension"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -16136,13 +16458,17 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_lex_n_digits_dimension"
+        },
+        {
           "type": "FIELD",
           "name": "value",
           "content": {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_lex_n_digits_dimension"
+              "name": "_number_spelling"
             },
             "named": true,
             "value": "number"
@@ -17523,6 +17849,18 @@
   "externals": [
     {
       "type": "SYMBOL",
+      "name": "_lex_number"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_lex_signed_integer"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_lex_signless_integer"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_lex_identifier"
     },
     {
@@ -17703,7 +18041,15 @@
     },
     {
       "type": "SYMBOL",
-      "name": "number"
+      "name": "_last_digits"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_before_fraction"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_before_exponent"
     },
     {
       "type": "SYMBOL",
@@ -17800,14 +18146,6 @@
     {
       "type": "SYMBOL",
       "name": "_matcher_equals_boundary"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_signed_integer"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_signless_integer"
     },
     {
       "type": "SYMBOL",
