@@ -1,17 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runTreeSitter } from "../scripts/tree-sitter.js";
-import { createParser } from "./support/parser.js";
-
-function parseBytes(input) {
-  const result = runTreeSitter(
-    ["parse", "--grammar-path", ".", "--encoding", "utf8"],
-    { input },
-  );
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  return result.stdout;
-}
+import { createParser, parseBytes } from "./support/parser.js";
 
 test("isolated UTF-16 surrogates retain their source positions inside CSS identifiers", () => {
   const source = "a{x:b\ud800c; y:\udfff}";
@@ -190,6 +179,22 @@ test("selector recovery keeps each issue on its owner at the written range or in
       expected: [["type_selector", "missing_identifier", 3, 3]],
     },
     {
+      source: ":lang(en, /**/ ,\n fr, ",
+      expected: [
+        ["language_range_list", "missing_language_range", 15, 15],
+        ["language_range_list", "missing_language_range", 22, 22],
+        ["pseudo_class_selector", "missing_function_close", 22, 22],
+        ["style_rule", "missing_rule_block", 22, 22],
+      ],
+    },
+    {
+      source: ":nth-child( /**/ o\\66  /**/ ){}",
+      expected: [
+        ["pseudo_class_selector", "missing_pseudo_argument", 17, 17],
+        ["pseudo_class_selector", "missing_selector", 28, 28],
+      ],
+    },
+    {
       source: ":has(::before:has(x),.ok){}",
       expected: [
         ["complex_selector", "disallowed_pseudo_element", 5, 20],
@@ -254,6 +259,28 @@ test("function openers keep the written name and parenthesis with CSS URL lookah
       ["function_token", "c\\61 lc(", "c\\61 lc", [["(", 7]]],
       ["function_token", "\\75 rl(\r\n ", "\\75 rl", [["(", 6]]],
       ["url_start", "URL( ", "URL", [["(", 3]]],
+    ],
+  );
+});
+
+test("CDO and CDC retain their full spelling in stylesheet trivia and selector issues", () => {
+  const root = createParser().parse("<!--a <!-- b[x=-->]{}-->").rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType(["<!--", "-->"])
+      .map((node) => [
+        node.type,
+        node.text,
+        node.parent?.type,
+        node.startIndex,
+        node.endIndex,
+      ]),
+    [
+      ["<!--", "<!--", "stylesheet", 0, 4],
+      ["<!--", "<!--", "invalid_selector_token", 6, 10],
+      ["-->", "-->", "invalid_attribute_value", 15, 18],
+      ["-->", "-->", "stylesheet", 21, 24],
     ],
   );
 });

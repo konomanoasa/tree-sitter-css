@@ -215,6 +215,27 @@ a{p:#x{}y:0;--p:#x{}y:0}
       (declaration name: (identifier (identifier_content)) value: (declaration_value (hash (identifier_content)) (simple_block) (identifier (identifier_content)) (number (number_digits)))))))
 
 ==================
+A function after pseudo-name whitespace stays in the nested selector and the next declaration stays outside
+==================
+a{p: f(x;y){}z:1}
+
+---
+
+(stylesheet (style_rule
+  selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+  body: (block
+    (style_rule
+      selector: (relative_selector_list (relative_selector (complex_selector
+        (compound_selector
+          (type_selector name: (identifier (identifier_content)))
+          (pseudo_class_selector issue: (syntax_issue (invalid_syntax (missing_identifier)))))
+        issue: (syntax_issue (invalid_syntax (invalid_selector_token
+          (function name: (function_token name: (identifier (identifier_content)))
+            (identifier (identifier_content)) (identifier (identifier_content)))))))))
+      body: (block))
+    (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
+
+==================
 An unknown at-rule interrupts style nesting for a media rule while its outer sibling stays a declaration
 ==================
 a{@media all{color:red}@unknown{@media all{color:red}}width:0}

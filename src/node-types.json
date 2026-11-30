@@ -882,6 +882,10 @@
           "named": true
         },
         {
+          "type": "missing_language_range",
+          "named": true
+        },
+        {
           "type": "missing_parenthesis",
           "named": true
         },
@@ -1356,6 +1360,10 @@
           "named": true
         },
         {
+          "type": "missing_language_range",
+          "named": true
+        },
+        {
           "type": "missing_pseudo_argument",
           "named": true
         },
@@ -1415,7 +1423,7 @@
     },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "identifier",
@@ -2362,6 +2370,10 @@
   },
   {
     "type": "missing_identifier",
+    "named": true
+  },
+  {
+    "type": "missing_language_range",
     "named": true
   },
   {

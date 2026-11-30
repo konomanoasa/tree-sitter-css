@@ -1,6 +1,6 @@
 const cssWhitespace = [" ", "\t", "\n", "\r", "\f"];
 const outsidePrintableAscii = new RegExp(`[^ -~${cssWhitespace.join("")}]`);
-const asciiDelimiters = [..."!#$%&*+-./<=>?@\\^`|~"];
+const asciiDelimiters = [..."!#$%&*+-./<=>?@^`|~"];
 const invalidSelectorDelimiters = asciiDelimiters.filter(
   (token) => !".&*|>+~".includes(token),
 );
@@ -71,8 +71,30 @@ const issues = {
     "missing_pseudo_argument",
   ],
   argumentEnd: ["_end", "incomplete_syntax", "missing_pseudo_argument"],
+  argumentBeforeOf: ["_lex_of", "invalid_syntax", "missing_pseudo_argument"],
+  languageRangeComma: [
+    "_before_comma",
+    "invalid_syntax",
+    "missing_language_range",
+  ],
+  languageRangeClose: [
+    "_at_parenthesis",
+    "invalid_syntax",
+    "missing_language_range",
+  ],
+  languageRangeEnd: ["_end", "incomplete_syntax", "missing_language_range"],
+  invalidLanguageRange: [
+    "_invalid_language_range",
+    "invalid_syntax",
+    "invalid_pseudo_argument",
+  ],
   invalidNth: [
     "_invalid_nth_argument",
+    "invalid_syntax",
+    "invalid_pseudo_argument",
+  ],
+  invalidNthChild: [
+    "_invalid_nth_child_argument",
     "invalid_syntax",
     "invalid_pseudo_argument",
   ],
@@ -83,6 +105,11 @@ const issues = {
   ],
   badSelector: [
     "_bad_selector_tokens",
+    "invalid_syntax",
+    "invalid_selector_token",
+  ],
+  selectorHtmlMarker: [
+    "_html_comment_marker",
     "invalid_syntax",
     "invalid_selector_token",
   ],
@@ -153,7 +180,12 @@ const issues = {
   ],
   idHash: ["_unrestricted_hash", "invalid_syntax", "invalid_id_hash"],
   selectorBoundary: [
-    "_selector_boundary",
+    "_rule_selector_boundary",
+    "invalid_syntax",
+    "missing_selector",
+  ],
+  stylesheetBoundary: [
+    "_stylesheet_selector_boundary",
     "invalid_syntax",
     "missing_selector",
   ],
@@ -162,7 +194,6 @@ const issues = {
   nameBoundary: ["_name_boundary", "invalid_syntax", "missing_identifier"],
   typeName: ["_type_name_boundary", "invalid_syntax", "missing_identifier"],
   typeNameEnd: ["_layout_end", "incomplete_syntax", "missing_identifier"],
-  nestedName: ["_nested_name_boundary", "invalid_syntax", "missing_identifier"],
   nameEnd: ["_end", "incomplete_syntax", "missing_identifier"],
   colonEnd: ["_end", "incomplete_syntax", "missing_colon"],
   colon: ["_missing_colon", "invalid_syntax", "missing_colon"],
@@ -211,6 +242,7 @@ spellingFamily(
     "_modifier",
     "_legacy_pseudo",
     "_of",
+    "_nth_name",
     "_odd_even",
     "_n",
     "_negative_n",
@@ -286,15 +318,20 @@ function string($, quote, content) {
   );
 }
 
-function list($, element) {
-  return seq(element, repeat(seq(repeat($._space), element)));
+function list($, element, first = element) {
+  return seq(first, repeat(seq(repeat($._space), element)));
 }
 
 function declaration($, name, value) {
   return seq(
     field("name", name),
     repeat(choice($._space, issue($, "encoding"))),
-    choice(":", issue($, "colon"), issue($, "colonEnd")),
+    choice(
+      ":",
+      alias($._declaration_colon, ":"),
+      issue($, "colon"),
+      issue($, "colonEnd"),
+    ),
     optional(
       seq(
         repeat($._space),
@@ -432,14 +469,17 @@ function commaList($, item, next = item) {
   return seq(item, repeat(seq(repeat($._space), ",", repeat($._space), next)));
 }
 
-const ruleSelectors = { problem: "_selector_problem", end: "selectorBoundary" };
+const ruleSelectors = {
+  problem: "_rule_selector_problem",
+  end: "selectorBoundary",
+};
 const argumentSelectors = {
   problem: "_argument_selector_problem",
   end: "argumentSelectorBoundary",
 };
 const stylesheetSelectors = {
-  ...ruleSelectors,
   problem: "_stylesheet_selector_problem",
+  end: "stylesheetBoundary",
 };
 
 function expectedSelector($, selector, context) {
@@ -491,10 +531,10 @@ function complexSelector($, unit, context = ruleSelectors) {
   );
 }
 
-function selectorList($, item, context = ruleSelectors) {
+function selectorList($, item, context = ruleSelectors, first = item) {
   return commaList(
     $,
-    choice(item, issue($, "listStart")),
+    choice(first, issue($, "listStart")),
     expectedSelector($, item, context),
   );
 }
@@ -507,9 +547,14 @@ function requiredSelectorArgument($, list, fieldName = "argument") {
   );
 }
 
-function selectorItem($, selector, context = ruleSelectors) {
+function selectorItem(
+  $,
+  selector,
+  context = ruleSelectors,
+  firstProblem = $[context.problem],
+) {
   return choice(
-    recoverSelectorItem($, selector, context),
+    recoverSelectorItem($, selector, context, firstProblem),
     seq(
       issue($, "leadingCombinator"),
       combinatorTarget(
@@ -521,21 +566,18 @@ function selectorItem($, selector, context = ruleSelectors) {
   );
 }
 
-function selectorArgumentList($, complex) {
-  return selectorList(
-    $,
-    selectorItem($, alias(complex, $.complex_selector), argumentSelectors),
-    argumentSelectors,
-  );
-}
-
-function recoverSelectorItem($, selector, context) {
+function recoverSelectorItem(
+  $,
+  selector,
+  context,
+  firstProblem = $[context.problem],
+) {
   return choice(
     selector,
     prec.dynamic(
       -1,
       seq(
-        list($, $[context.problem]),
+        list($, $[context.problem], firstProblem),
         optional(seq(repeat($._space), selector)),
       ),
     ),
@@ -554,16 +596,13 @@ function pseudoFunction($, token, argument, nestedHas = false) {
   );
 }
 
-function identField($, name = $._ident, missing = "nameBoundary") {
+function identField($, name = $._ident) {
   const identifier = field("name", name);
   return choice(
     identifier,
-    issue($, missing),
+    issue($, "nameBoundary"),
     issue($, "nameEnd"),
-    seq(
-      issue($, "encoding"),
-      choice(identifier, $[issues[missing][0]], $._end),
-    ),
+    seq(issue($, "encoding"), choice(identifier, $._name_boundary, $._end)),
   );
 }
 
@@ -594,23 +633,19 @@ function attributeModifiers($) {
   );
 }
 
-function requiredArgument($, rule, invalid = "invalidArgument") {
+function requiredArgument($, rule, invalid) {
   return choice(
     field("argument", rule),
-    issue($, invalid),
+    ...(invalid ? [issue($, invalid)] : []),
     issue($, "argumentBoundary"),
     issue($, "argumentEnd"),
   );
 }
 
-function pseudoClass($, insideHas, missing = "nameBoundary") {
-  const strict = alias(
-    insideHas ? $._has_logical_list : $._real_selector_list,
-    $.selector_list,
-  );
-  const forgiving = insideHas
-    ? alias($._has_logical_list, $.forgiving_selector_list)
-    : $.forgiving_selector_list;
+function pseudoClass($, insideHas) {
+  const list = insideHas ? $._has_logical_list : $._real_selector_list;
+  const strict = alias(list, $.selector_list);
+  const forgiving = alias(list, $.forgiving_selector_list);
   return seq(
     ":",
     choice(
@@ -620,7 +655,6 @@ function pseudoClass($, insideHas, missing = "nameBoundary") {
           alias($._pseudo_name, $.identifier),
           trailingEscape($, $._ident_eof, $.identifier),
         ),
-        missing,
       ),
       pseudoFunction(
         $,
@@ -639,7 +673,11 @@ function pseudoClass($, insideHas, missing = "nameBoundary") {
         $._lang_open,
         requiredArgument($, $.language_range_list),
       ),
-      pseudoFunction($, $._dir_open, requiredArgument($, $._ident)),
+      pseudoFunction(
+        $,
+        $._dir_open,
+        requiredArgument($, $._ident, "invalidArgument"),
+      ),
       pseudoFunction(
         $,
         $._nth_open,
@@ -648,15 +686,12 @@ function pseudoClass($, insideHas, missing = "nameBoundary") {
       pseudoFunction(
         $,
         $._nth_child_open,
-        seq(
-          requiredArgument($, $.an_plus_b, "invalidNth"),
-          optional(
-            seq(
-              repeat($._space),
-              alias($._of, $.identifier),
-              repeat($._space),
-              requiredSelectorArgument($, strict, "of"),
-            ),
+        choice(
+          $._nth_child_formula,
+          seq(
+            $._nth_child_of,
+            repeat($._space),
+            requiredSelectorArgument($, strict, "of"),
           ),
         ),
       ),
@@ -665,20 +700,15 @@ function pseudoClass($, insideHas, missing = "nameBoundary") {
   );
 }
 
-function compoundSelector($, pseudo, firstPseudo = pseudo) {
-  const subclass = (pseudoClass) =>
-    choice(
-      $.nesting_selector,
-      $.class_selector,
-      $.id_selector,
-      $.attribute_selector,
-      pseudoClass,
-    );
-  const tail = repeat(subclass(pseudo));
-  return choice(
-    seq($.type_selector, optional(seq(subclass(firstPseudo), tail))),
-    seq(subclass(pseudo), tail),
+function compoundSelector($, pseudo) {
+  const subclass = choice(
+    $.nesting_selector,
+    $.class_selector,
+    $.id_selector,
+    $.attribute_selector,
+    pseudo,
   );
+  return seq(choice($.type_selector, subclass), repeat(subclass));
 }
 
 function pseudoCompound($, pseudo) {
@@ -717,11 +747,9 @@ export default grammar({
     $._decode_error,
     $._at_newline,
     $._end,
-    $._selector_boundary,
     $.descendant_combinator,
     $._before_comma,
     $._name_boundary,
-    $._nested_name_boundary,
     $._type_name_boundary,
     $._attribute_name_boundary,
     $._at_bracket,
@@ -734,15 +762,18 @@ export default grammar({
     $._important_bang,
     $._item_start,
     $._missing_colon,
+    $._declaration_colon,
     $._at_end,
     $._rule_boundary,
     $._before_rule_body,
     $._cdc,
     $._url_escape_eof,
     $._invalid_escape_token,
+    $._backslash_delimiter,
     $._error_sentinel,
   ],
   extras: ($) => [$.comment],
+  inline: ($) => [$._non_range_atom, $._non_ident_atom, $._selector_unit],
   conflicts: ($) => [
     [$.block, $._declaration_start],
     [$._generic_block, $._declaration_start],
@@ -750,9 +781,9 @@ export default grammar({
     [$.declaration, $._component_atom],
     [$.namespace_prefix, $._attribute_name_token],
     [$.namespace_prefix, $._bad_attribute_name],
-    [$._badSelector_reason],
     [$._invalid_nth_argument],
-    [$._nth_component, $.an_plus_b],
+    [$._invalid_nth_child_argument],
+    [$._nth_non_of_component, $.an_plus_b],
     [$._custom_rule_prelude],
     [$._stylesheet_custom_prelude],
     [$._invalid_item_prelude],
@@ -762,24 +793,20 @@ export default grammar({
     [$._has_pseudo, $._component_atom],
     [$.pseudo_class_selector, $._component_atom],
     [$._invalid_argument],
-    [$.language_range_list, $._component_atom],
+    [$._invalid_language_range],
+    [$.language_range_list, $._invalid_language_range],
     [$._has_pseudo],
     [$._has_logical_list],
     [$._has_compound],
     [$._has_complex],
     [$._unicode_value],
     [$._nested_selector_list],
-    [$._nested_complex],
-    [$._nested_compound],
-    [$._nested_pseudo],
-    [$._nested_pseudo, $._component_atom],
     [$.pseudo_class_selector],
     [$.an_plus_b],
     [$.language_range_list],
     [$.relative_selector_list],
     [$._real_selector_list],
     [$._real_complex],
-    [$.forgiving_selector_list],
     [$.pseudo_compound_selector],
     [$._has_pseudo_compound],
     [$.compound_selector],
@@ -787,6 +814,12 @@ export default grammar({
     [$._stylesheet_complex],
     [$._stylesheet_selector_list],
     [$.selector_list],
+    [$._stylesheet_selector_item],
+    [$._group_selector_item],
+    [$._nested_selector_item],
+    [$._real_selector_item],
+    [$._has_selector_item],
+    [$._relative_selector_item],
     [$.namespace_prefix, $.type_selector],
     [$.qualified_rule_prelude],
     [$.declaration_value],
@@ -803,8 +836,7 @@ export default grammar({
           alias($._invalid_start_rule, $.qualified_rule),
           alias($._custom_property_rule, $.qualified_rule),
           alias($._stylesheet_at_rule, $.at_rule),
-          "<!--",
-          alias($._cdc, "-->"),
+          $._html_comment_marker,
           prec(1, issue($, "encoding")),
         ),
       ),
@@ -814,10 +846,25 @@ export default grammar({
         alias($._stylesheet_selector_list, $.selector_list),
         issue($, "ruleEnd"),
       ),
-    _stylesheet_selector_list: ($) =>
-      selectorList(
+    _stylesheet_selector_list: ($) => {
+      const complex = alias($._stylesheet_complex, $.complex_selector);
+      return selectorList(
         $,
-        selectorItem($, alias($._stylesheet_complex, $.complex_selector)),
+        $._stylesheet_selector_item,
+        stylesheetSelectors,
+        selectorItem(
+          $,
+          complex,
+          stylesheetSelectors,
+          $._initial_selector_problem,
+        ),
+      );
+    },
+    _stylesheet_selector_item: ($) =>
+      selectorItem(
+        $,
+        alias($._stylesheet_complex, $.complex_selector),
+        stylesheetSelectors,
       ),
     _stylesheet_complex: ($) =>
       complexSelector($, $._selector_unit, stylesheetSelectors),
@@ -828,35 +875,38 @@ export default grammar({
         alias($._nested_selector_list, $.relative_selector_list),
         nestedRuleEnd($),
       ),
-    _nested_selector_list: ($) =>
-      selectorList($, alias($._nested_relative_selector, $.relative_selector)),
-    _nested_relative_selector: ($) =>
-      relativeSelector($, alias($._nested_complex, $.complex_selector)),
-    _nested_complex: ($) =>
-      complexSelector(
+    _nested_selector_list: ($) => {
+      const relative = alias($._nested_relative_selector, $.relative_selector);
+      return selectorList($, $._nested_selector_item, ruleSelectors, relative);
+    },
+    _nested_selector_item: ($) =>
+      recoverSelectorItem(
         $,
-        selectorUnit(
-          alias($._nested_compound, $.compound_selector),
-          $.pseudo_compound_selector,
-        ),
+        alias($._nested_relative_selector, $.relative_selector),
+        ruleSelectors,
       ),
-    _nested_compound: ($) =>
-      compoundSelector(
-        $,
-        $.pseudo_class_selector,
-        alias($._nested_pseudo, $.pseudo_class_selector),
-      ),
-    _nested_pseudo: ($) => pseudoClass($, false, "nestedName"),
+    _nested_relative_selector: ($) => relativeSelector($, $.complex_selector),
     nesting_selector: () => "&",
-    selector_list: ($) => selectorList($, selectorItem($, $.complex_selector)),
-    _real_selector_list: ($) => selectorArgumentList($, $._real_complex),
-    forgiving_selector_list: ($) => selectorArgumentList($, $._real_complex),
-    relative_selector_list: ($) =>
+    selector_list: ($) =>
       selectorList(
         $,
-        recoverSelectorItem($, $.relative_selector, argumentSelectors),
+        $._group_selector_item,
+        ruleSelectors,
+        selectorItem($, $.complex_selector, ruleSelectors, $._selector_problem),
+      ),
+    _group_selector_item: ($) => selectorItem($, $.complex_selector),
+    _real_selector_list: ($) =>
+      selectorList($, $._real_selector_item, argumentSelectors),
+    _real_selector_item: ($) =>
+      selectorItem(
+        $,
+        alias($._real_complex, $.complex_selector),
         argumentSelectors,
       ),
+    relative_selector_list: ($) =>
+      selectorList($, $._relative_selector_item, argumentSelectors),
+    _relative_selector_item: ($) =>
+      recoverSelectorItem($, $.relative_selector, argumentSelectors),
     relative_selector: ($) =>
       relativeSelector(
         $,
@@ -879,18 +929,33 @@ export default grammar({
         ),
         argumentSelectors,
       ),
-    _has_logical_list: ($) => selectorArgumentList($, $._has_complex),
+    _has_logical_list: ($) =>
+      selectorList($, $._has_selector_item, argumentSelectors),
+    _has_selector_item: ($) =>
+      selectorItem(
+        $,
+        alias($._has_complex, $.complex_selector),
+        argumentSelectors,
+      ),
     _disallowed_pseudo: ($) => $.pseudo_compound_selector,
     _disallowed_has_pseudo: ($) =>
       alias($._has_pseudo_compound, $.pseudo_compound_selector),
     _argument_selector_boundary: ($) =>
       choice($._before_comma, $._at_parenthesis),
-    _selector_problem: ($) =>
+    _stylesheet_selector_boundary: ($) =>
+      choice($._before_comma, $._before_rule_body),
+    _rule_selector_boundary: ($) =>
+      choice($._stylesheet_selector_boundary, $._rule_boundary),
+    _initial_selector_problem: ($) =>
       choice(
         issue($, "badSelector"),
         issue($, "encoding"),
         issue($, "invalidEscape"),
       ),
+    _selector_problem: ($) =>
+      choice($._initial_selector_problem, issue($, "selectorHtmlMarker")),
+    _rule_selector_problem: ($) =>
+      choice($._selector_problem, ...unexpectedClosers($, "}")),
     _stylesheet_selector_problem: ($) =>
       choice(
         $._selector_problem,
@@ -908,16 +973,27 @@ export default grammar({
     _misplaced_type: ($) => $.type_selector,
     _invalid_nth_argument: ($) =>
       prec.dynamic(-1, list($, componentBefore($, $._nth_component, ")"))),
+    _invalid_nth_child_argument: ($) =>
+      prec.dynamic(
+        -1,
+        list($, componentBefore($, $._nth_non_of_component, ")")),
+      ),
     _nth_component: ($) =>
+      choice($._nth_non_of_component, alias($._of, $.identifier)),
+    _nth_non_of_component: ($) =>
       choice(
-        $._component,
+        $._non_ident_atom,
+        alias($._nth_name, $.identifier),
+        trailingEscape($, $._ident_eof, $.identifier),
+        $._at_token,
+        $.function,
+        $.simple_block,
         alias($._curly_block, $.simple_block),
         ";",
         alias("+", $.delimiter),
         alias("-", $.delimiter),
         ...[
           $._odd_even,
-          $._of,
           $._n,
           $._negative_n,
           $._n_dash,
@@ -945,17 +1021,20 @@ export default grammar({
         ),
       ),
     _bad_selector_tokens: ($) =>
-      repeat1(
-        choice(
-          $.number,
-          $.percentage,
-          $._dimension_token,
-          $.string,
-          $.url,
-          $.function,
-          $._at_token,
-          alias($._round_block, $.simple_block),
-          alias($._bad_selector_delimiter, $.delimiter),
+      prec.right(
+        repeat1(
+          choice(
+            $.number,
+            $.percentage,
+            $._dimension_token,
+            $.string,
+            $.url,
+            $.function,
+            $._at_token,
+            alias($._round_block, $.simple_block),
+            alias($._bad_selector_delimiter, $.delimiter),
+            alias($._backslash_delimiter, $.delimiter),
+          ),
         ),
       ),
     _selector_unit: ($) =>
@@ -1056,15 +1135,19 @@ export default grammar({
       ),
     _bad_attribute_value: ($) =>
       choice(
+        $._html_comment_marker,
+        issue($, "invalidEscape"),
         $.number,
         $._dimension_token,
         $.percentage,
         $._hash_token,
         $._at_token,
-        $.delimiter,
+        $._delimiter_token,
         ":",
         ",",
         ";",
+        ")",
+        "}",
         $.url,
         $.function,
         $.simple_block,
@@ -1104,7 +1187,57 @@ export default grammar({
           ),
         ),
       ),
-    language_range_list: ($) => commaList($, choice($._ident, $.string)),
+    language_range_list: ($) => {
+      const item = choice(
+        $._language_range,
+        issue($, "invalidLanguageRange"),
+        issue($, "languageRangeComma"),
+      );
+      return commaList(
+        $,
+        item,
+        choice(
+          item,
+          issue($, "languageRangeClose"),
+          issue($, "languageRangeEnd"),
+        ),
+      );
+    },
+    _language_range: ($) => choice($._ident, $.string),
+    _invalid_language_range: ($) => {
+      const component = choice($._language_range, $._non_range_component);
+      return list(
+        $,
+        component,
+        choice(
+          $._non_range_component,
+          seq($._language_range, repeat($._space), component),
+        ),
+      );
+    },
+    _non_range_component: ($) =>
+      componentBefore(
+        $,
+        choice(
+          $._non_range_atom,
+          $._at_token,
+          $.function,
+          $.simple_block,
+          alias($._curly_block, $.simple_block),
+          ";",
+        ),
+        ")",
+      ),
+    _nth_child_formula: ($) =>
+      requiredArgument($, $.an_plus_b, "invalidNthChild"),
+    _nth_child_of: ($) =>
+      choice(
+        seq($._nth_child_formula, repeat($._space), alias($._of, $.identifier)),
+        seq(
+          issue($, "argumentBeforeOf"),
+          alias($._name_spelling, $.identifier),
+        ),
+      ),
     an_plus_b: ($) =>
       choice(
         alias($._odd_even, $.identifier),
@@ -1199,7 +1332,11 @@ export default grammar({
     _invalid_item_prelude: ($) =>
       rulePrelude(
         $,
-        choice(...unexpectedClosers($, "}"), issue($, "badSelector")),
+        choice(
+          ...unexpectedClosers($, "}"),
+          issue($, "badSelector"),
+          issue($, "selectorHtmlMarker"),
+        ),
         true,
       ),
     _group_unmatched_rule: ($) =>
@@ -1287,18 +1424,20 @@ export default grammar({
       choice(
         $._ident,
         alias($._unicode_range_name, $.identifier),
+        $._non_ident_atom,
+      ),
+    _non_ident_atom: ($) => choice($._non_range_atom, $.string, ","),
+    _non_range_atom: ($) =>
+      choice(
         $.number,
         $._dimension_token,
         $.percentage,
-        $.string,
         $.url,
         $._hash_token,
-        "<!--",
-        alias($._cdc, "-->"),
-        $.delimiter,
+        $._html_comment_marker,
+        $._delimiter_token,
         issue($, "invalidEscape"),
         ":",
-        ",",
         issue($, "encoding"),
       ),
     _inner_component: ($) => innerComponent($, $._component, $._curly_block),
@@ -1362,6 +1501,8 @@ export default grammar({
         repeat(choice($.comment_content, issue($, "encoding"))),
         choice("*/", issue($, "commentEnd")),
       ),
+    _delimiter_token: ($) =>
+      choice($.delimiter, alias($._backslash_delimiter, $.delimiter)),
     delimiter: () =>
       token(prec(-1, choice(...asciiDelimiters, outsidePrintableAscii))),
     _bad_selector_delimiter: () =>
@@ -1379,6 +1520,7 @@ export default grammar({
     _invalid_escape_delimiter: ($) =>
       alias($._invalid_escape_token, $.delimiter),
     _right_paren: () => ")",
+    _html_comment_marker: ($) => choice("<!--", alias($._cdc, "-->")),
     _semicolon: () => ";",
     _right_bracket: () => "]",
     _right_brace: () => "}",

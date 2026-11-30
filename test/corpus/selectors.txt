@@ -150,6 +150,65 @@ Nth-child owns the An+B argument and its of-list
     (block)))
 
 ==================
+Empty and invalid language-range items leave neighboring names and a quoted empty range in the list
+==================
+:lang(,en,,42,"",fr,){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list (complex_selector (compound_selector
+      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
+        argument: (language_range_list
+          issue: (syntax_issue (invalid_syntax (missing_language_range)))
+          (identifier (identifier_content))
+          issue: (syntax_issue (invalid_syntax (missing_language_range)))
+          issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (number (number_digits)))))
+          (string)
+          (identifier (identifier_content))
+          issue: (syntax_issue (invalid_syntax (missing_language_range))))))))
+    body: (block)))
+
+==================
+EOF after a language-range separator leaves the range and function incomplete
+==================
+:lang(en,
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list (complex_selector (compound_selector
+      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
+        argument: (language_range_list
+          (identifier (identifier_content))
+          issue: (syntax_issue (incomplete_syntax (missing_language_range))))
+        issue: (syntax_issue (incomplete_syntax (missing_function_close)))))))
+    issue: (syntax_issue (incomplete_syntax (missing_rule_block)))))
+
+==================
+An initial of keyword retains the selector list or diagnoses its absence separately
+==================
+:nth-child(of .x):nth-last-child(of){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list (complex_selector (compound_selector
+      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
+        issue: (syntax_issue (invalid_syntax (missing_pseudo_argument)))
+        (identifier (identifier_content))
+        of: (selector_list (complex_selector (compound_selector
+          (class_selector name: (identifier (identifier_content)))))))
+      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
+        issue: (syntax_issue (invalid_syntax (missing_pseudo_argument)))
+        (identifier (identifier_content))
+        issue: (syntax_issue (invalid_syntax (missing_selector)))))))
+    body: (block)))
+
+==================
 Hash type flag distinguishes escaped digit from unescaped digit
 ==================
 #\31 a, #12 {}
@@ -564,6 +623,32 @@ a/**/b, a::before.x:hover, [*|=x] {}
         issue: (syntax_issue (invalid_syntax (invalid_attribute_name (delimiter))))
         operator: (attribute_matcher) value: (identifier (identifier_content))))))
     body: (block)))
+
+==================
+Unmatched closers and a broken escape retain their attribute operands, modifiers and following selector
+==================
+[)=} i], [x=y ) s], [a=\
+], z {}
+
+---
+
+(stylesheet (style_rule
+  selector: (selector_list
+    (complex_selector (compound_selector (attribute_selector
+      issue: (syntax_issue (invalid_syntax (invalid_attribute_name)))
+      operator: (attribute_matcher)
+      issue: (syntax_issue (invalid_syntax (invalid_attribute_value)))
+      modifier: (identifier (identifier_content)))))
+    (complex_selector (compound_selector (attribute_selector
+      name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
+      issue: (syntax_issue (invalid_syntax (invalid_attribute_modifier)))
+      modifier: (identifier (identifier_content)))))
+    (complex_selector (compound_selector (attribute_selector
+      name: (identifier (identifier_content)) operator: (attribute_matcher)
+      issue: (syntax_issue (invalid_syntax (invalid_attribute_value
+        issue: (syntax_issue (invalid_syntax (invalid_escape (delimiter))))))))))
+    (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+  body: (block)))
 
 ==================
 Partial matchers keep the written symbol and distinguish a missing equals from a missing value

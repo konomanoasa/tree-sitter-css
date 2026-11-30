@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createParser } from "./support/parser.js";
+import { createParser, parseBytes } from "./support/parser.js";
 
 function point(text, index) {
   const prefix = text.slice(0, index);
@@ -29,6 +29,33 @@ function publicTree(node) {
 }
 
 for (const { name, initial, edits } of [
+  {
+    name: "editing language ranges distinguishes a quoted empty range, an empty item and an absent argument",
+    initial: ':lang(en,""){}',
+    edits: [
+      { at: 9, from: '""', to: "", reasons: ["missing_language_range"] },
+      { at: 6, from: "en,", to: "", reasons: ["missing_pseudo_argument"] },
+      { at: 6, from: "", to: ",fr", reasons: ["missing_language_range"] },
+      {
+        at: 7,
+        from: "",
+        to: "42,",
+        reasons: ["missing_language_range", "invalid_pseudo_argument"],
+      },
+      { at: 7, from: "42", to: "de", reasons: ["missing_language_range"] },
+      { at: 6, from: "", to: "en", reasons: [] },
+    ],
+  },
+  {
+    name: "editing an nth-child formula distinguishes a leading of keyword from an ordinary identifier",
+    initial: ":nth-child(2n of .x){}",
+    edits: [
+      { at: 11, from: "2n ", to: "", reasons: ["missing_pseudo_argument"] },
+      { at: 13, from: "", to: "f", reasons: ["invalid_pseudo_argument"] },
+      { at: 13, from: "f", to: "", reasons: ["missing_pseudo_argument"] },
+      { at: 11, from: "", to: "odd ", reasons: [] },
+    ],
+  },
   {
     name: "editing an exponent switches between a number and a dimension",
     initial: "a{x:-1e+2px}",
@@ -64,6 +91,26 @@ for (const { name, initial, edits } of [
       { at: 11, from: "px", to: "%", reasons: [] },
       { at: 11, from: "%", to: "\\70 x", reasons: [] },
       { at: 8, from: "", to: " ", reasons: [] },
+    ],
+  },
+  {
+    name: "quoting a URL after a pseudo colon turns its selector issue into a function",
+    initial: 'a{x:url("q"){}y:1}',
+    edits: [
+      {
+        at: 8,
+        from: '"q"',
+        to: "q",
+        reasons: ["missing_identifier", "invalid_selector_token"],
+        rules: ["a{x:url(q){}y:1}", "x:url(q){}"],
+      },
+      {
+        at: 8,
+        from: "q",
+        to: '"q"',
+        reasons: [],
+        rules: ['a{x:url("q"){}y:1}', 'x:url("q"){}'],
+      },
     ],
   },
   {
@@ -275,6 +322,14 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "breaking a CDO keeps adjacent invalid selector delimiters in one issue",
+    initial: "<!--a{}-->",
+    edits: [
+      { at: 2, from: "-", to: "", reasons: ["invalid_selector_token"] },
+      { at: 2, from: "", to: "-", reasons: [] },
+    ],
+  },
+  {
     name: "finishing a selector list creates its style block",
     initial: "a,",
     edits: [
@@ -338,6 +393,28 @@ for (const { name, initial, edits } of [
     }
   });
 }
+
+test("editing a UTF-8 continuation byte updates name boundaries and matcher lookahead", () => {
+  for (const [source, edit, editedBytes, detail] of [
+    [
+      "a{x:a\\qé}",
+      "8 1 z",
+      "a{x:a\\q\xc3z}",
+      "(invalid_encoding [0, 7] - [0, 8]",
+    ],
+    ["a .\u00a0{}", "4 1 z", "a .\xc2z{}", "name: (identifier [0, 4] - [0, 5]"],
+    [
+      "[x^ é=v]{}",
+      "5 1 ",
+      "[x^ \xc3=v]{}",
+      "operator: (attribute_matcher [0, 2] - [0, 6]",
+    ],
+  ]) {
+    const tree = parseBytes(Buffer.from(source), edit);
+    assert.equal(tree, parseBytes(Buffer.from(editedBytes, "latin1")));
+    assert.ok(tree.includes(detail), source);
+  }
+});
 
 test("editing a declaration in the middle of a long stylesheet preserves the neighboring rules", () => {
   const rule = ".card > p { width: calc(1px + 2%); &:hover { color: red } }\n";
