@@ -10,65 +10,81 @@ a{x:-1.2e+2px +.5% 0e4 1e+ 2.}
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
-          (dimension (number (number_sign) (number_digits) (decimal_point) (number_digits) (exponent_marker) (exponent_sign) (number_digits)) (identifier (identifier_content)))
-          (percentage (number (number_sign) (decimal_point) (number_digits)))
-          (number (number_digits) (exponent_marker) (number_digits))
-          (dimension (number (number_digits)) (identifier (identifier_content)))
+          (dimension
+            (number
+              (number_sign)
+              (number_digits)
+              (decimal_point)
+              (number_digits)
+              (exponent_marker)
+              (exponent_sign)
+              (number_digits))
+            (identifier
+              (identifier_content)))
+          (percentage
+            (number
+              (number_sign)
+              (decimal_point)
+              (number_digits)))
+          (number
+            (number_digits)
+            (exponent_marker)
+            (number_digits))
+          (dimension
+            (number
+              (number_digits))
+            (identifier
+              (identifier_content)))
           (delimiter)
-          (number (number_digits))
+          (number
+            (number_digits))
           (delimiter))))))
 
 ==================
-Quoted and unquoted URL tokens include escaped function names
+A descriptor retokenizes literal Unicode ranges throughout its value
 ==================
-a{x:url("x") \75rl( x )}
+@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, var(--r, [U+1F600]); x:U+26 }
+
 ---
 
 (stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
+    body: (block
       (declaration
-        (identifier (identifier_content))
-        (declaration_value
+        name: (identifier
+          (identifier_content)
+          (escape)
+          (identifier_content))
+        value: (declaration_value
+          (unicode_range)
+          (unicode_range)
+          (unicode_range)
           (function
-            (function_token (identifier (identifier_content)))
-            (string
-              (string_content)))
-          (url
-            (url_start (identifier (escape) (identifier_content)))
-            (url_content)))))))
-
-==================
-Escaped characters and escaped whitespace stay in their names
-==================
-a{x:x\20 y #\31 2 @ab 3\70 x}
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            reference: (identifier
+              (identifier_content))
+            (simple_block
+              (unicode_range)))))
       (declaration
-        (identifier (identifier_content))
-        (declaration_value
-          (identifier (identifier_content) (escape) (identifier_content))
-          (hash (escape) (identifier_content))
-          (at_keyword (identifier_content))
-          (dimension (number (number_digits)) (identifier (escape) (identifier_content))))))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (identifier
+            (identifier_content))
+          (number
+            (number_sign)
+            (number_digits)))))))
 
 ==================
 Whitespace inside a URL owns an invalid issue and its remaining source
@@ -82,18 +98,84 @@ a{x:url(a b)}
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (url
-            (url_start (identifier (identifier_content)))
+            (url_start
+              (identifier
+                (identifier_content)))
             (url_content)
             (syntax_issue
               (invalid_syntax
                 (unexpected_url_whitespace)))
             (bad_url_remnants)))))))
+
+==================
+A backslash before a raw newline is a delimiter and the following name remains separate
+==================
+a{x:a\
+b}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (identifier
+            (identifier_content))
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_escape
+                (delimiter))))
+          (identifier
+            (identifier_content)))))))
+
+==================
+Quoted and unquoted URL tokens include escaped function names
+==================
+a{x:url("x") \75rl( x )}
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
+      (declaration
+        (identifier
+          (identifier_content))
+        (declaration_value
+          (function
+            (function_token
+              (identifier
+                (identifier_content)))
+            (string
+              (string_content)))
+          (url
+            (url_start
+              (identifier
+                (escape)
+                (identifier_content)))
+            (url_content)))))))
 
 ==================
 Unescaped newline terminates a string and retains its content
@@ -108,10 +190,12 @@ a{x:'ab
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (string
             (string_content)
@@ -131,10 +215,12 @@ a{x:"a
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (string
             (string_content)
@@ -146,50 +232,44 @@ a{x:"a
           (missing_block_close))))))
 
 ==================
-Unclosed comment owns its contents and zero-width issue
+Escaped characters and escaped whitespace stay in their names
 ==================
-/*a * b
+a{x:x\20 y #\31 2 @ab 3\70 x}
 ---
 
 (stylesheet
-  (comment
-    (comment_content)
-    (syntax_issue
-      (incomplete_syntax
-        (missing_comment_close)))))
-
-==================
-A descriptor retokenizes literal Unicode ranges throughout its value
-==================
-@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, var(--r, [U+1F600]); x:U+26 }
-
----
-
-(stylesheet
-  (at_rule
-    name: (at_keyword (identifier_content))
-    body: (block
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
       (declaration
-        name: (identifier (identifier_content) (escape) (identifier_content))
-        value: (declaration_value
-          (unicode_range)
-          (unicode_range)
-          (unicode_range)
-          (function
-            name: (function_token name: (identifier (identifier_content)))
-            reference: (identifier (identifier_content))
-            (simple_block
-              (unicode_range)))))
-      (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value
-          (identifier (identifier_content))
-          (number (number_sign) (number_digits)))))))
+        (identifier
+          (identifier_content))
+        (declaration_value
+          (identifier
+            (identifier_content)
+            (escape)
+            (identifier_content))
+          (hash
+            (escape)
+            (identifier_content))
+          (at_keyword
+            (identifier_content))
+          (dimension
+            (number
+              (number_digits))
+            (identifier
+              (escape)
+              (identifier_content))))))))
 
 ==================
-Literal HTML comment delimiters and an escaped hyphen have distinct token boundaries
+Escaped var names take a reference before the comma and a nested fallback owns its own reference
 ==================
-<!-- --> -\2d>p { x: <!-- --> }
+a{x:v\61 r( --x /**/, var(--y, --z))}
 
 ---
 
@@ -198,14 +278,31 @@ Literal HTML comment delimiters and an escaped hyphen have distinct token bounda
     selector: (selector_list
       (complex_selector
         (compound_selector
-          (type_selector name: (identifier (identifier_content) (escape))))
-        (combinator)
-        (compound_selector
-          (type_selector name: (identifier (identifier_content))))))
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value)))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (function
+            name: (function_token
+              name: (identifier
+                (identifier_content)
+                (escape)
+                (identifier_content)))
+            reference: (identifier
+              (identifier_content))
+            (comment)
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              reference: (identifier
+                (identifier_content))
+              (identifier
+                (identifier_content)))))))))
 
 ==================
 An escaped identifier ending at EOF retains its name and the missing code point
@@ -219,49 +316,51 @@ An escaped identifier ending at EOF retains its name and the missing code point
       (complex_selector
         (compound_selector
           (class_selector
-            name: (identifier (escape))
-            issue: (syntax_issue (incomplete_syntax (missing_escaped_code_point)))))))
-    issue: (syntax_issue (incomplete_syntax (missing_rule_block)))))
+            name: (identifier
+              (escape))
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_escaped_code_point)))))))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_rule_block)))))
 
 ==================
-A backslash before a raw newline is a delimiter and the following name remains separate
+Literal HTML comment delimiters and an escaped hyphen have distinct token boundaries
 ==================
-a{x:a\
-b}
+<!-- --> -\2d>p { x: <!-- --> }
 
 ---
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content)
+              (escape))))
+        (combinator)
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value
-          (identifier (identifier_content))
-          issue: (syntax_issue (invalid_syntax (invalid_escape (delimiter))))
-          (identifier (identifier_content)))))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value)))))
 
 ==================
-Escaped var names take a reference before the comma and a nested fallback owns its own reference
+Unclosed comment owns its contents and zero-width issue
 ==================
-a{x:v\61 r( --x /**/, var(--y, --z))}
-
+/*a * b
 ---
 
 (stylesheet
-  (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (type_selector name: (identifier (identifier_content))))))
-    body: (block
-      (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value
-          (function
-            name: (function_token name: (identifier (identifier_content) (escape) (identifier_content)))
-            reference: (identifier (identifier_content))
-            (comment)
-            (function
-              name: (function_token name: (identifier (identifier_content)))
-              reference: (identifier (identifier_content))
-              (identifier (identifier_content)))))))))
+  (comment
+    (comment_content)
+    (syntax_issue
+      (incomplete_syntax
+        (missing_comment_close)))))

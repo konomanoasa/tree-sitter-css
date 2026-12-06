@@ -11,44 +11,22 @@ Descendant whitespace separates compounds; a comment alone joins two classes
       (complex_selector
         (compound_selector
           (class_selector
-            (identifier (identifier_content))))
+            (identifier
+              (identifier_content))))
         (descendant_combinator)
         (compound_selector
           (class_selector
-            (identifier (identifier_content)))))
+            (identifier
+              (identifier_content)))))
       (complex_selector
         (compound_selector
           (class_selector
-            (identifier (identifier_content)))
+            (identifier
+              (identifier_content)))
           (comment)
           (class_selector
-            (identifier (identifier_content))))))
-    (block)))
-
-==================
-Namespace prefix, attribute matcher, modifier and legacy pseudo-element
-==================
-svg|a[lang|=en i]:before {}
-
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (namespace_prefix
-              (identifier (identifier_content)))
-            (identifier (identifier_content)))
-          (attribute_selector
-            (identifier (identifier_content))
-            (attribute_matcher)
-            (identifier (identifier_content))
-            (identifier (identifier_content))))
-        (pseudo_compound_selector
-          (pseudo_element_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block)))
 
 ==================
@@ -64,12 +42,15 @@ Forgiving is retains the valid class and invalid leading combinator
       (complex_selector
         (compound_selector
           (pseudo_class_selector
-            (function_token (identifier (identifier_content)))
+            (function_token
+              (identifier
+                (identifier_content)))
             (forgiving_selector_list
               (complex_selector
                 (compound_selector
                   (class_selector
-                    (identifier (identifier_content)))))
+                    (identifier
+                      (identifier_content)))))
               (syntax_issue
                 (invalid_syntax
                   (unexpected_combinator
@@ -77,9 +58,88 @@ Forgiving is retains the valid class and invalid leading combinator
     (block)))
 
 ==================
-Negation uses a strict selector list for the same invalid item
+An empty first forgiving item keeps the following class and the rule body
 ==================
-:not(.a, >){}
+:is(, .ok) {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (forgiving_selector_list
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_selector)))
+              (complex_selector
+                (compound_selector
+                  (class_selector
+                    name: (identifier
+                      (identifier_content))))))))))
+    body: (block)))
+
+==================
+Invalid selector arguments retain whole at-keywords and blocks across their internal commas
+==================
+:is(@x, {a,b}, (c,d), .ok):dir(;) {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (forgiving_selector_list
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (at_keyword
+                      (identifier_content)))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (simple_block
+                      (identifier
+                        (identifier_content))
+                      (identifier
+                        (identifier_content))))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (simple_block
+                      (identifier
+                        (identifier_content))
+                      (identifier
+                        (identifier_content))))))
+              (complex_selector
+                (compound_selector
+                  (class_selector
+                    name: (identifier
+                      (identifier_content)))))))
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_pseudo_argument)))))))
+    body: (block)))
+
+==================
+Namespace prefix, attribute matcher, modifier and legacy pseudo-element
+==================
+svg|a[lang|=en i]:before {}
 
 ---
 
@@ -88,17 +148,24 @@ Negation uses a strict selector list for the same invalid item
     (selector_list
       (complex_selector
         (compound_selector
-          (pseudo_class_selector
-            (function_token (identifier (identifier_content)))
-            (selector_list
-              (complex_selector
-                (compound_selector
-                  (class_selector
-                    (identifier (identifier_content)))))
-              (syntax_issue
-                (invalid_syntax
-                  (unexpected_combinator
-                    (combinator)))))))))
+          (type_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            (identifier
+              (identifier_content)))
+          (attribute_selector
+            (identifier
+              (identifier_content))
+            (attribute_matcher)
+            (identifier
+              (identifier_content))
+            (identifier
+              (identifier_content))))
+        (pseudo_compound_selector
+          (pseudo_element_selector
+            (identifier
+              (identifier_content))))))
     (block)))
 
 ==================
@@ -114,15 +181,204 @@ Relational pseudo-class owns a leading combinator
       (complex_selector
         (compound_selector
           (pseudo_class_selector
-            (function_token (identifier (identifier_content)))
+            (function_token
+              (identifier
+                (identifier_content)))
             (relative_selector_list
               (relative_selector
                 (combinator)
                 (complex_selector
                   (compound_selector
                     (type_selector
-                      (identifier (identifier_content)))))))))))
+                      (identifier
+                        (identifier_content)))))))))))
     (block)))
+
+==================
+Forgiving items retain invalid punctuation, a forbidden pseudo-element with its pseudo-class and a valid class
+==================
+:is(??, ::before:hover, .ok) {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (forgiving_selector_list
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (delimiter)
+                    (delimiter))))
+              (complex_selector
+                issue: (syntax_issue
+                  (invalid_syntax
+                    (disallowed_pseudo_element
+                      (pseudo_compound_selector
+                        (pseudo_element_selector
+                          name: (identifier
+                            (identifier_content)))
+                        (pseudo_class_selector
+                          name: (identifier
+                            (identifier_content))))))))
+              (complex_selector
+                (compound_selector
+                  (class_selector
+                    name: (identifier
+                      (identifier_content))))))))))
+    body: (block)))
+
+==================
+Relational scope crosses a logical pseudo-class and the nested has owns its issue
+==================
+:has(:not(:has(> p))) {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (relative_selector_list
+              (relative_selector
+                (complex_selector
+                  (compound_selector
+                    (pseudo_class_selector
+                      name: (function_token
+                        name: (identifier
+                          (identifier_content)))
+                      argument: (selector_list
+                        (complex_selector
+                          (compound_selector
+                            (pseudo_class_selector
+                              issue: (syntax_issue
+                                (invalid_syntax
+                                  (nested_has
+                                    (function_token
+                                      name: (identifier
+                                        (identifier_content))))))
+                              argument: (relative_selector_list
+                                (relative_selector
+                                  (combinator)
+                                  (complex_selector
+                                    (compound_selector
+                                      (type_selector
+                                        name: (identifier
+                                          (identifier_content))))))))))))))))))))
+    body: (block)))
+
+==================
+An invalid selector component preserves the following pseudo-class and a namespace gap keeps its local name
+==================
+a/:hover, a | b, [ns| x] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_selector_token
+              (delimiter))))
+        (compound_selector
+          (pseudo_class_selector
+            name: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))
+        (descendant_combinator)
+        (compound_selector
+          (type_selector
+            (namespace_prefix)
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_namespace_whitespace)))
+            name: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_namespace_whitespace)))
+            name: (identifier
+              (identifier_content))))))
+    body: (block)))
+
+==================
+An adjacent type and a class between a pseudo-element and its pseudo-class retain the offending selector
+==================
+a/**/b, a::before.x:hover, [*|=x] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))
+        (comment)
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_selector_token
+              (type_selector
+                name: (identifier
+                  (identifier_content)))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))
+        (pseudo_compound_selector
+          (pseudo_element_selector
+            name: (identifier
+              (identifier_content)))
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_selector_token
+                (class_selector
+                  name: (identifier
+                    (identifier_content))))))
+          (pseudo_class_selector
+            name: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (delimiter))))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content))))))
+    body: (block)))
 
 ==================
 Nth-child owns the An+B argument and its of-list
@@ -137,16 +393,53 @@ Nth-child owns the An+B argument and its of-list
       (complex_selector
         (compound_selector
           (pseudo_class_selector
-            (function_token (identifier (identifier_content)))
+            (function_token
+              (identifier
+                (identifier_content)))
             (an_plus_b
-              (dimension (number (number_digits)) (identifier (identifier_content)))
-              (number (number_digits)))
-            (identifier (identifier_content))
+              (dimension
+                (number
+                  (number_digits))
+                (identifier
+                  (identifier_content)))
+              (number
+                (number_digits)))
+            (identifier
+              (identifier_content))
             (selector_list
               (complex_selector
                 (compound_selector
                   (class_selector
-                    (identifier (identifier_content))))))))))
+                    (identifier
+                      (identifier_content))))))))))
+    (block)))
+
+==================
+Negation uses a strict selector list for the same invalid item
+==================
+:not(.a, >){}
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            (function_token
+              (identifier
+                (identifier_content)))
+            (selector_list
+              (complex_selector
+                (compound_selector
+                  (class_selector
+                    (identifier
+                      (identifier_content)))))
+              (syntax_issue
+                (invalid_syntax
+                  (unexpected_combinator
+                    (combinator)))))))))
     (block)))
 
 ==================
@@ -158,16 +451,33 @@ Empty and invalid language-range items leave neighboring names and a quoted empt
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        argument: (language_range_list
-          issue: (syntax_issue (invalid_syntax (missing_language_range)))
-          (identifier (identifier_content))
-          issue: (syntax_issue (invalid_syntax (missing_language_range)))
-          issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (number (number_digits)))))
-          (string)
-          (identifier (identifier_content))
-          issue: (syntax_issue (invalid_syntax (missing_language_range))))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (language_range_list
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_language_range)))
+              (identifier
+                (identifier_content))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_language_range)))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_pseudo_argument
+                    (number
+                      (number_digits)))))
+              (string)
+              (identifier
+                (identifier_content))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_language_range))))))))
     body: (block)))
 
 ==================
@@ -179,13 +489,25 @@ EOF after a language-range separator leaves the range and function incomplete
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        argument: (language_range_list
-          (identifier (identifier_content))
-          issue: (syntax_issue (incomplete_syntax (missing_language_range))))
-        issue: (syntax_issue (incomplete_syntax (missing_function_close)))))))
-    issue: (syntax_issue (incomplete_syntax (missing_rule_block)))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (language_range_list
+              (identifier
+                (identifier_content))
+              issue: (syntax_issue
+                (incomplete_syntax
+                  (missing_language_range))))
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_function_close)))))))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_rule_block)))))
 
 ==================
 An initial of keyword retains the selector list or diagnoses its absence separately
@@ -196,16 +518,36 @@ An initial of keyword retains the selector list or diagnoses its absence separat
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (missing_pseudo_argument)))
-        (identifier (identifier_content))
-        of: (selector_list (complex_selector (compound_selector
-          (class_selector name: (identifier (identifier_content)))))))
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (missing_pseudo_argument)))
-        (identifier (identifier_content))
-        issue: (syntax_issue (invalid_syntax (missing_selector)))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_pseudo_argument)))
+            (identifier
+              (identifier_content))
+            of: (selector_list
+              (complex_selector
+                (compound_selector
+                  (class_selector
+                    name: (identifier
+                      (identifier_content)))))))
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_pseudo_argument)))
+            (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_selector)))))))
     body: (block)))
 
 ==================
@@ -221,14 +563,17 @@ Hash type flag distinguishes escaped digit from unescaped digit
       (complex_selector
         (compound_selector
           (id_selector
-            (hash (escape) (identifier_content)))))
+            (hash
+              (escape)
+              (identifier_content)))))
       (complex_selector
         (compound_selector
           (id_selector
             (syntax_issue
               (invalid_syntax
                 (invalid_id_hash
-                  (hash (identifier_content)))))))))
+                  (hash
+                    (identifier_content)))))))))
     (block)))
 
 ==================
@@ -243,7 +588,8 @@ a
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (syntax_issue
       (incomplete_syntax
         (missing_rule_block)))))
@@ -260,72 +606,12 @@ a, {}
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content)))))
+            (identifier
+              (identifier_content)))))
       (syntax_issue
         (invalid_syntax
           (missing_selector))))
     (block)))
-
-==================
-Forgiving items retain invalid punctuation, a forbidden pseudo-element with its pseudo-class and a valid class
-==================
-:is(??, ::before:hover, .ok) {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector
-        (compound_selector
-          (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
-            argument: (forgiving_selector_list
-              issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter) (delimiter))))
-              (complex_selector
-                issue: (syntax_issue
-                  (invalid_syntax
-                    (disallowed_pseudo_element
-                      (pseudo_compound_selector
-                        (pseudo_element_selector name: (identifier (identifier_content)))
-                        (pseudo_class_selector name: (identifier (identifier_content))))))))
-              (complex_selector
-                (compound_selector
-                  (class_selector name: (identifier (identifier_content))))))))))
-    body: (block)))
-
-==================
-Relational scope crosses a logical pseudo-class and the nested has owns its issue
-==================
-:has(:not(:has(> p))) {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector
-        (compound_selector
-          (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
-            argument: (relative_selector_list
-              (relative_selector
-                (complex_selector
-                  (compound_selector
-                    (pseudo_class_selector
-                      name: (function_token name: (identifier (identifier_content)))
-                      argument: (selector_list
-                        (complex_selector
-                          (compound_selector
-                            (pseudo_class_selector
-                              issue: (syntax_issue (invalid_syntax (nested_has (function_token name: (identifier (identifier_content))))))
-                              argument: (relative_selector_list
-                                (relative_selector
-                                  (combinator)
-                                  (complex_selector
-                                    (compound_selector
-                                      (type_selector name: (identifier (identifier_content))))))))))))))))))))
-    body: (block)))
 
 ==================
 An empty direction and a noninteger exponent retain distinct argument issues
@@ -339,23 +625,41 @@ a:dir():nth-child(1e1) {} b {}
     selector: (selector_list
       (complex_selector
         (compound_selector
-          (type_selector name: (identifier (identifier_content)))
+          (type_selector
+            name: (identifier
+              (identifier_content)))
           (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
-            issue: (syntax_issue (invalid_syntax (missing_pseudo_argument))))
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_pseudo_argument))))
           (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
-            issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (number (number_digits) (exponent_marker) (number_digits)))))))))
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_pseudo_argument
+                  (number
+                    (number_digits)
+                    (exponent_marker)
+                    (number_digits)))))))))
     body: (block))
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
-An empty first forgiving item keeps the following class and the rule body
+Malformed An+B separates the number tokens while a spaced sign before the offset remains valid
 ==================
-:is(, .ok) {}
+:nth-child(n 2), :nth-of-type(+ n), :nth-child(n + 2) {}
 
 ---
 
@@ -365,10 +669,82 @@ An empty first forgiving item keeps the following class and the rule body
       (complex_selector
         (compound_selector
           (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
-            argument: (forgiving_selector_list
-              issue: (syntax_issue (invalid_syntax (missing_selector)))
-              (complex_selector (compound_selector (class_selector name: (identifier (identifier_content))))))))))
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_pseudo_argument
+                  (identifier
+                    (identifier_content))
+                  (number
+                    (number_digits))))))))
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_pseudo_argument
+                  (delimiter)
+                  (identifier
+                    (identifier_content))))))))
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (an_plus_b
+              (identifier
+                (identifier_content))
+              (number
+                (number_digits)))))))
+    body: (block)))
+
+==================
+Partial matchers keep the written symbol and distinguish a missing equals from a missing value
+==================
+[x^v], [x^], [ns|v] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_attribute_matcher_equals))))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_attribute_matcher_equals))))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_value))))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -381,9 +757,20 @@ a, > b {}
 (stylesheet
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content)))))
-      issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_combinator
+            (combinator))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -399,292 +786,30 @@ A relative combinator requires a target and a repeated combinator retains its so
       (complex_selector
         (compound_selector
           (pseudo_class_selector
-            name: (function_token name: (identifier (identifier_content)))
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
             argument: (relative_selector_list
               (relative_selector
                 (combinator)
-                issue: (syntax_issue (invalid_syntax (missing_selector))))))))
+                issue: (syntax_issue
+                  (invalid_syntax
+                    (missing_selector))))))))
       (complex_selector
-        (compound_selector (type_selector name: (identifier (identifier_content))))
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))
         (combinator)
-        issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-        (compound_selector (type_selector name: (identifier (identifier_content))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (unexpected_combinator
+              (combinator))))
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
-
-==================
-Attribute selectors retain missing names, operators and values before resuming the list
-==================
-[], [=x], [lang en], [href^=], .ok {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (missing_identifier))))))
-      (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (missing_identifier)))
-        operator: (attribute_matcher) value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) issue: (syntax_issue (invalid_syntax (missing_attribute_matcher)))
-        value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) operator: (attribute_matcher)
-        issue: (syntax_issue (invalid_syntax (missing_attribute_value))))))
-      (complex_selector (compound_selector (class_selector name: (identifier (identifier_content))))))
-    body: (block)))
-
-==================
-Invalid attribute operands keep their tokens and an ASCII-case-insensitive modifier stays valid
-==================
-[x=42], [lang=en Z], [lang=en S] {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) operator: (attribute_matcher)
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number (number_digits))))))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_modifier (identifier (identifier_content))))))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
-        modifier: (identifier (identifier_content))))))
-    body: (block)))
-
-==================
-At EOF an attribute matcher retains the missing value and closing bracket
-==================
-a[href=
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector
-        (type_selector name: (identifier (identifier_content)))
-        (attribute_selector name: (identifier (identifier_content)) operator: (attribute_matcher)
-          issue: (syntax_issue (incomplete_syntax (missing_attribute_value)))
-          issue: (syntax_issue (incomplete_syntax (missing_bracket)))))))
-    issue: (syntax_issue (incomplete_syntax (missing_rule_block)))))
-
-==================
-Malformed An+B separates the number tokens while a spaced sign before the offset remains valid
-==================
-:nth-child(n 2), :nth-of-type(+ n), :nth-child(n + 2) {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector (pseudo_class_selector
-        name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (identifier (identifier_content)) (number (number_digits))))))))
-      (complex_selector (compound_selector (pseudo_class_selector
-        name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument (delimiter) (identifier (identifier_content))))))))
-      (complex_selector (compound_selector (pseudo_class_selector
-        name: (function_token name: (identifier (identifier_content)))
-        argument: (an_plus_b (identifier (identifier_content)) (number (number_digits)))))))
-    body: (block)))
-
-==================
-Nonidentifier names and numeric comparison values retain the surrounding attribute fields
-==================
-[12=foo], [ns|2=x], [x 12] {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number (number_digits)))))
-        operator: (attribute_matcher) value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        (namespace_prefix (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (number (number_digits)))))
-        operator: (attribute_matcher) value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content))
-        issue: (syntax_issue (invalid_syntax (missing_attribute_matcher)))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (number (number_digits)))))))))
-    body: (block)))
-
-==================
-Whitespace inside a matcher owns its issue while comments around a dash matcher keep the attribute name
-==================
-[x^ =b], [href/**/|/**/=en], [| =x] {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content))
-        operator: (attribute_matcher issue: (syntax_issue (invalid_syntax (unexpected_matcher_whitespace))))
-        value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        name: (identifier (identifier_content)) (comment) operator: (attribute_matcher (comment)) value: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (missing_identifier)))
-        operator: (attribute_matcher issue: (syntax_issue (invalid_syntax (unexpected_matcher_whitespace))))
-        value: (identifier (identifier_content))))))
-    body: (block)))
-
-==================
-An invalid selector component preserves the following pseudo-class and a namespace gap keeps its local name
-==================
-a/:hover, a | b, [ns| x] {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector
-        (compound_selector (type_selector name: (identifier (identifier_content))))
-        issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter))))
-        (compound_selector (pseudo_class_selector name: (identifier (identifier_content)))))
-      (complex_selector
-        (compound_selector (type_selector name: (identifier (identifier_content)))) (descendant_combinator)
-        (compound_selector (type_selector (namespace_prefix)
-          issue: (syntax_issue (invalid_syntax (unexpected_namespace_whitespace)))
-          name: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector (namespace_prefix (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (unexpected_namespace_whitespace)))
-        name: (identifier (identifier_content))))))
-    body: (block)))
-
-==================
-A missing class name and missing attribute matcher keep the following selector and operand
-==================
-.#id[x /]{}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (class_selector issue: (syntax_issue (invalid_syntax (missing_identifier))))
-      (id_selector name: (hash (identifier_content)))
-      (attribute_selector name: (identifier (identifier_content))
-        issue: (syntax_issue (invalid_syntax (missing_attribute_matcher)))
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_value (delimiter))))))))
-    body: (block)))
-
-==================
-Invalid selector arguments retain whole at-keywords and blocks across their internal commas
-==================
-:is(@x, {a,b}, (c,d), .ok):dir(;) {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list (complex_selector (compound_selector
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        argument: (forgiving_selector_list
-          issue: (syntax_issue (invalid_syntax (invalid_selector_token (at_keyword (identifier_content)))))
-          issue: (syntax_issue (invalid_syntax (invalid_selector_token (simple_block (identifier (identifier_content)) (identifier (identifier_content))))))
-          issue: (syntax_issue (invalid_syntax (invalid_selector_token (simple_block (identifier (identifier_content)) (identifier (identifier_content))))))
-          (complex_selector (compound_selector (class_selector name: (identifier (identifier_content)))))))
-      (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (invalid_pseudo_argument)))))))
-    body: (block)))
-
-==================
-An adjacent type and a class between a pseudo-element and its pseudo-class retain the offending selector
-==================
-a/**/b, a::before.x:hover, [*|=x] {}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list
-      (complex_selector
-        (compound_selector (type_selector name: (identifier (identifier_content))))
-        (comment)
-        issue: (syntax_issue (invalid_syntax (invalid_selector_token (type_selector name: (identifier (identifier_content)))))))
-      (complex_selector
-        (compound_selector (type_selector name: (identifier (identifier_content))))
-        (pseudo_compound_selector
-          (pseudo_element_selector name: (identifier (identifier_content)))
-          issue: (syntax_issue (invalid_syntax (invalid_selector_token (class_selector name: (identifier (identifier_content))))))
-          (pseudo_class_selector name: (identifier (identifier_content)))))
-      (complex_selector (compound_selector (attribute_selector
-        issue: (syntax_issue (invalid_syntax (invalid_attribute_name (delimiter))))
-        operator: (attribute_matcher) value: (identifier (identifier_content))))))
-    body: (block)))
-
-==================
-Unmatched closers and a broken escape retain their attribute operands, modifiers and following selector
-==================
-[)=} i], [x=y ) s], [a=\
-], z {}
-
----
-
-(stylesheet (style_rule
-  selector: (selector_list
-    (complex_selector (compound_selector (attribute_selector
-      issue: (syntax_issue (invalid_syntax (invalid_attribute_name)))
-      operator: (attribute_matcher)
-      issue: (syntax_issue (invalid_syntax (invalid_attribute_value)))
-      modifier: (identifier (identifier_content)))))
-    (complex_selector (compound_selector (attribute_selector
-      name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
-      issue: (syntax_issue (invalid_syntax (invalid_attribute_modifier)))
-      modifier: (identifier (identifier_content)))))
-    (complex_selector (compound_selector (attribute_selector
-      name: (identifier (identifier_content)) operator: (attribute_matcher)
-      issue: (syntax_issue (invalid_syntax (invalid_attribute_value
-        issue: (syntax_issue (invalid_syntax (invalid_escape (delimiter))))))))))
-    (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-  body: (block)))
-
-==================
-Partial matchers keep the written symbol and distinguish a missing equals from a missing value
-==================
-[x^v], [x^], [ns|v] {}
-
----
-
-(stylesheet (style_rule
-  selector: (selector_list
-    (complex_selector (compound_selector (attribute_selector
-      name: (identifier (identifier_content)) operator: (attribute_matcher issue: (syntax_issue (invalid_syntax (missing_attribute_matcher_equals))))
-      value: (identifier (identifier_content)))))
-    (complex_selector (compound_selector (attribute_selector
-      name: (identifier (identifier_content)) operator: (attribute_matcher issue: (syntax_issue (invalid_syntax (missing_attribute_matcher_equals))))
-      issue: (syntax_issue (invalid_syntax (missing_attribute_value))))))
-    (complex_selector (compound_selector (attribute_selector (namespace_prefix (identifier (identifier_content))) name: (identifier (identifier_content))))))
-  body: (block)))
-
-==================
-The first valid attribute modifier owns the field and each surplus modifier owns its spelling
-==================
-[x=y q I/**/s i], .ok {}
-
----
-
-(stylesheet (style_rule
-  selector: (selector_list
-    (complex_selector (compound_selector (attribute_selector
-      name: (identifier (identifier_content)) operator: (attribute_matcher) value: (identifier (identifier_content))
-      issue: (syntax_issue (invalid_syntax (invalid_attribute_modifier (identifier (identifier_content)))))
-      modifier: (identifier (identifier_content)) (comment)
-      issue: (syntax_issue (invalid_syntax (extra_attribute_modifier (identifier (identifier_content)))))
-      issue: (syntax_issue (invalid_syntax (extra_attribute_modifier (identifier (identifier_content))))))))
-    (complex_selector (compound_selector (class_selector name: (identifier (identifier_content))))))
-  body: (block)))
 
 ==================
 A type selector with a missing local name keeps its prefix, body and the adjacent column combinator
@@ -695,19 +820,49 @@ ns|{} *|.x, |, ns|p||q {}
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector
-      (namespace_prefix (identifier (identifier_content))) issue: (syntax_issue (invalid_syntax (missing_identifier)))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier)))))))
     body: (block))
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector
-        (type_selector (namespace_prefix) issue: (syntax_issue (invalid_syntax (missing_identifier))))
-        (class_selector name: (identifier (identifier_content)))))
-      (complex_selector (compound_selector
-        (type_selector (namespace_prefix) issue: (syntax_issue (invalid_syntax (missing_identifier))))))
       (complex_selector
-        (compound_selector (type_selector (namespace_prefix (identifier (identifier_content))) name: (identifier (identifier_content))))
-        (combinator) (compound_selector (type_selector name: (identifier (identifier_content))))))
+        (compound_selector
+          (type_selector
+            (namespace_prefix)
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier))))
+          (class_selector
+            name: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (namespace_prefix)
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            name: (identifier
+              (identifier_content))))
+        (combinator)
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -720,24 +875,420 @@ An invalid token before a combinator keeps the unexpected combinator and the fol
 (stylesheet
   (style_rule
     selector: (selector_list
-      issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter))))
-      issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content)))))
-      issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-      issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content)))))
-      (complex_selector (compound_selector
-        (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
-          argument: (selector_list
-            issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter))))
-            issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-            (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_selector_token
+            (delimiter))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_combinator
+            (combinator))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_closing_delimiter)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_combinator
+            (combinator))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (selector_list
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (delimiter))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (unexpected_combinator
+                    (combinator))))
+              (complex_selector
+                (compound_selector
+                  (type_selector
+                    name: (identifier
+                      (identifier_content))))))))))
     body: (block))
-  (at_rule name: (at_keyword (identifier_content))
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
     body: (block
       (style_rule
         selector: (selector_list
-          issue: (syntax_issue (invalid_syntax (invalid_selector_token (number (number_digits)))))
-          issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
-          (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_selector_token
+                (number
+                  (number_digits)))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (unexpected_combinator
+                (combinator))))
+          (complex_selector
+            (compound_selector
+              (type_selector
+                name: (identifier
+                  (identifier_content))))))
         body: (block)))))
+
+==================
+Attribute selectors retain missing names, operators and values before resuming the list
+==================
+[], [=x], [lang en], [href^=], .ok {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier))))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier)))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_matcher)))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_value))))))
+      (complex_selector
+        (compound_selector
+          (class_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block)))
+
+==================
+Invalid attribute operands keep their tokens and an ASCII-case-insensitive modifier stays valid
+==================
+[x=42], [lang=en Z], [lang=en S] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_value
+                  (number
+                    (number_digits))))))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_modifier
+                  (identifier
+                    (identifier_content))))))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content))
+            modifier: (identifier
+              (identifier_content))))))
+    body: (block)))
+
+==================
+At EOF an attribute matcher retains the missing value and closing bracket
+==================
+a[href=
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content)))
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_attribute_value)))
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_bracket)))))))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_rule_block)))))
+
+==================
+Nonidentifier names and numeric comparison values retain the surrounding attribute fields
+==================
+[12=foo], [ns|2=x], [x 12] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (number
+                    (number_digits)))))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (number
+                    (number_digits)))))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_matcher)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_value
+                  (number
+                    (number_digits)))))))))
+    body: (block)))
+
+==================
+Whitespace inside a matcher owns its issue while comments around a dash matcher keep the attribute name
+==================
+[x^ =b], [href/**/|/**/=en], [| =x] {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher
+              issue: (syntax_issue
+                (invalid_syntax
+                  (unexpected_matcher_whitespace))))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            (comment)
+            operator: (attribute_matcher
+              (comment))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier)))
+            operator: (attribute_matcher
+              issue: (syntax_issue
+                (invalid_syntax
+                  (unexpected_matcher_whitespace))))
+            value: (identifier
+              (identifier_content))))))
+    body: (block)))
+
+==================
+A missing class name and missing attribute matcher keep the following selector and operand
+==================
+.#id[x /]{}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (class_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_identifier))))
+          (id_selector
+            name: (hash
+              (identifier_content)))
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_matcher)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_value
+                  (delimiter))))))))
+    body: (block)))
+
+==================
+Unmatched closers and a broken escape retain their attribute operands, modifiers and following selector
+==================
+[)=} i], [x=y ) s], [a=\
+], z {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name)))
+            operator: (attribute_matcher)
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_value)))
+            modifier: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_modifier)))
+            modifier: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_value
+                  issue: (syntax_issue
+                    (invalid_syntax
+                      (invalid_escape
+                        (delimiter))))))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block)))
+
+==================
+The first valid attribute modifier owns the field and each surplus modifier owns its spelling
+==================
+[x=y q I/**/s i], .ok {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            name: (identifier
+              (identifier_content))
+            operator: (attribute_matcher)
+            value: (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_modifier
+                  (identifier
+                    (identifier_content)))))
+            modifier: (identifier
+              (identifier_content))
+            (comment)
+            issue: (syntax_issue
+              (invalid_syntax
+                (extra_attribute_modifier
+                  (identifier
+                    (identifier_content)))))
+            issue: (syntax_issue
+              (invalid_syntax
+                (extra_attribute_modifier
+                  (identifier
+                    (identifier_content))))))))
+      (complex_selector
+        (compound_selector
+          (class_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block)))

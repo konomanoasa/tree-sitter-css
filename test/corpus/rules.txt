@@ -11,48 +11,30 @@ a { --x: f(a;b); color: red !important }
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (function
-            (function_token (identifier (identifier_content)))
-            (identifier (identifier_content))
-            (identifier (identifier_content)))))
+            (function_token
+              (identifier
+                (identifier_content)))
+            (identifier
+              (identifier_content))
+            (identifier
+              (identifier_content)))))
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
-          (identifier (identifier_content)))
+          (identifier
+            (identifier_content)))
         (important
-          (identifier (identifier_content)))))))
-
-==================
-Missing colon preserves the following declaration
-==================
-a { color red; width: 1px }
-
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
-      (declaration
-        (identifier (identifier_content))
-        (syntax_issue
-          (invalid_syntax
-            (missing_colon)))
-        (declaration_value
-          (identifier (identifier_content))))
-      (declaration
-        (identifier (identifier_content))
-        (declaration_value
-          (dimension (number (number_digits)) (identifier (identifier_content))))))))
+          (identifier
+            (identifier_content)))))))
 
 ==================
 Unknown at-rules retain their prelude and block
@@ -63,20 +45,27 @@ Unknown at-rules retain their prelude and block
 
 (stylesheet
   (at_rule
-    (at_keyword (identifier_content))
+    (at_keyword
+      (identifier_content))
     (at_rule_prelude
       (simple_block
-        (identifier (identifier_content))
-        (identifier (identifier_content))))
+        (identifier
+          (identifier_content))
+        (identifier
+          (identifier_content))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
-          (identifier (identifier_content))))))
+          (identifier
+            (identifier_content))))))
   (at_rule
-    (at_keyword (identifier_content))
+    (at_keyword
+      (identifier_content))
     (at_rule_prelude
-      (identifier (identifier_content)))))
+      (identifier
+        (identifier_content)))))
 
 ==================
 Nonterminal priority spelling is part of the declaration value
@@ -91,20 +80,97 @@ a{x: !important more; z: ! /*c*/ ImPorTant }
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (delimiter)
-          (identifier (identifier_content))
-          (identifier (identifier_content))))
+          (identifier
+            (identifier_content))
+          (identifier
+            (identifier_content))))
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (important
           (comment
             (comment_content))
-          (identifier (identifier_content)))))))
+          (identifier
+            (identifier_content)))))))
+
+==================
+Percentage preludes in a generic at-rule keep their declaration block
+==================
+@keyframes move { 50% { left: 1px } }
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword
+      (identifier_content))
+    (at_rule_prelude
+      (identifier
+        (identifier_content)))
+    (block
+      (qualified_rule
+        (qualified_rule_prelude
+          (percentage
+            (number
+              (number_digits))))
+        (block
+          (declaration
+            (identifier
+              (identifier_content))
+            (declaration_value
+              (dimension
+                (number
+                  (number_digits))
+                (identifier
+                  (identifier_content))))))))))
+
+==================
+An at-keyword that starts an item opens an at-rule before a semicolon or a selector delimiter
+==================
+@w>p; a { @x; @y.z } @media { @v; }
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword
+      (identifier_content))
+    (at_rule_prelude
+      (delimiter)
+      (identifier
+        (identifier_content))))
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
+      (at_rule
+        (at_keyword
+          (identifier_content)))
+      (at_rule
+        (at_keyword
+          (identifier_content))
+        (at_rule_prelude
+          (delimiter)
+          (identifier
+            (identifier_content))))))
+  (at_rule
+    (at_keyword
+      (identifier_content))
+    (block
+      (at_rule
+        (at_keyword
+          (identifier_content))))))
 
 ==================
 Semicolons inside nested simple blocks stay in the custom property
@@ -119,41 +185,63 @@ a{--x:head {x;[y;z]} tail; empty:}
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
-          (identifier (identifier_content))
+          (identifier
+            (identifier_content))
           (simple_block
-            (identifier (identifier_content))
+            (identifier
+              (identifier_content))
             (simple_block
-              (identifier (identifier_content))
-              (identifier (identifier_content))))
-          (identifier (identifier_content))))
+              (identifier
+                (identifier_content))
+              (identifier
+                (identifier_content))))
+          (identifier
+            (identifier_content))))
       (declaration
-        (identifier (identifier_content))))))
+        (identifier
+          (identifier_content))))))
 
 ==================
-Percentage preludes in a generic at-rule keep their declaration block
+Missing colon preserves the following declaration
 ==================
-@keyframes move { 50% { left: 1px } }
+a { color red; width: 1px }
+
 ---
 
 (stylesheet
-  (at_rule
-    (at_keyword (identifier_content))
-    (at_rule_prelude
-      (identifier (identifier_content)))
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
     (block
-      (qualified_rule
-        (qualified_rule_prelude
-          (percentage (number (number_digits))))
-        (block
-          (declaration
-            (identifier (identifier_content))
-            (declaration_value
-              (dimension (number (number_digits)) (identifier (identifier_content))))))))))
+      (declaration
+        (identifier
+          (identifier_content))
+        (syntax_issue
+          (invalid_syntax
+            (missing_colon)))
+        (declaration_value
+          (identifier
+            (identifier_content))))
+      (declaration
+        (identifier
+          (identifier_content))
+        (declaration_value
+          (dimension
+            (number
+              (number_digits))
+            (identifier
+              (identifier_content))))))))
 
 ==================
 Mismatched closing tokens remain with their owners and later declarations survive
@@ -167,22 +255,38 @@ a { x: f([) 1] } 2) ]; y: 3 }
     selector: (selector_list
       (complex_selector
         (compound_selector
-          (type_selector name: (identifier (identifier_content))))))
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
+        name: (identifier
+          (identifier_content))
         value: (declaration_value
           (function
-            name: (function_token name: (identifier (identifier_content)))
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
             (simple_block
-              issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-              (number (number_digits)))
-            issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-            (number (number_digits)))
-          issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (unexpected_closing_delimiter)))
+              (number
+                (number_digits)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_closing_delimiter)))
+            (number
+              (number_digits)))
+          issue: (syntax_issue
+            (invalid_syntax
+              (unexpected_closing_delimiter)))))
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value (number (number_digits)))))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))
 
 ==================
 An initial unmatched brace remains in the qualified prelude through its body
@@ -194,15 +298,25 @@ An initial unmatched brace remains in the qualified prelude through its body
 (stylesheet
   (qualified_rule
     prelude: (qualified_rule_prelude
-      issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-      (identifier (identifier_content)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_closing_delimiter)))
+      (identifier
+        (identifier_content)))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value (number (number_digits))))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits))))))
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -215,17 +329,30 @@ a { ]x:0; y:1 }
 (stylesheet
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (qualified_rule
         prelude: (qualified_rule_prelude
-          issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-          (identifier (identifier_content))
-          (number (number_digits)))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (unexpected_closing_delimiter)))
+          (identifier
+            (identifier_content))
+          (number
+            (number_digits)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value (number (number_digits)))))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))
 
 ==================
 A stylesheet at-rule accepts a closing brace in its prelude and a rules-only group diagnoses a custom property prefix
@@ -236,21 +363,32 @@ A stylesheet at-rule accepts a closing brace in its prelude and a rules-only gro
 
 (stylesheet
   (at_rule
-    name: (at_keyword (identifier_content))
-    prelude: (at_rule_prelude (identifier (identifier_content))))
+    name: (at_keyword
+      (identifier_content))
+    prelude: (at_rule_prelude
+      (identifier
+        (identifier_content))))
   (at_rule
-    name: (at_keyword (identifier_content))
+    name: (at_keyword
+      (identifier_content))
     body: (block
       (qualified_rule
         prelude: (qualified_rule_prelude
           issue: (syntax_issue
             (invalid_syntax
-              (custom_property_rule_prefix name: (identifier (identifier_content)))))
-          (identifier (identifier_content)))
+              (custom_property_rule_prefix
+                name: (identifier
+                  (identifier_content)))))
+          (identifier
+            (identifier_content)))
         body: (block))
       (style_rule
         selector: (selector_list
-          (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+          (complex_selector
+            (compound_selector
+              (type_selector
+                name: (identifier
+                  (identifier_content))))))
         body: (block)))))
 
 ==================
@@ -263,14 +401,29 @@ a { x/**//y; z:v }
 (stylesheet
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
+        name: (identifier
+          (identifier_content))
         (comment)
-        issue: (syntax_issue (invalid_syntax (missing_colon)))
-        value: (declaration_value (delimiter) (identifier (identifier_content))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (identifier (identifier_content)))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_colon)))
+        value: (declaration_value
+          (delimiter)
+          (identifier
+            (identifier_content))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (identifier
+            (identifier_content)))))))
 
 ==================
 An empty rule and an empty nested rule keep their real bodies and the following declaration
@@ -280,12 +433,30 @@ An empty rule and an empty nested rule keep their real bodies and the following 
 ---
 
 (stylesheet
-  (style_rule issue: (syntax_issue (invalid_syntax (missing_selector))) body: (block))
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_selector)))
+    body: (block))
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
-      (style_rule issue: (syntax_issue (invalid_syntax (missing_selector))) body: (block))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (identifier (identifier_content)))))))
+      (style_rule
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_selector)))
+        body: (block))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (identifier
+            (identifier_content)))))))
 
 ==================
 A bodyless nested selector stops before the next declaration and the outer closing brace
@@ -296,17 +467,48 @@ a{.first; z:0; .last } p{}
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (style_rule
-        selector: (relative_selector_list (relative_selector (complex_selector (compound_selector (class_selector name: (identifier (identifier_content)))))))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (class_selector
+                  name: (identifier
+                    (identifier_content)))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits))))
       (style_rule
-        selector: (relative_selector_list (relative_selector (complex_selector (compound_selector (class_selector name: (identifier (identifier_content)))))))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))))
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (class_selector
+                  name: (identifier
+                    (identifier_content)))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))))
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -318,18 +520,52 @@ a{?x; y:1} @unknown{3px; {} y:1}
 
 (stylesheet
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (qualified_rule
-        prelude: (qualified_rule_prelude issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter)))) (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))))
-  (at_rule name: (at_keyword (identifier_content))
+        prelude: (qualified_rule_prelude
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_selector_token
+                (delimiter))))
+          (identifier
+            (identifier_content)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits))))))
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
     body: (block
-      (qualified_rule prelude: (qualified_rule_prelude (dimension value: (number (number_digits)) unit: (identifier (identifier_content))))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (qualified_rule body: (block))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
+      (qualified_rule
+        prelude: (qualified_rule_prelude
+          (dimension
+            value: (number
+              (number_digits))
+            unit: (identifier
+              (identifier_content))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
+      (qualified_rule
+        body: (block))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))
 
 ==================
 A rules-only group closes after a bodyless selector and a bare property still requires a colon
@@ -339,14 +575,34 @@ A rules-only group closes after a bodyless selector and a bare property still re
 ---
 
 (stylesheet
-  (at_rule name: (at_keyword (identifier_content))
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
     body: (block
       (style_rule
-        selector: (selector_list (complex_selector (compound_selector (class_selector name: (identifier (identifier_content))))))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))))
+        selector: (selector_list
+          (complex_selector
+            (compound_selector
+              (class_selector
+                name: (identifier
+                  (identifier_content))))))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))))
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-    body: (block (declaration name: (identifier (identifier_content)) issue: (syntax_issue (invalid_syntax (missing_colon)))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (declaration
+        name: (identifier
+          (identifier_content))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_colon)))))))
 
 ==================
 A stray bracket in a rules-only group ends at the semicolon before the next style rule
@@ -356,15 +612,27 @@ A stray bracket in a rules-only group ends at the semicolon before the next styl
 ---
 
 (stylesheet
-  (at_rule name: (at_keyword (identifier_content))
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
     body: (block
       (qualified_rule
         prelude: (qualified_rule_prelude
-          issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-          (identifier (identifier_content)))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (unexpected_closing_delimiter)))
+          (identifier
+            (identifier_content)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
       (style_rule
-        selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+        selector: (selector_list
+          (complex_selector
+            (compound_selector
+              (type_selector
+                name: (identifier
+                  (identifier_content))))))
         body: (block)))))
 
 ==================
@@ -376,17 +644,37 @@ Top-level malformed preludes keep semicolons and stray braces through the real b
 
 (stylesheet
   (qualified_rule
-    prelude: (qualified_rule_prelude issue: (syntax_issue (invalid_syntax (invalid_selector_token))) (identifier (identifier_content)))
+    prelude: (qualified_rule_prelude
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_selector_token)))
+      (identifier
+        (identifier_content)))
     body: (block))
   (qualified_rule
     prelude: (qualified_rule_prelude
-      issue: (syntax_issue (invalid_syntax (custom_property_rule_prefix name: (identifier (identifier_content)))))
-      (identifier (identifier_content)) (identifier (identifier_content))
-      issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
-      (identifier (identifier_content)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (custom_property_rule_prefix
+            name: (identifier
+              (identifier_content)))))
+      (identifier
+        (identifier_content))
+      (identifier
+        (identifier_content))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_closing_delimiter)))
+      (identifier
+        (identifier_content)))
     body: (block))
   (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block)))
 
 ==================
@@ -400,47 +688,28 @@ x:0; y:1 }
 (stylesheet
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-    body: (block
-      (qualified_rule
-        prelude: (qualified_rule_prelude
-          issue: (syntax_issue (invalid_syntax (invalid_escape (delimiter))))
-          (identifier (identifier_content))
-          (number (number_digits)))
-        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
-      (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value (number (number_digits)))))))
-
-==================
-An at-keyword that starts an item opens an at-rule before a semicolon or a selector delimiter
-==================
-@w>p; a { @x; @y.z } @media { @v; }
-
----
-
-(stylesheet
-  (at_rule
-    (at_keyword (identifier_content))
-    (at_rule_prelude
-      (delimiter)
-      (identifier (identifier_content))))
-  (style_rule
-    (selector_list
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
-    (block
-      (at_rule
-        (at_keyword (identifier_content)))
-      (at_rule
-        (at_keyword (identifier_content))
-        (at_rule_prelude
-          (delimiter)
-          (identifier (identifier_content))))))
-  (at_rule
-    (at_keyword (identifier_content))
-    (block
-      (at_rule
-        (at_keyword (identifier_content))))))
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (qualified_rule
+        prelude: (qualified_rule_prelude
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_escape
+                (delimiter))))
+          (identifier
+            (identifier_content))
+          (number
+            (number_digits)))
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_rule_block))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))

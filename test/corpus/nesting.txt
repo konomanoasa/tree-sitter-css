@@ -1,104 +1,4 @@
 ==================
-Declarations surrounding a type-prefixed nested rule retain source order
-==================
-a { color: red; p:hover {} color: blue }
-
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
-      (declaration
-        (identifier (identifier_content))
-        (declaration_value
-          (identifier (identifier_content))))
-      (style_rule
-        (relative_selector_list
-          (relative_selector
-            (complex_selector
-              (compound_selector
-                (type_selector
-                  (identifier (identifier_content)))
-                (pseudo_class_selector
-                  (identifier (identifier_content)))))))
-        (block))
-      (declaration
-        (identifier (identifier_content))
-        (declaration_value
-          (identifier (identifier_content)))))))
-
-==================
-Explicit nesting selector and leading combinator own separate nested rules
-==================
-a { &:hover {} > p {} }
-
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
-      (style_rule
-        (relative_selector_list
-          (relative_selector
-            (complex_selector
-              (compound_selector
-                (nesting_selector)
-                (pseudo_class_selector
-                  (identifier (identifier_content)))))))
-        (block))
-      (style_rule
-        (relative_selector_list
-          (relative_selector
-            (combinator)
-            (complex_selector
-              (compound_selector
-                (type_selector
-                  (identifier (identifier_content)))))))
-        (block)))))
-
-==================
-Nested group rules keep declarations and relative selectors
-==================
-a { @media screen { color: red; & {} } }
-
----
-
-(stylesheet
-  (style_rule
-    (selector_list
-      (complex_selector
-        (compound_selector
-          (type_selector
-            (identifier (identifier_content))))))
-    (block
-      (at_rule
-        (at_keyword (identifier_content))
-        (at_rule_prelude
-          (identifier (identifier_content)))
-        (block
-          (declaration
-            (identifier (identifier_content))
-            (declaration_value
-              (identifier (identifier_content))))
-          (style_rule
-            (relative_selector_list
-              (relative_selector
-                (complex_selector
-                  (compound_selector
-                    (nesting_selector)))))
-            (block)))))))
-
-==================
 Top-level group rules contain full style selectors
 ==================
 @supports (a:b) { p:hover {} }
@@ -107,20 +7,25 @@ Top-level group rules contain full style selectors
 
 (stylesheet
   (at_rule
-    (at_keyword (identifier_content))
+    (at_keyword
+      (identifier_content))
     (at_rule_prelude
       (simple_block
-        (identifier (identifier_content))
-        (identifier (identifier_content))))
+        (identifier
+          (identifier_content))
+        (identifier
+          (identifier_content))))
     (block
       (style_rule
         (selector_list
           (complex_selector
             (compound_selector
               (type_selector
-                (identifier (identifier_content)))
+                (identifier
+                  (identifier_content)))
               (pseudo_class_selector
-                (identifier (identifier_content))))))
+                (identifier
+                  (identifier_content))))))
         (block)))))
 
 ==================
@@ -136,12 +41,15 @@ a { --x: hover {}; --y {} }
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
-          (identifier (identifier_content))
+          (identifier
+            (identifier_content))
           (simple_block)))
       (style_rule
         (relative_selector_list
@@ -149,7 +57,8 @@ a { --x: hover {}; --y {} }
             (complex_selector
               (compound_selector
                 (type_selector
-                  (identifier (identifier_content)))))))
+                  (identifier
+                    (identifier_content)))))))
         (block)))))
 
 ==================
@@ -162,97 +71,35 @@ a { x : { y:z } ; p :hover {} }
 (stylesheet
   (style_rule
     selector: (selector_list
-      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
     body: (block
       (declaration
-        name: (identifier (identifier_content))
-        value: (declaration_value (simple_block (identifier (identifier_content)) (identifier (identifier_content)))))
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (simple_block
+            (identifier
+              (identifier_content))
+            (identifier
+              (identifier_content)))))
       (style_rule
         selector: (relative_selector_list
           (relative_selector
             (complex_selector
-              (compound_selector (type_selector name: (identifier (identifier_content))))
+              (compound_selector
+                (type_selector
+                  name: (identifier
+                    (identifier_content))))
               (descendant_combinator)
-              (compound_selector (pseudo_class_selector name: (identifier (identifier_content)))))))
+              (compound_selector
+                (pseudo_class_selector
+                  name: (identifier
+                    (identifier_content)))))))
         body: (block)))))
-
-==================
-An adjacent class and namespace bar start a nested rule and the next declaration stays outside
-==================
-a{ns|p.x{v:1}w:0}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-    body: (block
-      (style_rule
-        selector: (relative_selector_list (relative_selector (complex_selector
-          (compound_selector (type_selector (namespace_prefix (identifier (identifier_content))) name: (identifier (identifier_content)))
-            (class_selector name: (identifier (identifier_content)))))))
-        body: (block (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
-
-==================
-A missing pseudo name owns its colon while a custom property keeps the same block inside its value
-==================
-a{p:#x{}y:0;--p:#x{}y:0}
-
----
-
-(stylesheet
-  (style_rule
-    selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-    body: (block
-      (style_rule
-        selector: (relative_selector_list (relative_selector (complex_selector (compound_selector
-          (type_selector name: (identifier (identifier_content)))
-          (pseudo_class_selector issue: (syntax_issue (invalid_syntax (missing_identifier))))
-          (id_selector name: (hash (identifier_content)))))))
-        body: (block))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits))))
-      (declaration name: (identifier (identifier_content)) value: (declaration_value (hash (identifier_content)) (simple_block) (identifier (identifier_content)) (number (number_digits)))))))
-
-==================
-A function after pseudo-name whitespace stays in the nested selector and the next declaration stays outside
-==================
-a{p: f(x;y){}z:1}
-
----
-
-(stylesheet (style_rule
-  selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-  body: (block
-    (style_rule
-      selector: (relative_selector_list (relative_selector (complex_selector
-        (compound_selector
-          (type_selector name: (identifier (identifier_content)))
-          (pseudo_class_selector issue: (syntax_issue (invalid_syntax (missing_identifier)))))
-        issue: (syntax_issue (invalid_syntax (invalid_selector_token
-          (function name: (function_token name: (identifier (identifier_content)))
-            (identifier (identifier_content)) (identifier (identifier_content)))))))))
-      body: (block))
-    (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
-
-==================
-An unknown at-rule interrupts style nesting for a media rule while its outer sibling stays a declaration
-==================
-a{@media all{color:red}@unknown{@media all{color:red}}width:0}
-
----
-
-(stylesheet (style_rule
-  selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
-  body: (block
-    (at_rule name: (at_keyword (identifier_content)) prelude: (at_rule_prelude (identifier (identifier_content)))
-      body: (block (declaration name: (identifier (identifier_content)) value: (declaration_value (identifier (identifier_content))))))
-    (at_rule name: (at_keyword (identifier_content)) body: (block
-      (at_rule name: (at_keyword (identifier_content)) prelude: (at_rule_prelude (identifier (identifier_content))) body: (block
-        (style_rule selector: (selector_list (complex_selector (compound_selector
-          (type_selector name: (identifier (identifier_content))) (pseudo_class_selector name: (identifier (identifier_content))))))
-          issue: (syntax_issue (invalid_syntax (missing_rule_block))))))))
-    (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
 
 ==================
 A lone curly block value stays in its declaration even when the block reads as declarations with priorities
@@ -267,31 +114,357 @@ a { x: {p:{}; q:{} !important} !important; y :{r:{}}; z:{}/*c*/!important }
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier (identifier_content))))))
+            (identifier
+              (identifier_content))))))
     (block
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (simple_block
-            (identifier (identifier_content))
+            (identifier
+              (identifier_content))
             (simple_block)
-            (identifier (identifier_content))
+            (identifier
+              (identifier_content))
             (simple_block)
             (delimiter)
-            (identifier (identifier_content))))
+            (identifier
+              (identifier_content))))
         (important
-          (identifier (identifier_content))))
+          (identifier
+            (identifier_content))))
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (simple_block
-            (identifier (identifier_content))
+            (identifier
+              (identifier_content))
             (simple_block))))
       (declaration
-        (identifier (identifier_content))
+        (identifier
+          (identifier_content))
         (declaration_value
           (simple_block))
         (comment
           (comment_content))
         (important
-          (identifier (identifier_content)))))))
+          (identifier
+            (identifier_content)))))))
+
+==================
+Declarations surrounding a type-prefixed nested rule retain source order
+==================
+a { color: red; p:hover {} color: blue }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
+      (declaration
+        (identifier
+          (identifier_content))
+        (declaration_value
+          (identifier
+            (identifier_content))))
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (identifier
+                    (identifier_content)))
+                (pseudo_class_selector
+                  (identifier
+                    (identifier_content)))))))
+        (block))
+      (declaration
+        (identifier
+          (identifier_content))
+        (declaration_value
+          (identifier
+            (identifier_content)))))))
+
+==================
+Explicit nesting selector and leading combinator own separate nested rules
+==================
+a { &:hover {} > p {} }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (nesting_selector)
+                (pseudo_class_selector
+                  (identifier
+                    (identifier_content)))))))
+        (block))
+      (style_rule
+        (relative_selector_list
+          (relative_selector
+            (combinator)
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (identifier
+                    (identifier_content)))))))
+        (block)))))
+
+==================
+Nested group rules keep declarations and relative selectors
+==================
+a { @media screen { color: red; & {} } }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier
+              (identifier_content))))))
+    (block
+      (at_rule
+        (at_keyword
+          (identifier_content))
+        (at_rule_prelude
+          (identifier
+            (identifier_content)))
+        (block
+          (declaration
+            (identifier
+              (identifier_content))
+            (declaration_value
+              (identifier
+                (identifier_content))))
+          (style_rule
+            (relative_selector_list
+              (relative_selector
+                (complex_selector
+                  (compound_selector
+                    (nesting_selector)))))
+            (block)))))))
+
+==================
+An adjacent class and namespace bar start a nested rule and the next declaration stays outside
+==================
+a{ns|p.x{v:1}w:0}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  (namespace_prefix
+                    (identifier
+                      (identifier_content)))
+                  name: (identifier
+                    (identifier_content)))
+                (class_selector
+                  name: (identifier
+                    (identifier_content)))))))
+        body: (block
+          (declaration
+            name: (identifier
+              (identifier_content))
+            value: (declaration_value
+              (number
+                (number_digits))))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))
+
+==================
+A missing pseudo name owns its colon while a custom property keeps the same block inside its value
+==================
+a{p:#x{}y:0;--p:#x{}y:0}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  name: (identifier
+                    (identifier_content)))
+                (pseudo_class_selector
+                  issue: (syntax_issue
+                    (invalid_syntax
+                      (missing_identifier))))
+                (id_selector
+                  name: (hash
+                    (identifier_content)))))))
+        body: (block))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (hash
+            (identifier_content))
+          (simple_block)
+          (identifier
+            (identifier_content))
+          (number
+            (number_digits)))))))
+
+==================
+A function after pseudo-name whitespace stays in the nested selector and the next declaration stays outside
+==================
+a{p: f(x;y){}z:1}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list
+          (relative_selector
+            (complex_selector
+              (compound_selector
+                (type_selector
+                  name: (identifier
+                    (identifier_content)))
+                (pseudo_class_selector
+                  issue: (syntax_issue
+                    (invalid_syntax
+                      (missing_identifier)))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_selector_token
+                    (function
+                      name: (function_token
+                        name: (identifier
+                          (identifier_content)))
+                      (identifier
+                        (identifier_content))
+                      (identifier
+                        (identifier_content)))))))))
+        body: (block))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))
+
+==================
+An unknown at-rule interrupts style nesting for a media rule while its outer sibling stays a declaration
+==================
+a{@media all{color:red}@unknown{@media all{color:red}}width:0}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            name: (identifier
+              (identifier_content))))))
+    body: (block
+      (at_rule
+        name: (at_keyword
+          (identifier_content))
+        prelude: (at_rule_prelude
+          (identifier
+            (identifier_content)))
+        body: (block
+          (declaration
+            name: (identifier
+              (identifier_content))
+            value: (declaration_value
+              (identifier
+                (identifier_content))))))
+      (at_rule
+        name: (at_keyword
+          (identifier_content))
+        body: (block
+          (at_rule
+            name: (at_keyword
+              (identifier_content))
+            prelude: (at_rule_prelude
+              (identifier
+                (identifier_content)))
+            body: (block
+              (style_rule
+                selector: (selector_list
+                  (complex_selector
+                    (compound_selector
+                      (type_selector
+                        name: (identifier
+                          (identifier_content)))
+                      (pseudo_class_selector
+                        name: (identifier
+                          (identifier_content))))))
+                issue: (syntax_issue
+                  (invalid_syntax
+                    (missing_rule_block))))))))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (number
+            (number_digits)))))))

@@ -596,7 +596,6 @@ ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
       if (!name->length) advance(l);
       return false;
     }
-    // A backslash fails to start a name only before a newline.
     l->mark_end(l);
     return emit(l, v, INVALID_ESCAPE_TOKEN);
   }
@@ -1037,7 +1036,6 @@ enum { BOUNDS_SIZE = offsetof(ValueBounds, at_eof) + sizeof(bool) };
 
 typedef struct {
   ValueBounds bounds;
-  // The pseudo owns the missing name; the enclosing selector owns the URL.
   bool after_pseudo_url_boundary;
 } Scanner;
 
@@ -1056,7 +1054,6 @@ static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
       bang_position = v->count;
       before_priority = last;
       advance(l);
-      // After a lone curly value, only a priority can keep this a declaration.
       important = priority_name(l) != ERROR_SENTINEL;
       items_before_bang = items;
       items += 2;
@@ -1284,7 +1281,6 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
   if (v[AT_PARENTHESIS] && c == ')') return emit(l, v, AT_PARENTHESIS);
   if (v[AT_BRACKET] && c == ']') return emit(l, v, AT_BRACKET);
   if (v[ATTRIBUTE_NAME_BOUNDARY]) {
-    // A local name missing after a namespace prefix is reported before layout.
     bool layout = v[LAYOUT_END] && (space(c) || c == '/');
     if (layout || c == '|' || c == '*') l->mark_end(l);
     if (layout) {

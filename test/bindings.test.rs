@@ -1,20 +1,22 @@
-use konomanoasa_tree_sitter_css as css;
+use konomanoasa_tree_sitter_css as grammar;
 use tree_sitter::{Parser, Query, QueryCursor, StreamingIterator};
 
 #[test]
 fn parses_css_and_captures_the_declaration_name() {
   let source = "a { color: red }";
-  let language = css::LANGUAGE.into();
+  let language = grammar::LANGUAGE.into();
   let mut parser = Parser::new();
   parser.set_language(&language).unwrap();
+  assert_eq!(language.name(), Some("css"));
   let tree = parser.parse(source, None).unwrap();
-  assert_eq!(tree.root_node().kind(), "stylesheet");
-  assert!(!tree.root_node().has_error());
-  assert!(css::NODE_TYPES.contains("\"syntax_issue\""));
-  let query = Query::new(&language, css::HIGHLIGHTS_QUERY).unwrap();
+  let root = tree.root_node();
+  assert_eq!(root.kind(), "stylesheet");
+  assert_eq!(root.byte_range(), 0..source.len());
+  assert!(!root.has_error());
+  assert!(grammar::NODE_TYPES.contains("\"syntax_issue\""));
+  let query = Query::new(&language, grammar::HIGHLIGHTS_QUERY).unwrap();
   let mut cursor = QueryCursor::new();
-  let mut captures =
-    cursor.captures(&query, tree.root_node(), source.as_bytes());
+  let mut captures = cursor.captures(&query, root, source.as_bytes());
   let mut properties = Vec::new();
   while let Some((matched, index)) = captures.next() {
     let capture = matched.captures()[*index];

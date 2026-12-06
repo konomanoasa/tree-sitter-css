@@ -376,7 +376,6 @@ function styleRule($, selector, end) {
   );
 }
 
-// Block contents read a declaration before a rule with the same text.
 function blockRulePrelude(prelude) {
   return prec.dynamic(-1, prelude);
 }
@@ -644,7 +643,6 @@ function attributeModifiers($) {
   );
 }
 
-// Pseudo-class arguments that form no valid argument lose to a valid reading.
 function invalidComponents($, component) {
   return prec.dynamic(-1, list($, componentBefore($, component, ")")));
 }

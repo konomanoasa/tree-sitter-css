@@ -5,7 +5,8 @@
 [![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-css)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-css)
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-css)](https://pypi.org/project/konomanoasa-tree-sitter-css/)
 
-[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for Cascading Style Sheets.
+[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
+Cascading Style Sheets.
 
 ## Installation
 
