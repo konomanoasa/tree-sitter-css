@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
 import css from "@konomanoasa/tree-sitter-css";
 import Parser from "tree-sitter";
 import { runTreeSitter } from "../scripts/tree-sitter.js";
@@ -47,9 +47,9 @@ test("a partial attribute matcher highlights the written operator and value", ()
     ["[", "punctuation.bracket"],
     ["href", "tag.attribute"],
     ["^", "operator"],
-    ["'", "string"],
+    ["'", "punctuation.delimiter"],
     ["x", "string"],
-    ["'", "string"],
+    ["'", "punctuation.delimiter"],
     ["i", "keyword.modifier"],
     ["]", "punctuation.bracket"],
     ["{", "punctuation.bracket"],

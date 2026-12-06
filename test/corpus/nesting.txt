@@ -253,3 +253,45 @@ a{@media all{color:red}@unknown{@media all{color:red}}width:0}
           (type_selector name: (identifier (identifier_content))) (pseudo_class_selector name: (identifier (identifier_content))))))
           issue: (syntax_issue (invalid_syntax (missing_rule_block))))))))
     (declaration name: (identifier (identifier_content)) value: (declaration_value (number (number_digits)))))))
+
+==================
+A lone curly block value stays in its declaration even when the block reads as declarations with priorities
+==================
+a { x: {p:{}; q:{} !important} !important; y :{r:{}}; z:{}/*c*/!important }
+
+---
+
+(stylesheet
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (simple_block
+            (identifier (identifier_content))
+            (simple_block)
+            (identifier (identifier_content))
+            (simple_block)
+            (delimiter)
+            (identifier (identifier_content))))
+        (important
+          (identifier (identifier_content))))
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (simple_block
+            (identifier (identifier_content))
+            (simple_block))))
+      (declaration
+        (identifier (identifier_content))
+        (declaration_value
+          (simple_block))
+        (comment
+          (comment_content))
+        (important
+          (identifier (identifier_content)))))))

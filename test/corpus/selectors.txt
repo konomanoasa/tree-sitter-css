@@ -709,3 +709,35 @@ ns|{} *|.x, |, ns|p||q {}
         (compound_selector (type_selector (namespace_prefix (identifier (identifier_content))) name: (identifier (identifier_content))))
         (combinator) (compound_selector (type_selector name: (identifier (identifier_content))))))
     body: (block)))
+
+==================
+An invalid token before a combinator keeps the unexpected combinator and the following selector in the same item
+==================
+? > a, ] ~ b, :not(- + c) {} @media { 1 > d {} }
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter))))
+      issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
+      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content)))))
+      issue: (syntax_issue (invalid_syntax (unexpected_closing_delimiter)))
+      issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
+      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content)))))
+      (complex_selector (compound_selector
+        (pseudo_class_selector name: (function_token name: (identifier (identifier_content)))
+          argument: (selector_list
+            issue: (syntax_issue (invalid_syntax (invalid_selector_token (delimiter))))
+            issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
+            (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))))))
+    body: (block))
+  (at_rule name: (at_keyword (identifier_content))
+    body: (block
+      (style_rule
+        selector: (selector_list
+          issue: (syntax_issue (invalid_syntax (invalid_selector_token (number (number_digits)))))
+          issue: (syntax_issue (invalid_syntax (unexpected_combinator (combinator))))
+          (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+        body: (block)))))

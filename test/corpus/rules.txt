@@ -388,3 +388,59 @@ Top-level malformed preludes keep semicolons and stray braces through the real b
   (style_rule
     selector: (selector_list (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
     body: (block)))
+
+==================
+A nested item starting with a backslash before a newline keeps the invalid escape in its prelude
+==================
+a { \
+x:0; y:1 }
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector (compound_selector (type_selector name: (identifier (identifier_content))))))
+    body: (block
+      (qualified_rule
+        prelude: (qualified_rule_prelude
+          issue: (syntax_issue (invalid_syntax (invalid_escape (delimiter))))
+          (identifier (identifier_content))
+          (number (number_digits)))
+        issue: (syntax_issue (invalid_syntax (missing_rule_block))))
+      (declaration
+        name: (identifier (identifier_content))
+        value: (declaration_value (number (number_digits)))))))
+
+==================
+An at-keyword that starts an item opens an at-rule before a semicolon or a selector delimiter
+==================
+@w>p; a { @x; @y.z } @media { @v; }
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword (identifier_content))
+    (at_rule_prelude
+      (delimiter)
+      (identifier (identifier_content))))
+  (style_rule
+    (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector
+            (identifier (identifier_content))))))
+    (block
+      (at_rule
+        (at_keyword (identifier_content)))
+      (at_rule
+        (at_keyword (identifier_content))
+        (at_rule_prelude
+          (delimiter)
+          (identifier (identifier_content))))))
+  (at_rule
+    (at_keyword (identifier_content))
+    (block
+      (at_rule
+        (at_keyword (identifier_content))))))

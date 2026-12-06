@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
 import { createParser, parseBytes } from "./support/parser.js";
 
 function point(text, index) {
@@ -28,7 +28,115 @@ function publicTree(node) {
   ];
 }
 
+const pseudoUrlReasons = [
+  "missing_identifier",
+  "invalid_selector_token",
+  "missing_url_close",
+  "missing_rule_block",
+];
+
 for (const { name, initial, edits } of [
+  {
+    name: "editing comments keeps the missing class name at the dot until a name follows",
+    initial: "./**/{}",
+    edits: [
+      { at: 3, from: "", to: "long", reasons: ["missing_identifier"] },
+      { at: 9, from: "", to: "foo", reasons: [] },
+      { at: 9, from: "foo", to: "", reasons: ["missing_identifier"] },
+      {
+        at: 9,
+        from: "{}",
+        to: "",
+        reasons: ["missing_identifier", "missing_rule_block"],
+      },
+    ],
+  },
+  {
+    name: "editing a URL after pseudo name comments retains separate diagnostic ranges",
+    initial: "::/*x*//**/url(",
+    edits: [
+      { at: 15, from: "", to: '"x"){}', reasons: [] },
+      { at: 15, from: '"x"){}', to: "", reasons: pseudoUrlReasons },
+      { at: 4, from: "x", to: "", reasons: pseudoUrlReasons },
+    ],
+  },
+  {
+    name: "editing bars and the local name distinguishes a namespace prefix from a complete attribute matcher",
+    initial: "[a|=x]{}",
+    edits: [
+      { at: 3, from: "", to: "|", reasons: ["missing_identifier"] },
+      { at: 3, from: "|", to: "*", reasons: ["missing_identifier"] },
+      { at: 3, from: "", to: "b", reasons: [] },
+      { at: 3, from: "b", to: "", reasons: ["missing_identifier"] },
+      { at: 3, from: "*", to: "", reasons: [] },
+    ],
+  },
+  {
+    name: "editing the pseudo prefix or appending a quote reclassifies an unfinished url",
+    initial: ".url( ",
+    edits: [
+      { at: 0, from: ".", to: ":", reasons: pseudoUrlReasons },
+      { at: 6, from: "", to: "x", reasons: pseudoUrlReasons },
+      { at: 6, from: "x", to: '"x"){}', reasons: [] },
+      { at: 6, from: '"x"){}', to: "", reasons: pseudoUrlReasons },
+      { at: 0, from: ":", to: ".", reasons: pseudoUrlReasons },
+    ],
+  },
+  {
+    name: "edits beyond comments reclassify an nth sign and coefficient",
+    initial: ":nth-child(+/**/nx",
+    edits: [
+      {
+        at: 17,
+        from: "x",
+        to: "",
+        reasons: ["missing_function_close", "missing_rule_block"],
+      },
+      {
+        at: 17,
+        from: "",
+        to: "/**/+",
+        reasons: [
+          "invalid_pseudo_argument",
+          "missing_function_close",
+          "missing_rule_block",
+        ],
+      },
+      { at: 22, from: "", to: "){}", reasons: ["invalid_pseudo_argument"] },
+      { at: 22, from: "", to: "1", reasons: [] },
+    ],
+  },
+  {
+    name: "appending and removing an nth offset reclassifies the written prefix at EOF",
+    initial: ":nth-child(2n+",
+    edits: [
+      { at: 14, from: "", to: "){}", reasons: ["invalid_pseudo_argument"] },
+      {
+        at: 14,
+        from: "){}",
+        to: "",
+        reasons: [
+          "invalid_pseudo_argument",
+          "missing_function_close",
+          "missing_rule_block",
+        ],
+      },
+      { at: 14, from: "", to: "1){}", reasons: [] },
+    ],
+  },
+  {
+    name: "editing an invalid hash after a namespaced type keeps the namespace and the recovery range",
+    initial: "a v|b+6#1{}",
+    edits: [
+      { at: 8, from: "", to: "<", reasons: ["invalid_selector_token"] },
+      {
+        at: 8,
+        from: "<",
+        to: "",
+        reasons: ["invalid_selector_token", "invalid_id_hash"],
+      },
+    ],
+  },
   {
     name: "editing language ranges distinguishes a quoted empty range, an empty item and an absent argument",
     initial: ':lang(en,""){}',
@@ -54,6 +162,14 @@ for (const { name, initial, edits } of [
       { at: 13, from: "", to: "f", reasons: ["invalid_pseudo_argument"] },
       { at: 13, from: "f", to: "", reasons: ["missing_pseudo_argument"] },
       { at: 11, from: "", to: "odd ", reasons: [] },
+    ],
+  },
+  {
+    name: "switching between is and has reclassifies a nested has in the nth-child of-list",
+    initial: ":is(:dir(ltr):nth-child(2n of :has(.x))){}",
+    edits: [
+      { at: 1, from: "is", to: "has", reasons: ["nested_has"] },
+      { at: 1, from: "has", to: "is", reasons: [] },
     ],
   },
   {
@@ -200,11 +316,115 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "editing a priority prefix after a curly value switches between a declaration and nested rules",
+    initial: "a{x:{} !im",
+    edits: [
+      { at: 10, from: "", to: "portant}", reasons: [] },
+      {
+        at: 10,
+        from: "portant}",
+        to: "",
+        reasons: ["incomplete_priority", "missing_block_close"],
+      },
+      {
+        at: 9,
+        from: "m",
+        to: "x",
+        reasons: [
+          "missing_identifier",
+          "invalid_selector_token",
+          "missing_rule_block",
+          "missing_block_close",
+        ],
+      },
+      {
+        at: 9,
+        from: "x",
+        to: "m",
+        reasons: ["incomplete_priority", "missing_block_close"],
+      },
+    ],
+  },
+  {
     name: "appending after an important word revises priority and repairs the outer block",
     initial: "a{x:red !important",
     edits: [
       { at: 18, from: "", to: " x}", reasons: [] },
       { at: 18, from: " x", to: "", reasons: [] },
+    ],
+  },
+  {
+    name: "repairing the ordinary parenthesis moves the closing brace out of the retokenized descriptor",
+    initial: "a{unicode-range:U+2url(())}",
+    edits: [
+      {
+        at: 25,
+        from: ")",
+        to: "",
+        reasons: [
+          "invalid_url_character",
+          "unexpected_closing_delimiter",
+          "missing_block_close",
+        ],
+        ranges: ["U+2"],
+      },
+      {
+        at: 25,
+        from: "",
+        to: ")",
+        reasons: ["invalid_url_character", "unexpected_closing_delimiter"],
+        ranges: ["U+2"],
+      },
+    ],
+  },
+  {
+    name: "editing after a retokenized descriptor value revises whether its open string can still close",
+    initial: 'a{unicode-range:U+2url(a"x)y") }',
+    edits: [
+      {
+        at: 31,
+        from: "}",
+        to: "",
+        reasons: [
+          "invalid_url_character",
+          "missing_string_close",
+          "missing_block_close",
+        ],
+      },
+      {
+        at: 30,
+        from: " ",
+        to: "\n",
+        reasons: [
+          "invalid_url_character",
+          "missing_string_close",
+          "missing_block_close",
+        ],
+      },
+      {
+        at: 31,
+        from: "",
+        to: "}",
+        reasons: ["invalid_url_character", "missing_string_close"],
+      },
+    ],
+  },
+  {
+    name: "a newline moves the unicode-range priority out of an open string and a space moves it back",
+    initial: 'a{unicode-range:U+2url(a"x)y") !important;p:1}',
+    edits: [
+      {
+        at: 30,
+        from: " ",
+        to: "\n",
+        reasons: ["invalid_url_character", "missing_string_close"],
+      },
+      {
+        at: 30,
+        from: "\n",
+        to: " ",
+        reasons: ["invalid_url_character", "missing_string_close"],
+      },
     ],
   },
   {
@@ -278,7 +498,22 @@ for (const { name, initial, edits } of [
     edits: [
       { at: 3, from: "p", to: "", reasons: ["missing_identifier"] },
       { at: 3, from: "", to: "|p", reasons: [] },
-      { at: 3, from: "|", to: "", reasons: [] },
+      { at: 3, from: "", to: "/**/", reasons: [] },
+      { at: 7, from: "|", to: "", reasons: [] },
+      { at: 7, from: "", to: "|", reasons: [] },
+      { at: 3, from: "/**/|", to: "", reasons: [] },
+    ],
+  },
+  {
+    name: "editing the terminator and at-keyword switches between a required block and a layer statement",
+    initial: "@media x{}",
+    edits: [
+      { at: 8, from: "{}", to: ";", reasons: ["missing_rule_block"] },
+      { at: 1, from: "media", to: "layer", reasons: [] },
+      { at: 1, from: "layer", to: "other", reasons: [] },
+      { at: 1, from: "other", to: "scope", reasons: ["missing_rule_block"] },
+      { at: 8, from: ";", to: "", reasons: ["missing_rule_block"] },
+      { at: 8, from: "", to: "{}", reasons: [] },
     ],
   },
   {
@@ -335,6 +570,109 @@ for (const { name, initial, edits } of [
     edits: [
       { at: 2, from: "", to: " .b", reasons: ["missing_rule_block"] },
       { at: 5, from: "", to: "{}", reasons: [] },
+    ],
+  },
+  {
+    name: "editing the name after a comment switches the preceding type or universal selector between a misplaced type and a namespace prefix",
+    initial: "a/**/b|c, */**/b|c{}",
+    edits: [
+      { at: 5, from: "b", to: "", reasons: ["invalid_selector_token"] },
+      { at: 14, from: "b", to: "", reasons: [] },
+      { at: 14, from: "", to: "b", reasons: ["invalid_selector_token"] },
+      {
+        at: 5,
+        from: "",
+        to: "b",
+        reasons: ["invalid_selector_token", "invalid_selector_token"],
+      },
+    ],
+  },
+  {
+    name: "inserting a delimiter after a comment reparses the attribute selector or at sign before the comment",
+    initial: "[a]/*x*/b{} @/*x*/media{}",
+    edits: [
+      { at: 8, from: "", to: "#", reasons: ["invalid_selector_token"] },
+      {
+        at: 19,
+        from: "",
+        to: "(",
+        reasons: [
+          "invalid_selector_token",
+          "missing_parenthesis",
+          "missing_rule_block",
+        ],
+      },
+      { at: 19, from: "(", to: "", reasons: ["invalid_selector_token"] },
+      {
+        at: 8,
+        from: "#",
+        to: "",
+        reasons: ["invalid_selector_token", "invalid_selector_token"],
+      },
+    ],
+  },
+  {
+    name: "editing past the first character of the token after a comment reclassifies the preceding nth formula",
+    initial:
+      ":nth-of-type(n-/**/2x){} :nth-child(odd/**/ofx a){} :nth-of-type(2n/**/+1x){}",
+    edits: [
+      {
+        at: 20,
+        from: "x",
+        to: "",
+        reasons: ["invalid_pseudo_argument", "invalid_pseudo_argument"],
+      },
+      { at: 44, from: "x", to: "", reasons: ["invalid_pseudo_argument"] },
+      { at: 71, from: "x", to: "", reasons: [] },
+      { at: 20, from: "", to: ".5", reasons: ["invalid_pseudo_argument"] },
+    ],
+  },
+  {
+    name: "editing past the first character of the token after a comment extends or ends the preceding invalid selector tokens",
+    initial: "a{-/**/-x:{} y} @/**/supports{}",
+    edits: [
+      {
+        at: 8,
+        from: "",
+        to: "1",
+        reasons: [
+          "invalid_selector_token",
+          "missing_colon",
+          "invalid_selector_token",
+        ],
+      },
+      {
+        at: 23,
+        from: "",
+        to: "(",
+        reasons: [
+          "invalid_selector_token",
+          "missing_colon",
+          "invalid_selector_token",
+          "missing_function_close",
+          "missing_rule_block",
+        ],
+      },
+      {
+        at: 23,
+        from: "(",
+        to: "",
+        reasons: [
+          "invalid_selector_token",
+          "missing_colon",
+          "invalid_selector_token",
+        ],
+      },
+    ],
+  },
+  {
+    name: "replacing the terminator after a comment that follows a string or URL extends the value or prelude",
+    initial: 'a{b:"x"/**/;c:d} @import url(x)/**/;@a{}',
+    edits: [
+      { at: 11, from: ";", to: " ", reasons: [] },
+      { at: 35, from: ";", to: " ", reasons: [] },
+      { at: 35, from: " ", to: ";", reasons: [] },
+      { at: 11, from: " ", to: ";", reasons: [] },
     ],
   },
 ]) {
@@ -394,7 +732,7 @@ for (const { name, initial, edits } of [
   });
 }
 
-test("editing a UTF-8 continuation byte updates name boundaries and matcher lookahead", () => {
+test("editing a UTF-8 continuation byte invalidates tokens decided by that code point", () => {
   for (const [source, edit, editedBytes, detail] of [
     [
       "a{x:a\\qé}",
@@ -402,12 +740,32 @@ test("editing a UTF-8 continuation byte updates name boundaries and matcher look
       "a{x:a\\q\xc3z}",
       "(invalid_encoding [0, 7] - [0, 8]",
     ],
+    ["[aéb]{}", "3 1 x", "[a\xc3xb]{}", "name: (identifier [0, 1] - [0, 5]"],
     ["a .\u00a0{}", "4 1 z", "a .\xc2z{}", "name: (identifier [0, 4] - [0, 5]"],
     [
       "[x^ é=v]{}",
       "5 1 ",
       "[x^ \xc3=v]{}",
       "operator: (attribute_matcher [0, 2] - [0, 6]",
+    ],
+    ["[a é]{}", "4 1 ", "[a \xc3]{}", "issue: (syntax_issue [0, 3] - [0, 4]"],
+    [
+      "[href/**/é|/**/=en]{}",
+      "10 1 ",
+      "[href/**/\xc3|/**/=en]{}",
+      "operator: (attribute_matcher [0, 10] - [0, 16]",
+    ],
+    [
+      "x v|b #é{}",
+      "8 1 ",
+      "x v|b #\xc3{}",
+      "(invalid_selector_token [0, 6] - [0, 7]",
+    ],
+    [
+      "a | ×b{}",
+      "5 1 ",
+      "a | \xc3b{}",
+      "(unexpected_namespace_whitespace [0, 3] - [0, 4]",
     ],
   ]) {
     const tree = parseBytes(Buffer.from(source), edit);

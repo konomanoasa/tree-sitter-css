@@ -22,9 +22,10 @@ npm test
 
 ## Specifications
 
+- [CSS Custom Properties for Cascading Variables Module Level 1](https://www.w3.org/TR/css-variables-1/)
+- [CSS Nesting Module Level 1](https://www.w3.org/TR/css-nesting-1/)
 - [CSS Syntax Module Level 3](https://www.w3.org/TR/css-syntax-3/)
 - [Selectors Level 4](https://www.w3.org/TR/selectors-4/)
-- [CSS Nesting Module Level 1](https://www.w3.org/TR/css-nesting-1/)
 
 ## License
 

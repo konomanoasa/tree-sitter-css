@@ -28,12 +28,14 @@
 ]
   (#not-eq? @function.call ""))
 
+((string_content) @string
+  (#not-eq? @string ""))
+
 ([
-  (string_content)
   "\""
   "'"
-] @string
-  (#not-eq? @string ""))
+] @punctuation.delimiter
+  (#not-eq? @punctuation.delimiter ""))
 
 ((url_content) @string.special.url
   (#not-eq? @string.special.url ""))

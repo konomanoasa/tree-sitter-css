@@ -25,10 +25,21 @@
   {
     "type": "at_keyword",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "escape",
@@ -66,15 +77,11 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
             "type": "at_keyword",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -198,15 +205,11 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -222,7 +225,7 @@
         ]
       },
       "value": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -231,10 +234,6 @@
           },
           {
             "type": "string",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -304,15 +303,11 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -392,10 +387,21 @@
   {
     "type": "compound_selector",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "attribute_selector",
@@ -455,15 +461,11 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -599,6 +601,22 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "escape",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -756,10 +774,21 @@
   {
     "type": "hash",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "escape",
@@ -801,10 +830,21 @@
   {
     "type": "identifier",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "escape",
@@ -834,6 +874,36 @@
     }
   },
   {
+    "type": "incomplete_priority",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "delimiter",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "incomplete_syntax",
     "named": true,
     "fields": {},
@@ -841,6 +911,34 @@
       "multiple": false,
       "required": true,
       "types": [
+        {
+          "type": "incomplete_priority",
+          "named": true
+        },
+        {
+          "type": "invalid_attribute_modifier",
+          "named": true
+        },
+        {
+          "type": "invalid_attribute_name",
+          "named": true
+        },
+        {
+          "type": "invalid_attribute_value",
+          "named": true
+        },
+        {
+          "type": "invalid_id_hash",
+          "named": true
+        },
+        {
+          "type": "invalid_pseudo_argument",
+          "named": true
+        },
+        {
+          "type": "invalid_selector_token",
+          "named": true
+        },
         {
           "type": "missing_attribute_matcher_equals",
           "named": true
@@ -1159,6 +1257,10 @@
       "required": false,
       "types": [
         {
+          "type": "an_plus_b",
+          "named": true
+        },
+        {
           "type": "at_keyword",
           "named": true
         },
@@ -1352,7 +1454,27 @@
           "named": true
         },
         {
+          "type": "missing_brace",
+          "named": true
+        },
+        {
+          "type": "missing_bracket",
+          "named": true
+        },
+        {
           "type": "missing_colon",
+          "named": true
+        },
+        {
+          "type": "missing_comment_close",
+          "named": true
+        },
+        {
+          "type": "missing_escaped_code_point",
+          "named": true
+        },
+        {
+          "type": "missing_function_close",
           "named": true
         },
         {
@@ -1361,6 +1483,10 @@
         },
         {
           "type": "missing_language_range",
+          "named": true
+        },
+        {
+          "type": "missing_parenthesis",
           "named": true
         },
         {
@@ -1377,6 +1503,10 @@
         },
         {
           "type": "missing_string_close",
+          "named": true
+        },
+        {
+          "type": "missing_url_close",
           "named": true
         },
         {
@@ -1431,6 +1561,21 @@
         },
         {
           "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "missing_identifier",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "delimiter",
           "named": true
         }
       ]
@@ -1539,7 +1684,7 @@
     "named": true,
     "fields": {
       "argument": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -1564,10 +1709,6 @@
           },
           {
             "type": "selector_list",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -1667,15 +1808,11 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -2085,7 +2222,7 @@
         ]
       },
       "name": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -2094,10 +2231,6 @@
           },
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "syntax_issue",
             "named": true
           }
         ]
@@ -2281,6 +2414,10 @@
     "named": false
   },
   {
+    "type": "\\",
+    "named": false
+  },
+  {
     "type": "]",
     "named": false
   },
@@ -2306,10 +2443,6 @@
   },
   {
     "type": "descendant_combinator",
-    "named": true
-  },
-  {
-    "type": "escape",
     "named": true
   },
   {
@@ -2366,10 +2499,6 @@
   },
   {
     "type": "missing_function_close",
-    "named": true
-  },
-  {
-    "type": "missing_identifier",
     "named": true
   },
   {
