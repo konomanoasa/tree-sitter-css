@@ -11,7 +11,7 @@ static PyObject *language(PyObject *self, PyObject *args) {
 }
 
 static PyMethodDef methods[] = {
-  {"language", language, METH_NOARGS, "Return the CSS language capsule."},
+  {"language", language, METH_NOARGS, "Return the css language capsule."},
   {NULL, NULL, 0, NULL},
 };
 

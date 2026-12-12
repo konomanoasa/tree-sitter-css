@@ -9,20 +9,20 @@ typedef struct {
   unsigned end;
 } Input;
 
-static bool at_end(const TSLexer *lexer) {
+static bool mock_eof(const TSLexer *lexer) {
   const Input *in = (const Input *)lexer;
   return in->position == in->length;
 }
 
-static void take(TSLexer *lexer, bool skip) {
+static void mock_advance(TSLexer *lexer, bool skip) {
   (void)skip;
   Input *in = (Input *)lexer;
-  assert(!at_end(lexer));
+  assert(!mock_eof(lexer));
   in->position++;
-  lexer->lookahead = at_end(lexer) ? 0 : in->source[in->position];
+  lexer->lookahead = mock_eof(lexer) ? 0 : in->source[in->position];
 }
 
-static void mark(TSLexer *lexer) {
+static void mock_mark_end(TSLexer *lexer) {
   Input *in = (Input *)lexer;
   in->end = in->position;
 }
@@ -36,7 +36,8 @@ static void expect_token(
   unsigned end
 ) {
   Input in = {
-    .lexer = {.advance = take, .mark_end = mark, .eof = at_end},
+    .lexer =
+      {.advance = mock_advance, .mark_end = mock_mark_end, .eof = mock_eof},
     .source = source,
     .length = length,
     .end = UINT32_MAX
