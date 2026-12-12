@@ -415,6 +415,37 @@ Nth-child owns the An+B argument and its of-list
     (block)))
 
 ==================
+Nth-col and nth-last-col retain ordinary function arguments without An+B validation
+==================
+:nth-col(2n):nth-last-col(foo){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              (dimension
+                value: (number
+                  (number_digits))
+                unit: (identifier
+                  (identifier_content)))))
+          (pseudo_class_selector
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              (identifier
+                (identifier_content)))))))
+    body: (block)))
+
+==================
 Negation uses a strict selector list for the same invalid item
 ==================
 :not(.a, >){}
@@ -1251,9 +1282,9 @@ Unmatched closers and a broken escape retain their attribute operands, modifiers
     body: (block)))
 
 ==================
-The first valid attribute modifier owns the field and each surplus modifier owns its spelling
+Adjacent invalid components share an issue on each side of the first modifier and surplus modifiers stay separate
 ==================
-[x=y q I/**/s i], .ok {}
+[x=y 1?I?q/**/s i], .ok {}
 
 ---
 
@@ -1271,10 +1302,17 @@ The first valid attribute modifier owns the field and each surplus modifier owns
             issue: (syntax_issue
               (invalid_syntax
                 (invalid_attribute_modifier
-                  (identifier
-                    (identifier_content)))))
+                  (number
+                    (number_digits))
+                  (delimiter))))
             modifier: (identifier
               (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_modifier
+                  (delimiter)
+                  (identifier
+                    (identifier_content)))))
             (comment)
             issue: (syntax_issue
               (invalid_syntax

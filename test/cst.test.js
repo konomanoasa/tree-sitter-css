@@ -56,6 +56,25 @@ test("a dimension unit groups bad bytes while its escape owns only its own bad b
     assert.ok(tree.includes(expected), expected);
 });
 
+test("string and URL escapes own one undecodable byte and leave the following bad bytes together", () => {
+  const tree = parseBytes(
+    Buffer.from('a{x:"\\\xff\xfey";z:url(\\\xff\xfe\xfdy)}', "latin1"),
+  );
+  assert.doesNotMatch(tree, /ERROR|MISSING/);
+  assert.equal(tree.split("issue: (syntax_issue ").length - 1, 4);
+  for (const expected of [
+    "(escape [0, 5] - [0, 7]\n",
+    "(invalid_encoding [0, 6] - [0, 7]",
+    "(invalid_encoding [0, 7] - [0, 8]",
+    "(string_content [0, 8] - [0, 9]",
+    "(escape [0, 17] - [0, 19]\n",
+    "(invalid_encoding [0, 18] - [0, 19]",
+    "(invalid_encoding [0, 19] - [0, 21]",
+    "(url_content [0, 21] - [0, 22]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
 test("decode errors preserve prefixed names and an independent missing escape at EOF", () => {
   const tree = parseBytes(
     Buffer.from("@m\xffdia #a\xff; a{x:2e\xffq\\", "latin1"),
@@ -75,17 +94,22 @@ test("decode errors preserve prefixed names and an independent missing escape at
     assert.ok(tree.includes(expected), expected);
 });
 
-test("undecodable bytes between items and after URL whitespace retain separate issue ranges", () => {
+test("decode errors after URL whitespace keep escaped closing parentheses in the remnants and bad escapes separate", () => {
   const tree = parseBytes(
-    Buffer.from("a{\xff x:url(c \xfe\xffd);y:1}", "latin1"),
+    Buffer.from("a{\xff x:url(c \xfe\xffd\\)\\\xff\xfe);y:1}", "latin1"),
   );
+  assert.doesNotMatch(tree, /ERROR|MISSING/);
+  assert.equal(tree.split("issue: (syntax_issue ").length - 1, 5);
   for (const expected of [
     "(invalid_encoding [0, 2] - [0, 3]",
-    "(declaration [0, 4] - [0, 16]",
+    "(declaration [0, 4] - [0, 21]",
     "(unexpected_url_whitespace [0, 11] - [0, 12]",
     "(invalid_encoding [0, 12] - [0, 14]",
-    "(bad_url_remnants [0, 14] - [0, 15]",
-    "(declaration [0, 17] - [0, 20]",
+    "(bad_url_remnants [0, 14] - [0, 17]",
+    "(escape [0, 17] - [0, 19]\n",
+    "(invalid_encoding [0, 18] - [0, 19]",
+    "(invalid_encoding [0, 19] - [0, 20]",
+    "(declaration [0, 22] - [0, 25]",
   ])
     assert.ok(tree.includes(expected), expected);
 });
@@ -166,6 +190,10 @@ test("ordinary tokens bound the source retokenized for a unicode-range declarati
       values: ["U+2url(()\n};x:y)", "0"],
     },
     {
+      source: 'a{unicode-range:U+2url(a") /**/  /*");p:1}',
+      values: ['U+2url(a")', "1"],
+    },
+    {
       source: 'a{unicode-range:U+2url(a"x)y") /*c*/ !important;p:1}',
       values: ['U+2url(a"x)y") /*c*/ !important', "1"],
       stringContent: ") /*c*/ !important",
@@ -175,6 +203,12 @@ test("ordinary tokens bound the source retokenized for a unicode-range declarati
       values: ['U+2url(a"x)y")', "1"],
       priority: "!IMPORTANT",
       stringContent: ")",
+    },
+    {
+      source: 'a{unicode-range:U+2url(a"x)y")  \n /**/ !important  ;p:1}',
+      values: ['U+2url(a"x)y")  ', "1"],
+      priority: "!important",
+      stringContent: ")  ",
     },
     {
       source: 'a{unicode-range:U+2url(a"x)y") !important /*c*/;p:1}',
@@ -187,6 +221,10 @@ test("ordinary tokens bound the source retokenized for a unicode-range declarati
       stringContent: ") !important /*c*/ ",
     },
     { source: 'a{unicode-range:U+2url(a"x)y") {b:c};z:w}', values: ["c", "w"] },
+    {
+      source: "a{unicode-range:url(\n  a) ;p:1}",
+      values: ["url(\n  a)", "1"],
+    },
   ]) {
     const root = createParser().parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -209,6 +247,30 @@ test("ordinary tokens bound the source retokenized for a unicode-range declarati
         [stringContent],
         source,
       );
+  }
+});
+
+test("retokenized declaration ranges exclude trailing layout but keep whitespace inside components", () => {
+  const parser = createParser();
+  for (const [value, layout, tail] of [
+    ["U+1url(()", " ", ""],
+    ["U+1url(()", " \t/**/\r\n", ""],
+    ["U+1url(()", "  /*", ""],
+    ["U+1url(() /**/x", " ", ""],
+    ['U+1url(a"x)foo', " /**/ ", ""],
+    ['U+1url(a"x)y")  ', "\n  ", ";p:1}"],
+    ["U+1url(() \\61 ", " ", ""],
+    ["U+1url(() f(  ", "", ""],
+    ["U+1url(() [  ", "", ""],
+    ["U+1url(() url(x  ", "", ""],
+    ['U+1url(() "x  ', "", ""],
+  ]) {
+    const source = `a{unicode-range:${value}${layout}${tail}`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const [declaration] = root.descendantsOfType("declaration");
+    assert.equal(declaration.childForFieldName("value")?.text, value, source);
+    assert.equal(declaration.text, `unicode-range:${value}`, source);
   }
 });
 
@@ -396,6 +458,24 @@ test("absent selectors and rule bodies occupy empty ranges while matcher whitesp
   }
 });
 
+test("a selector list that ends with an unexpected combinator excludes the following layout", () => {
+  for (const [source, type, text] of [
+    ["> {}", "selector_list", ">"],
+    ["a, +/**/ {}", "selector_list", "a, +"],
+    [":is(~ ){}", "forgiving_selector_list", "~"],
+  ]) {
+    const root = createParser().parse(source).rootNode;
+    const list = root.descendantsOfType(type).at(-1);
+    assert.equal(root.hasError, false, source);
+    assert.equal(list?.text, text, source);
+    assert.equal(
+      list?.lastNamedChild?.firstNamedChild?.firstNamedChild?.type,
+      "unexpected_combinator",
+      source,
+    );
+  }
+});
+
 test("a block-required at-rule owns its zero-width issue at the terminator", () => {
   for (const { source, name, outcome, at } of [
     {
@@ -442,11 +522,23 @@ test("a block-required at-rule owns its zero-width issue at the terminator", () 
   }
 });
 
+function issueRanges(node) {
+  return node
+    .descendantsOfType("syntax_issue")
+    .map((issue) => [
+      issue.parent?.type,
+      issue.firstNamedChild?.firstNamedChild?.type,
+      issue.startIndex,
+      issue.endIndex,
+    ]);
+}
+
 test("a missing local attribute name preserves the namespace, complete matcher and value", () => {
   const parser = createParser();
   for (const [prefix, gap, operator, value] of [
     ["a|", "", "|=", "x"],
     ["a|", "", "*=", "x"],
+    ["*|", "", "~=", "x"],
     ["*|", "", "^=", "v"],
     ["|", "", "$=", '"v"'],
     ["a|", "/**/", "~=", "v"],
@@ -466,18 +558,75 @@ test("a missing local attribute name preserves the namespace, complete matcher a
     assert.equal(attribute.childForFieldName("value")?.text, value, source);
     const index = 1 + prefix.length;
     assert.deepEqual(
-      root
-        .descendantsOfType("syntax_issue")
-        .map((issue) => [
-          issue.parent?.type,
-          issue.firstNamedChild?.firstNamedChild?.type,
-          issue.startIndex,
-          issue.endIndex,
-        ]),
+      issueRanges(root),
       [["attribute_selector", "missing_identifier", index, index]],
       source,
     );
   }
+});
+
+test("a wildcard namespace wins a tie between partial matchers and keeps all three missing positions", () => {
+  const parser = createParser();
+  for (const symbol of ["~", "^", "$"])
+    for (const gap of ["", "/**/"])
+      for (const tail of ["]{}", " ]{}", "/**/]{}", ""]) {
+        const source = `[*|${gap}${symbol}${tail}`;
+        const root = parser.parse(source).rootNode;
+        const [attribute] = root.descendantsOfType("attribute_selector");
+        assert.equal(root.hasError, false, source);
+        assert.equal(
+          attribute.firstNamedChild?.type,
+          "namespace_prefix",
+          source,
+        );
+        assert.equal(attribute.firstNamedChild?.text, "*|", source);
+        assert.equal(attribute.childForFieldName("name"), null, source);
+        assert.equal(
+          attribute.childForFieldName("operator")?.text,
+          symbol,
+          source,
+        );
+        assert.equal(attribute.childForFieldName("value"), null, source);
+        const matcherEnd = 4 + gap.length;
+        const end = tail ? source.indexOf("]") : source.length;
+        assert.deepEqual(
+          issueRanges(attribute),
+          [
+            ["attribute_selector", "missing_identifier", 3, 3],
+            [
+              "attribute_matcher",
+              "missing_attribute_matcher_equals",
+              matcherEnd,
+              matcherEnd,
+            ],
+            ["attribute_selector", "missing_attribute_value", end, end],
+            ...(tail
+              ? []
+              : [["attribute_selector", "missing_bracket", end, end]]),
+          ],
+          source,
+        );
+      }
+});
+
+test("a partial matcher after a qualified attribute name keeps the namespace prefix with or without layout, a closing bracket or a value", () => {
+  for (const prefix of ["a|", "*|", "|"])
+    for (const symbol of ["|", "~", "*"])
+      for (const tail of ["]{}", " ]{}", "/**/]{}", "c]{}", ""]) {
+        const source = `[${prefix}b${symbol}${tail}`;
+        const root = createParser().parse(source).rootNode;
+        const [attribute] = root.descendantsOfType("attribute_selector");
+        const operator = attribute.childForFieldName("operator");
+        assert.equal(root.hasError, false, source);
+        assert.equal(attribute.firstNamedChild?.text, prefix, source);
+        assert.equal(attribute.childForFieldName("name")?.text, "b", source);
+        assert.equal(operator?.text, symbol, source);
+        assert.equal(
+          operator.childForFieldName("issue")?.startIndex,
+          2 + prefix.length + symbol.length,
+          source,
+        );
+      }
 });
 
 test("partial attribute matchers locate the missing equals immediately after the written operator", () => {
@@ -582,6 +731,24 @@ test("undecodable selector bytes preserve the class name, attribute name and com
 test("selector recovery keeps each issue on its owner at the written range or insertion point", () => {
   for (const { source, expected } of [
     {
+      source: "[a=b 1? 2?/**/3?]{}",
+      expected: [
+        ["attribute_selector", "invalid_attribute_modifier", 5, 7],
+        ["attribute_selector", "invalid_attribute_modifier", 8, 10],
+        ["attribute_selector", "invalid_attribute_modifier", 14, 16],
+      ],
+    },
+    {
+      source: "[a=b 1?;??(x)?]{}",
+      expected: [
+        ["attribute_selector", "invalid_attribute_modifier", 5, 7],
+        ["attribute_selector", "invalid_attribute_modifier", 7, 8],
+        ["attribute_selector", "invalid_attribute_modifier", 8, 10],
+        ["attribute_selector", "invalid_attribute_modifier", 10, 13],
+        ["attribute_selector", "invalid_attribute_modifier", 13, 14],
+      ],
+    },
+    {
       source: "[x=y i s I]{}",
       expected: [
         ["attribute_selector", "extra_attribute_modifier", 7, 8],
@@ -595,6 +762,10 @@ test("selector recovery keeps each issue on its owner at the written range or in
     {
       source: "ns| {}",
       expected: [["type_selector", "missing_identifier", 3, 3]],
+    },
+    {
+      source: "a|/**/ |b{}",
+      expected: [["type_selector", "missing_identifier", 2, 2]],
     },
     {
       source: "[ns| /**/ ]{}",
@@ -627,20 +798,34 @@ test("selector recovery keeps each issue on its owner at the written range or in
       source: "a::before.x:hover{}",
       expected: [["pseudo_compound_selector", "invalid_selector_token", 9, 11]],
     },
+    {
+      source: ".a?x{}",
+      expected: [["complex_selector", "invalid_selector_token", 2, 3]],
+    },
+    {
+      source: "a?|",
+      expected: [
+        ["complex_selector", "invalid_selector_token", 1, 2],
+        ["type_selector", "missing_identifier", 3, 3],
+        ["style_rule", "missing_rule_block", 3, 3],
+      ],
+    },
+    {
+      source: 'a{?1<"x"@y .b{}}',
+      expected: [["qualified_rule_prelude", "invalid_selector_token", 2, 10]],
+    },
+    {
+      source: "a{?%-",
+      expected: [
+        ["qualified_rule_prelude", "invalid_selector_token", 2, 4],
+        ["qualified_rule", "missing_rule_block", 5, 5],
+        ["block", "missing_block_close", 5, 5],
+      ],
+    },
   ]) {
     const root = createParser().parse(source).rootNode;
     assert.equal(root.hasError, false);
-    assert.deepEqual(
-      root
-        .descendantsOfType("syntax_issue")
-        .map((issue) => [
-          issue.parent?.type,
-          issue.firstNamedChild?.firstNamedChild?.type,
-          issue.startIndex,
-          issue.endIndex,
-        ]),
-      expected,
-    );
+    assert.deepEqual(issueRanges(root), expected, source);
   }
 });
 
@@ -806,6 +991,8 @@ test("unfinished CSS spellings retain the written range until an EOF append comp
     [":nth-child(", "2\\", "6e){}", "invalid_pseudo_argument"],
     [":nth-child(2n ", "o", "f a){}", "invalid_pseudo_argument"],
     [":nth-child(", "2n/", "* */+1){}", "invalid_pseudo_argument"],
+    [":is(", ":before", "x){}", "disallowed_pseudo_element"],
+    [":has(a", ":first-line", "x){}", "disallowed_pseudo_element"],
   ]) {
     const source = prefix + fragment;
     const root = parser.parse(source).rootNode;
@@ -1035,16 +1222,22 @@ test("comments or a final slash that can still open one leave the issue before t
   }
 });
 
-test("a closed argument or incompatible prefix keeps its invalid outcome at EOF", () => {
+test("a closed argument, an incompatible prefix or a dash that extends an invalid token keeps its invalid outcome at EOF", () => {
   const parser = createParser();
-  for (const [source, text] of [
+  for (const [source, ...texts] of [
     ["a @", "@"],
+    ["a @-", "@-"],
+    ["a 1-", "1-"],
+    ["a{1-", "1-"],
+    ["[1-", "1", "", "-"],
+    ["[a|@-", "@", "", "-"],
     ["a, <!", "<!"],
     ["a::before#", "#"],
     ["#a| ", "|"],
     ["#1", "#1"],
     ["[x|*", "*"],
     ["[a=v z\\6", "z\\6"],
+    ["[a=v 1?\\6", "1?"],
     [":nth-child(2n+)", "2n+"],
     [":nth-child(2n++", "2n++"],
     [":nth-child(+ ", "+"],
@@ -1052,12 +1245,14 @@ test("a closed argument or incompatible prefix keeps its invalid outcome at EOF"
     [":nth-child(\\2d  ", "\\2d "],
     [":nth-child(+-\\", "+-\\"],
     [":nth-of-type(2n o", "2n o"],
+    [":is(:before ", ":before"],
+    [":is(::before", "::before"],
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
     assert.deepEqual(
       root.descendantsOfType("invalid_syntax").map((node) => node.text),
-      [text],
+      texts,
       source,
     );
   }
@@ -1071,6 +1266,8 @@ test("fields with a trailing escape describe one syntax node and expose its diag
     ["attribute_selector", "value", "[a=value\\", "value\\"],
     ["class_selector", "name", ".class\\", "class\\"],
     ["declaration", "name", "a{prop\\", "prop\\"],
+    ["function", "reference", "a{x:var(--gap\\", "--gap\\"],
+    ["function", "reference", "a{unicode-range:var(--gap\\", "--gap\\"],
     ["pseudo_class_selector", "argument", ":dir(ltr\\", "ltr\\"],
     ["pseudo_element_selector", "name", "::marker\\", "marker\\"],
     ["type_selector", "name", "ns|local\\", "local\\"],

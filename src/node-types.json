@@ -589,6 +589,21 @@
     }
   },
   {
+    "type": "disallowed_declaration",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "declaration",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "disallowed_pseudo_element",
     "named": true,
     "fields": {},
@@ -912,6 +927,10 @@
       "required": true,
       "types": [
         {
+          "type": "disallowed_pseudo_element",
+          "named": true
+        },
+        {
           "type": "incomplete_priority",
           "named": true
         },
@@ -1015,7 +1034,7 @@
     "named": true,
     "fields": {
       "issue": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -1026,7 +1045,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -1395,6 +1414,10 @@
       "types": [
         {
           "type": "custom_property_rule_prefix",
+          "named": true
+        },
+        {
+          "type": "disallowed_declaration",
           "named": true
         },
         {

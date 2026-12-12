@@ -72,6 +72,25 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "a wildcard prefix survives a partial matcher until the bar belongs to a complete matcher",
+    initial: "[*|=x]{}",
+    edits: [
+      {
+        at: 3,
+        from: "=x",
+        to: "~",
+        reasons: [
+          "missing_identifier",
+          "missing_attribute_matcher_equals",
+          "missing_attribute_value",
+        ],
+      },
+      { at: 4, from: "", to: "=x", reasons: ["missing_identifier"] },
+      { at: 3, from: "~", to: "", reasons: ["invalid_attribute_name"] },
+      { at: 3, from: "", to: "/**/", reasons: ["invalid_attribute_name"] },
+    ],
+  },
+  {
     name: "editing the pseudo prefix or appending a quote reclassifies an unfinished url",
     initial: ".url( ",
     edits: [
@@ -134,6 +153,22 @@ for (const { name, initial, edits } of [
         from: "<",
         to: "",
         reasons: ["invalid_selector_token", "invalid_id_hash"],
+      },
+    ],
+  },
+  {
+    name: "removing the source after a hash leaves an unfinished ID after a closing bracket and a position argument",
+    initial: ":nth-of-type(n)]#,b{}",
+    edits: [
+      {
+        at: 17,
+        from: ",b{}",
+        to: "",
+        reasons: [
+          "unexpected_closing_delimiter",
+          "invalid_selector_token",
+          "missing_rule_block",
+        ],
       },
     ],
   },
@@ -354,6 +389,53 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "editing after a lone curly unicode-range value switches between a nested rule and a declaration",
+    initial: "a{unicode-range :{} of}",
+    edits: [
+      { at: 20, from: "of", to: "", reasons: [] },
+      {
+        at: 20,
+        from: "",
+        to: "x",
+        reasons: ["missing_identifier", "missing_colon"],
+      },
+    ],
+  },
+  {
+    name: "edits after a retokenized URL move layout into and out of the declaration value",
+    initial: "a{unicode-range:U+1url(() /**/ ",
+    edits: [
+      {
+        at: 31,
+        from: "",
+        to: "x",
+        reasons: ["invalid_url_character", "missing_block_close"],
+      },
+      {
+        at: 31,
+        from: "x",
+        to: "",
+        reasons: ["invalid_url_character", "missing_block_close"],
+      },
+      {
+        at: 24,
+        from: ")",
+        to: "",
+        reasons: [
+          "invalid_url_character",
+          "missing_url_close",
+          "missing_block_close",
+        ],
+      },
+      {
+        at: 24,
+        from: "",
+        to: ")",
+        reasons: ["invalid_url_character", "missing_block_close"],
+      },
+    ],
+  },
+  {
     name: "repairing the ordinary parenthesis moves the closing brace out of the retokenized descriptor",
     initial: "a{unicode-range:U+2url(())}",
     edits: [
@@ -471,6 +553,26 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "inserting and removing layout splits and rejoins invalid attribute modifiers",
+    initial: "[a=b 1?]{}",
+    edits: [
+      {
+        at: 6,
+        from: "",
+        to: " ",
+        reasons: ["invalid_attribute_modifier", "invalid_attribute_modifier"],
+      },
+      { at: 6, from: " ", to: "", reasons: ["invalid_attribute_modifier"] },
+      {
+        at: 6,
+        from: "",
+        to: "/**/",
+        reasons: ["invalid_attribute_modifier", "invalid_attribute_modifier"],
+      },
+      { at: 6, from: "/**/", to: "", reasons: ["invalid_attribute_modifier"] },
+    ],
+  },
+  {
     name: "editing an attribute operand changes only its confirmed fields and issues",
     initial: "a[lang=en i]{}",
     edits: [
@@ -502,6 +604,40 @@ for (const { name, initial, edits } of [
       { at: 7, from: "|", to: "", reasons: [] },
       { at: 7, from: "", to: "|", reasons: [] },
       { at: 3, from: "/**/|", to: "", reasons: [] },
+    ],
+  },
+  {
+    name: "editing a custom property colon and terminator changes which rules survive in a rules-only group",
+    initial: "@media x{--a{} b{};c{}}",
+    edits: [
+      {
+        at: 12,
+        from: "",
+        to: ":",
+        reasons: ["disallowed_declaration"],
+        rules: ["c{}"],
+      },
+      {
+        at: 15,
+        from: "",
+        to: ";",
+        reasons: ["disallowed_declaration"],
+        rules: ["b{}", "c{}"],
+      },
+      {
+        at: 15,
+        from: ";",
+        to: "",
+        reasons: ["disallowed_declaration"],
+        rules: ["c{}"],
+      },
+      {
+        at: 12,
+        from: ":",
+        to: "",
+        reasons: [],
+        rules: ["--a{}", "b{}", "c{}"],
+      },
     ],
   },
   {
@@ -675,6 +811,26 @@ for (const { name, initial, edits } of [
       { at: 11, from: " ", to: ";", reasons: [] },
     ],
   },
+  {
+    name: "editing a priority after a comment and whitespace moves it into and out of the preceding value",
+    initial: "a{x:y/**/ !important;z:<!--/**/\n!important;w:!/**/ !important}",
+    edits: [
+      { at: 19, from: "t", to: "", reasons: [] },
+      { at: 40, from: "t", to: "", reasons: [] },
+      { at: 58, from: "t", to: "", reasons: [] },
+      { at: 58, from: "", to: "t", reasons: [] },
+      { at: 40, from: "", to: "t", reasons: [] },
+      { at: 19, from: "", to: "t", reasons: [] },
+    ],
+  },
+  {
+    name: "removing the second bar after comments turns a column combinator into a namespace prefix",
+    initial: "a/**/|/**/|b{}",
+    edits: [
+      { at: 10, from: "|", to: "", reasons: [] },
+      { at: 10, from: "", to: "|", reasons: [] },
+    ],
+  },
 ]) {
   test(name, () => {
     const parser = createParser();
@@ -739,6 +895,12 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
       "8 1 z",
       "a{x:a\\q\xc3z}",
       "(invalid_encoding [0, 7] - [0, 8]",
+    ],
+    [
+      "a{unicode-range:url(\\é)}",
+      "22 1 z",
+      "a{unicode-range:url(\\\xc3z)}",
+      "(escape [0, 20] - [0, 22]\n",
     ],
     ["[aéb]{}", "3 1 x", "[a\xc3xb]{}", "name: (identifier [0, 1] - [0, 5]"],
     ["a .\u00a0{}", "4 1 z", "a .\xc2z{}", "name: (identifier [0, 4] - [0, 5]"],

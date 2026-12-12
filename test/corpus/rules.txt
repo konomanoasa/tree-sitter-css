@@ -355,9 +355,9 @@ a { ]x:0; y:1 }
             (number_digits)))))))
 
 ==================
-A stylesheet at-rule accepts a closing brace in its prelude and a rules-only group diagnoses a custom property prefix
+A stylesheet at-rule accepts a closing brace in its prelude
 ==================
-@flag } token; @media { --bad:hover {} --tag {} }
+@flag } token;
 
 ---
 
@@ -367,21 +367,34 @@ A stylesheet at-rule accepts a closing brace in its prelude and a rules-only gro
       (identifier_content))
     prelude: (at_rule_prelude
       (identifier
-        (identifier_content))))
+        (identifier_content)))))
+
+==================
+A rules-only group retains each disallowed custom property through the next semicolon or group end
+==================
+@media x{--a:{} b{};c{} --bad:hover {} --tag {}}
+
+---
+
+(stylesheet
   (at_rule
     name: (at_keyword
       (identifier_content))
+    prelude: (at_rule_prelude
+      (identifier
+        (identifier_content)))
     body: (block
-      (qualified_rule
-        prelude: (qualified_rule_prelude
-          issue: (syntax_issue
-            (invalid_syntax
-              (custom_property_rule_prefix
-                name: (identifier
-                  (identifier_content)))))
-          (identifier
-            (identifier_content)))
-        body: (block))
+      issue: (syntax_issue
+        (invalid_syntax
+          (disallowed_declaration
+            (declaration
+              name: (identifier
+                (identifier_content))
+              value: (declaration_value
+                (simple_block)
+                (identifier
+                  (identifier_content))
+                (simple_block))))))
       (style_rule
         selector: (selector_list
           (complex_selector
@@ -389,7 +402,20 @@ A stylesheet at-rule accepts a closing brace in its prelude and a rules-only gro
               (type_selector
                 name: (identifier
                   (identifier_content))))))
-        body: (block)))))
+        body: (block))
+      issue: (syntax_issue
+        (invalid_syntax
+          (disallowed_declaration
+            (declaration
+              name: (identifier
+                (identifier_content))
+              value: (declaration_value
+                (identifier
+                  (identifier_content))
+                (simple_block)
+                (identifier
+                  (identifier_content))
+                (simple_block)))))))))
 
 ==================
 A bare solidus starts the value of a declaration with a missing colon

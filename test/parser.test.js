@@ -31,6 +31,69 @@ test("only top-level commas separate language ranges and their diagnostics", () 
   }
 });
 
+test("standalone An+B signs stay delimiters on closing an unfinished formula and become operators on repair", () => {
+  const parser = createParser();
+  const signs = (node) =>
+    node
+      .descendantsOfType(["+", "-", "delimiter", "number_sign"])
+      .map((sign) => [sign.type, sign.text]);
+  for (const { prefix, repair, recovered, complete } of [
+    {
+      prefix: ":nth-child(+n-",
+      repair: "1",
+      recovered: [["delimiter", "+"]],
+      complete: [["+", "+"]],
+    },
+    {
+      prefix: ":nth-last-child(+n+",
+      repair: " 1",
+      recovered: [
+        ["delimiter", "+"],
+        ["delimiter", "+"],
+      ],
+      complete: [
+        ["+", "+"],
+        ["+", "+"],
+      ],
+    },
+    {
+      prefix: ":nth-of-type(+\\6",
+      repair: "e",
+      recovered: [["delimiter", "+"]],
+      complete: [["+", "+"]],
+    },
+    {
+      prefix: ":nth-last-of-type(+2n -",
+      repair: " 1",
+      recovered: [
+        ["number_sign", "+"],
+        ["delimiter", "-"],
+      ],
+      complete: [
+        ["number_sign", "+"],
+        ["-", "-"],
+      ],
+    },
+  ]) {
+    for (const [source, outcome] of [
+      [prefix, "incomplete_syntax"],
+      [`${prefix}){}`, "invalid_syntax"],
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const [reason] = root.descendantsOfType("invalid_pseudo_argument");
+      assert.equal(reason?.parent?.type, outcome, source);
+      assert.deepEqual(signs(reason), recovered, source);
+    }
+    const source = `${prefix}${repair}){}`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(root.descendantsOfType("syntax_issue"), [], source);
+    const [formula] = root.descendantsOfType("an_plus_b");
+    assert.deepEqual(signs(formula), complete, source);
+  }
+});
+
 test("nth-child separates the of-list from formula recovery and retains its selector issues", () => {
   for (const { source, argument, of, issues } of [
     {
@@ -81,6 +144,25 @@ test("nth-child separates the of-list from formula recovery and retains its sele
         ]),
       issues,
       source,
+    );
+  }
+});
+
+test("a nested item without a colon or a body stays a declaration whatever attribute brackets it contains", () => {
+  for (const item of ["p[a|b][c|d][e|f]", "p[a|b^=c] ", "p[|0$=c]/**/"]) {
+    const root = createParser().parse(`x{${item}}`).rootNode;
+    assert.equal(root.hasError, false, item);
+    assert.deepEqual(
+      root
+        .descendantsOfType("syntax_issue")
+        .map((issue) => [
+          issue.parent?.type,
+          issue.parent?.childForFieldName("name")?.text,
+          issue.firstNamedChild?.firstNamedChild?.type,
+          issue.startIndex,
+        ]),
+      [["declaration", "p", "missing_colon", 3]],
+      item,
     );
   }
 });
