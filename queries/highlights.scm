@@ -207,8 +207,12 @@
     ] @keyword.directive))
   (#not-eq? @keyword.directive ""))
 
-((important
-  "!" @punctuation.special)
+([
+  (important
+    "!" @punctuation.special)
+  (incomplete_priority
+    "!" @punctuation.special)
+]
   (#not-eq? @punctuation.special ""))
 
 ((important
@@ -222,5 +226,12 @@
 ] @punctuation.special
   (#not-eq? @punctuation.special ""))
 
-((number_sign) @operator
+([
+  (number_sign) @operator
+  (an_plus_b
+    [
+      "+"
+      "-"
+    ] @operator)
+]
   (#not-eq? @operator ""))

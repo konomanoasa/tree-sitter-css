@@ -62,6 +62,24 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "a number sign after a missing local name and a comment starts an ID selector when its name appears",
+    initial: "|/**/#{}",
+    edits: [
+      {
+        startIndex: 6,
+        remove: "",
+        insert: "a",
+        reasons: ["missing_identifier"],
+      },
+      {
+        startIndex: 6,
+        remove: "a",
+        insert: "",
+        reasons: ["missing_identifier", "invalid_selector_token"],
+      },
+    ],
+  },
+  {
     name: "editing a URL after pseudo name comments retains separate diagnostic ranges",
     initial: "::/*x*//**/url(",
     edits: [
@@ -99,6 +117,32 @@ for (const { name, initial, edits } of [
         reasons: ["missing_identifier"],
       },
       { startIndex: 3, remove: "*", insert: "", reasons: [] },
+    ],
+  },
+  {
+    name: "editing a modifier switches a leading bar between a partial matcher and a namespace on a tie",
+    initial: '[|"x"?]{}',
+    edits: [
+      {
+        startIndex: 6,
+        remove: "",
+        insert: "a",
+        reasons: [
+          "missing_identifier",
+          "missing_attribute_matcher_equals",
+          "invalid_attribute_modifier",
+        ],
+      },
+      {
+        startIndex: 6,
+        remove: "a",
+        insert: "",
+        reasons: [
+          "invalid_attribute_name",
+          "missing_attribute_matcher",
+          "invalid_attribute_value",
+        ],
+      },
     ],
   },
   {
@@ -639,6 +683,48 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "a trailing comment stays outside the declaration as its end moves between EOF and a semicolon",
+    initial: 'a{unicode-range:U+2url(a")/*")',
+    edits: [
+      {
+        startIndex: 30,
+        remove: "",
+        insert: ";x:y}",
+        reasons: ["invalid_url_character", "missing_comment_close"],
+      },
+      {
+        startIndex: 30,
+        remove: "",
+        insert: "*/",
+        reasons: ["invalid_url_character"],
+      },
+      {
+        startIndex: 30,
+        remove: "*/",
+        insert: "",
+        reasons: ["invalid_url_character", "missing_comment_close"],
+      },
+      {
+        startIndex: 30,
+        remove: ";x:y}",
+        insert: "",
+        reasons: [
+          "invalid_url_character",
+          "missing_comment_close",
+          "missing_block_close",
+        ],
+      },
+    ],
+  },
+  {
+    name: "a kept unicode-range value still ends before its trailing comment when the enclosing rule changes",
+    initial: "a{unicode-range:U+1/**/ ;}",
+    edits: [
+      { startIndex: 0, remove: "a", insert: "@x", reasons: [] },
+      { startIndex: 0, remove: "@x", insert: "a", reasons: [] },
+    ],
+  },
+  {
     name: "a newline moves the unicode-range priority out of an open string and a space moves it back",
     initial: 'a{unicode-range:U+2url(a"x)y") !important;p:1}',
     edits: [
@@ -738,6 +824,35 @@ for (const { name, initial, edits } of [
         remove: "/**/",
         insert: "",
         reasons: ["invalid_attribute_modifier"],
+      },
+    ],
+  },
+  {
+    name: "a function after an ambiguous attribute name rejoins the preceding invalid modifier when it becomes an identifier",
+    initial: "[a|?b:.c()]{}",
+    edits: [
+      {
+        startIndex: 8,
+        remove: "()",
+        insert: "",
+        reasons: [
+          "invalid_attribute_name",
+          "missing_attribute_matcher",
+          "invalid_attribute_modifier",
+          "invalid_attribute_modifier",
+        ],
+      },
+      {
+        startIndex: 8,
+        remove: "",
+        insert: "()",
+        reasons: [
+          "invalid_attribute_name",
+          "missing_attribute_matcher",
+          "invalid_attribute_modifier",
+          "invalid_attribute_modifier",
+          "invalid_attribute_modifier",
+        ],
       },
     ],
   },
@@ -1161,6 +1276,18 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
       "(escape [0, 20] - [0, 22]\n",
     ],
     ["[aéb]{}", "3 1 x", "[a\xc3xb]{}", "name: (identifier [0, 1] - [0, 5]"],
+    [
+      ":dir(éltr){}",
+      "6 1 ",
+      ":dir(\xc3ltr){}",
+      "argument: (identifier [0, 6] - [0, 9]",
+    ],
+    [
+      ":nth-of-type(+én){}",
+      "15 1 ",
+      ":nth-of-type(+\xc3n){}",
+      "argument: (an_plus_b [0, 13] - [0, 16]",
+    ],
     ["a .\u00a0{}", "4 1 z", "a .\xc2z{}", "name: (identifier [0, 4] - [0, 5]"],
     [
       "[x^ é=v]{}",
@@ -1186,6 +1313,18 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
       "5 1 ",
       "a | \xc3b{}",
       "(unexpected_namespace_whitespace [0, 3] - [0, 4]",
+    ],
+    [
+      "a| b×(x){}",
+      "5 1 ",
+      "a| b\xc3(x){}",
+      "(missing_identifier [0, 2] - [0, 2]",
+    ],
+    [
+      "a::b -×{}",
+      "7 1 ",
+      "a::b -\xc3{}",
+      "(descendant_combinator [0, 4] - [0, 5]",
     ],
   ]) {
     const tree = parseBytes(Buffer.from(source), edit);

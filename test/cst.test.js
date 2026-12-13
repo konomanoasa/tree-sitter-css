@@ -3,9 +3,10 @@ import { test } from "node:test";
 import css from "@konomanoasa/tree-sitter-css";
 import { createParser, parseBytes } from "./support/parser.js";
 
-test("isolated UTF-16 surrogates retain their source positions inside CSS identifiers", () => {
+test("isolated UTF-16 surrogates retain their positions in CSS identifiers without encoding errors", () => {
   const source = "a{x:b\ud800c; y:\udfff}";
   const root = createParser().parse(source).rootNode;
+  assert.deepEqual(root.descendantsOfType("invalid_encoding"), []);
   assert.deepEqual(
     root
       .descendantsOfType("declaration_value")
@@ -257,6 +258,9 @@ test("retokenized declaration ranges exclude trailing layout but keep whitespace
     ["U+1url(()", " \t/**/\r\n", ""],
     ["U+1url(()", "  /*", ""],
     ["U+1url(() /**/x", " ", ""],
+    ['U+2url(a")', '/*")', ""],
+    ['U+2url(a")', ' /**/ /*")', ";p:1}"],
+    ['U+2url(a")f(/*")', "", ";p:1}"],
     ['U+1url(a"x)foo', " /**/ ", ""],
     ['U+1url(a"x)y")  ', "\n  ", ";p:1}"],
     ["U+1url(() \\61 ", " ", ""],
@@ -272,6 +276,38 @@ test("retokenized declaration ranges exclude trailing layout but keep whitespace
     assert.equal(declaration.childForFieldName("value")?.text, value, source);
     assert.equal(declaration.text, `unicode-range:${value}`, source);
   }
+});
+
+test("a decode error after a number starts no unit in the ordinary tokens that bound a unicode-range value", () => {
+  const tree = parseBytes(
+    Buffer.from(
+      "a{unicode-range:1\xffurl(a[b);unicode-range:-2e5\xffurl(a[b);unicode-range:3-4\xffurl(a[b);c:d}",
+      "latin1",
+    ),
+  );
+  assert.doesNotMatch(tree, /ERROR|MISSING/);
+  for (const expected of [
+    "value: (declaration_value [0, 16] - [0, 26]",
+    "value: (declaration_value [0, 41] - [0, 54]",
+    "value: (declaration_value [0, 69] - [0, 81]",
+    "value: (declaration_value [0, 84] - [0, 85]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
+test("a decode error before the colon keeps the values of unicode-range and custom properties", () => {
+  const tree = parseBytes(
+    Buffer.from("a{unicode-range \xff:u+1;--x/**/\xff:{} y}", "latin1"),
+  );
+  assert.doesNotMatch(tree, /ERROR|MISSING/);
+  for (const expected of [
+    "(invalid_encoding [0, 16] - [0, 17]",
+    "(unicode_range [0, 18] - [0, 21]",
+    "(invalid_encoding [0, 29] - [0, 30]",
+    "value: (declaration_value [0, 31] - [0, 35]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+  assert.equal(tree.split("(invalid_syntax ").length - 1, 2);
 });
 
 test("skipped source between parentheses does not change the unicode-range value boundary", () => {
@@ -565,6 +601,38 @@ test("a missing local attribute name preserves the namespace, complete matcher a
   }
 });
 
+test("a leading bar keeps the string value when a partial matcher needs fewer repairs than a namespace", () => {
+  const parser = createParser();
+  for (const gap of ["", "/**/", " "]) {
+    const source = `[|${gap}"x"?a]{}`;
+    const root = parser.parse(source).rootNode;
+    const [attribute] = root.descendantsOfType("attribute_selector");
+    assert.equal(root.hasError, false, source);
+    assert.equal(
+      attribute.descendantsOfType("namespace_prefix").length,
+      0,
+      source,
+    );
+    assert.equal(attribute.childForFieldName("name"), null, source);
+    assert.equal(attribute.childForFieldName("operator")?.text, "|", source);
+    assert.equal(attribute.childForFieldName("value")?.text, '"x"', source);
+    assert.deepEqual(
+      issueRanges(root),
+      [
+        ["attribute_selector", "missing_identifier", 1, 1],
+        ["attribute_matcher", "missing_attribute_matcher_equals", 2, 2],
+        [
+          "attribute_selector",
+          "invalid_attribute_modifier",
+          5 + gap.length,
+          7 + gap.length,
+        ],
+      ],
+      source,
+    );
+  }
+});
+
 test("a wildcard namespace wins a tie between partial matchers and keeps all three missing positions", () => {
   const parser = createParser();
   for (const symbol of ["~", "^", "$"])
@@ -728,8 +796,97 @@ test("undecodable selector bytes preserve the class name, attribute name and com
     assert.ok(tree.includes(expected), expected);
 });
 
+test("undecodable bytes in pseudo-class arguments preserve the direction, language ranges, formula and of-list", () => {
+  const tree = parseBytes(
+    Buffer.from(
+      [
+        ":dir(\xffltr){}",
+        ":dir(\xff){}",
+        ':lang(\xffen,\xff,"fr"\xff){}',
+        ":nth-child(\xff2n \xff + \xff 1 of .a){}",
+        ":nth-last-child(\xff of .b){}",
+      ].join("\n"),
+      "latin1",
+    ),
+  );
+  assert.doesNotMatch(tree, /ERROR|MISSING|invalid_pseudo_argument|missing_/);
+  assert.equal(tree.split("issue: (syntax_issue ").length - 1, 9);
+  for (const expected of [
+    "(invalid_encoding [0, 5] - [0, 6]",
+    "argument: (identifier [0, 6] - [0, 9]",
+    "(invalid_encoding [1, 5] - [1, 6]",
+    "argument: (language_range_list [2, 6] - [2, 17]",
+    "(invalid_encoding [2, 6] - [2, 7]",
+    "(identifier [2, 7] - [2, 9]",
+    "(invalid_encoding [2, 10] - [2, 11]",
+    "(string [2, 12] - [2, 16]",
+    "(invalid_encoding [2, 16] - [2, 17]",
+    "(invalid_encoding [3, 11] - [3, 12]",
+    "argument: (an_plus_b [3, 12] - [3, 22]",
+    "(invalid_encoding [3, 15] - [3, 16]",
+    "(invalid_encoding [3, 19] - [3, 20]",
+    "of: (selector_list [3, 26] - [3, 28]",
+    "(invalid_encoding [4, 16] - [4, 17]",
+    "of: (selector_list [4, 21] - [4, 23]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
+test("independent pseudo-class argument errors exclude surrounding undecodable bytes", () => {
+  const tree = parseBytes(
+    Buffer.from(
+      [
+        ":dir(\xffltr rtl){}",
+        ":lang(\xffen,,\xff1,fr){}",
+        ":nth-child(\xff2n \xff 1 of ){}",
+        ":nth-child(+/**/\xff",
+      ].join("\n"),
+      "latin1",
+    ),
+  );
+  assert.doesNotMatch(tree, /ERROR|MISSING/);
+  assert.equal(tree.split("(invalid_syntax ").length - 1, 11);
+  for (const expected of [
+    "(invalid_encoding [0, 5] - [0, 6]",
+    "(invalid_pseudo_argument [0, 6] - [0, 13]",
+    "(missing_language_range [1, 10] - [1, 10]",
+    "(invalid_pseudo_argument [1, 12] - [1, 13]",
+    "(invalid_pseudo_argument [2, 12] - [2, 18]",
+    "(invalid_encoding [2, 15] - [2, 16]",
+    "(missing_selector [2, 22] - [2, 22]",
+    "(incomplete_syntax [3, 11] - [3, 12]",
+    "(invalid_pseudo_argument [3, 11] - [3, 12]",
+    "(invalid_encoding [3, 16] - [3, 17]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
 test("selector recovery keeps each issue on its owner at the written range or insertion point", () => {
   for (const { source, expected } of [
+    {
+      source: '[a|"x"~=??]{}',
+      expected: [
+        ["attribute_selector", "invalid_attribute_name", 3, 6],
+        ["attribute_selector", "invalid_attribute_value", 8, 9],
+        ["attribute_selector", "invalid_attribute_modifier", 9, 10],
+      ],
+    },
+    {
+      source: '[a|"x" i s]{}',
+      expected: [
+        ["attribute_selector", "invalid_attribute_name", 3, 6],
+        ["attribute_selector", "missing_attribute_matcher", 7, 7],
+      ],
+    },
+    {
+      source: '[a|"x" -',
+      expected: [
+        ["attribute_matcher", "missing_attribute_matcher_equals", 3, 3],
+        ["attribute_selector", "invalid_attribute_modifier", 7, 8],
+        ["attribute_selector", "missing_bracket", 8, 8],
+        ["style_rule", "missing_rule_block", 8, 8],
+      ],
+    },
     {
       source: "[a=b 1? 2?/**/3?]{}",
       expected: [
@@ -846,6 +1003,47 @@ test("undecodable bytes preserve a qualified type name and distinguish complete 
     "value: (identifier [0, 17] - [0, 18]",
   ])
     assert.ok(tree.includes(expected), expected);
+});
+
+test("white space between an undecodable byte and a local name is diagnosed as namespace white space", () => {
+  const tree = parseBytes(Buffer.from("a|\xff b[c|\xff d]{}", "latin1"));
+  assert.doesNotMatch(tree, /MISSING|ERROR/);
+  for (const expected of [
+    "(invalid_encoding [0, 2] - [0, 3]",
+    "(unexpected_namespace_whitespace [0, 3] - [0, 4]",
+    "name: (identifier [0, 4] - [0, 5]",
+    "(invalid_encoding [0, 8] - [0, 9]",
+    "(unexpected_namespace_whitespace [0, 9] - [0, 10]",
+    "name: (identifier [0, 10] - [0, 11]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
+test("a comment after an undecodable name belongs to the selector only when more of the name follows", () => {
+  const tree = parseBytes(
+    Buffer.from(".\xff/**/,:\xff/**/\xff/**/,::\xff/**/b{}", "latin1"),
+  );
+  assert.doesNotMatch(tree, /MISSING|ERROR/);
+  for (const expected of [
+    "(class_selector [0, 0] - [0, 2]",
+    "(pseudo_class_selector [0, 7] - [0, 14]",
+    "(pseudo_element_selector [0, 19] - [0, 27]",
+    "name: (identifier [0, 26] - [0, 27]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+});
+
+test("a name or a matcher begun after an undecodable name is unfinished at EOF", () => {
+  for (const [source, expected] of [
+    [".\xff-", "(missing_identifier [0, 2] - [0, 3]"],
+    ["[|\xff|", "(missing_attribute_matcher_equals [0, 4] - [0, 4]"],
+    ["[\xff* ", "(missing_attribute_matcher_equals [0, 3] - [0, 3]"],
+  ]) {
+    const tree = parseBytes(Buffer.from(source, "latin1"));
+    assert.doesNotMatch(tree, /MISSING|ERROR/);
+    assert.equal(tree.split("(invalid_syntax ").length - 1, 1, source);
+    assert.ok(tree.includes(expected), expected);
+  }
 });
 
 test("undecodable selector names keep legacy and comment-separated parts and end before a colon or vertical bar", () => {
@@ -1222,6 +1420,27 @@ test("comments or a final slash that can still open one leave the issue before t
   }
 });
 
+test("a legacy pseudo-element name at EOF stays incomplete behind another disallowed pseudo-element", () => {
+  const parser = createParser();
+  for (const { source, first, last } of [
+    { source: ":is(::a:before", first: [4, 7], last: [7, 14] },
+    { source: ":has(b::c.d:first-line", first: [6, 11], last: [11, 22] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root
+        .descendantsOfType("disallowed_pseudo_element")
+        .map((node) => [node.parent?.type, node.startIndex, node.endIndex]),
+      [
+        ["invalid_syntax", ...first],
+        ["incomplete_syntax", ...last],
+      ],
+      source,
+    );
+  }
+});
+
 test("a closed argument, an incompatible prefix or a dash that extends an invalid token keeps its invalid outcome at EOF", () => {
   const parser = createParser();
   for (const [source, ...texts] of [
@@ -1244,6 +1463,7 @@ test("a closed argument, an incompatible prefix or a dash that extends an invali
     [":nth-child(od ", "od"],
     [":nth-child(\\2d  ", "\\2d "],
     [":nth-child(+-\\", "+-\\"],
+    [":nth-child(+-1\\", "+-1\\"],
     [":nth-of-type(2n o", "2n o"],
     [":is(:before ", ":before"],
     [":is(::before", "::before"],

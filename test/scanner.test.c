@@ -29,7 +29,7 @@ static void mock_mark_end(TSLexer *lexer) {
 
 #include "../src/scanner.c"
 
-static void expect_token(
+static unsigned expect_token(
   const int32_t *source,
   unsigned length,
   enum Token token,
@@ -48,6 +48,7 @@ static void expect_token(
   assert(tree_sitter_css_external_scanner_scan(NULL, &in.lexer, valid));
   assert(in.lexer.result_symbol == token);
   assert((in.end == UINT32_MAX ? in.position : in.end) == end);
+  return in.position;
 }
 
 int main(void) {
@@ -82,5 +83,8 @@ int main(void) {
   expect_token(escape_eof, 1, URL_ESCAPE_EOF, 1);
   expect_token(escape_eof, 1, ESCAPE, 1);
   expect_token(NULL, 0, END, 0);
+  const int32_t modifier_before_numbers[] =
+    {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};
+  assert(expect_token(modifier_before_numbers, 11, LEX_MODIFIER, 0) == 8);
   return 0;
 }

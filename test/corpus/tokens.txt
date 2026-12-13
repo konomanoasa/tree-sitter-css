@@ -87,6 +87,44 @@ A descriptor retokenizes literal Unicode ranges throughout its value
             (number_digits)))))))
 
 ==================
+A comment cut off by a retokenized value stays in the block before the next comment and declaration
+==================
+@font-face{unicode-range:U+2url(a")/*")/*next*/;x:y}
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword
+      (identifier_content))
+    body: (block
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (unicode_range)
+          (url
+            (url_start
+              name: (identifier
+                (identifier_content)))
+            (url_content)
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_url_character))))))
+      (comment
+        (comment_content)
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_comment_close))))
+      (comment
+        (comment_content))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (identifier
+            (identifier_content)))))))
+
+==================
 Whitespace inside a URL owns an invalid issue and its remaining source
 ==================
 a{x:url(a b)}

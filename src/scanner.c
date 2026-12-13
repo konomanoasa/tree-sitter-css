@@ -42,7 +42,6 @@ static void skip_spaces(TSLexer *l) {
   while (space(l->lookahead)) take_space(l);
 }
 
-// The opening slash has been consumed.
 static bool skip_comment(TSLexer *l) {
   advance(l);
   bool star = false;
@@ -55,8 +54,6 @@ static bool skip_comment(TSLexer *l) {
   return false;
 }
 
-// Stops after a slash that does not open a comment. At EOF that slash can still
-// open one, so a caller that reaches EOF treats it as layout.
 static bool skip_comments(TSLexer *l) {
   while (l->lookahead == '/') {
     advance(l);
@@ -97,6 +94,14 @@ static int32_t input(TSLexer *l) {
   if (l->eof(l)) return -2;
   int32_t c = l->lookahead;
   return c == 0 || between(c, 0xd800, 0xdfff) ? 0xfffd : c;
+}
+
+static bool skip_gap(TSLexer *l) {
+  while (skip_layout(l)) {
+    if (input(l) != -1) return true;
+    advance(l);
+  }
+  return false;
 }
 
 static int hex_digit(int32_t c) {
@@ -143,7 +148,6 @@ static int32_t read_escape(TSLexer *l, Name *name) {
     : value;
 }
 
-// The backslash has been consumed.
 static void skip_escape(TSLexer *l) {
   if (newline(l->lookahead)) take_space(l);
   else read_escape(l, NULL);
@@ -207,8 +211,34 @@ static bool name_tail(TSLexer *l, Name *name) {
   }
 }
 
-// A decision left open across layout or an An+B sign depends on the whole next
-// token, priority or column combinator, so it stays in the lookahead range.
+static void digits(TSLexer *l) {
+  while (digit(l->lookahead)) advance(l);
+}
+
+static bool read_exponent(TSLexer *l, Name *unit) {
+  if (l->lookahead != 'e' && l->lookahead != 'E') return false;
+  advance(l);
+  int32_t sign = l->lookahead;
+  if (sign == '+' || sign == '-') advance(l);
+  if (digit(l->lookahead)) {
+    digits(l);
+    return true;
+  }
+  append(unit, 'e');
+  if (sign == '-') append(unit, '-');
+  if (sign != '+') name_tail(l, unit);
+  return false;
+}
+
+static void skip_number(TSLexer *l) {
+  Name unit = {0};
+  digits(l);
+  read_exponent(l, &unit);
+  if (unit.length) return;
+  take_leading_dash(l, &unit);
+  if (name_start(l, &unit)) name_tail(l, &unit);
+}
+
 static void skip_token_ahead(TSLexer *l) {
   Name name = {0};
   switch (l->lookahead) {
@@ -226,17 +256,26 @@ static void skip_token_ahead(TSLexer *l) {
       advance(l);
       if (l->lookahead == '!') advance(l);
       break;
-    case '@':
     case '#':
+      advance(l);
+      name_tail(l, &name);
+      return;
+    case '@':
     case '+':
     case '.':
       advance(l);
   }
-  name_tail(l, &name);
+  take_leading_dash(l, &name);
+  if (digit(l->lookahead)) skip_number(l);
+  else name_tail(l, &name);
   if (l->lookahead == '.') {
     advance(l);
-    name_tail(l, &name);
+    if (digit(l->lookahead)) skip_number(l);
   }
+}
+
+static void skip_slashes(TSLexer *l) {
+  while (l->lookahead == '/') advance(l);
 }
 
 static bool finish_lookahead(TSLexer *l, bool matched) {
@@ -249,36 +288,34 @@ static bool name_piece(TSLexer *l, const bool *v) {
   enum Token part = NAME_TEXT;
   enum Token last = LAST_NAME_TEXT;
   if (input(l) == -1) {
-    part = NAME_ERROR;
-    last = LAST_NAME_ERROR;
     do advance(l);
     while (input(l) == -1);
     l->mark_end(l);
-  } else if (l->lookahead == '\\') {
+    return emit(l, v, NAME_ERROR);
+  }
+  l->mark_end(l);
+  if (l->lookahead == '\\') {
+    part = NAME_ESCAPE;
+    last = LAST_NAME_ESCAPE;
     advance(l);
-    if (newline(l->lookahead)) return false;
+    if (newline(l->lookahead)) return emit(l, v, NAME_END);
     if (input(l) == -1) {
-      part = BAD_ESCAPE;
-      last = LAST_BAD_NAME_ESCAPE;
       l->mark_end(l);
-      advance(l);
-    } else {
-      part = NAME_ESCAPE;
-      last = LAST_NAME_ESCAPE;
-      skip_escape(l);
-      l->mark_end(l);
+      return emit(l, v, BAD_ESCAPE);
     }
+    skip_escape(l);
   } else {
-    if (!name_code_point(input(l))) return false;
+    if (!name_code_point(input(l))) return emit(l, v, NAME_END);
     do advance(l);
     while (name_code_point(input(l)));
-    l->mark_end(l);
   }
+  l->mark_end(l);
   int32_t next = input(l);
   bool more = next == -1 || name_code_point(next);
   if (next == '\\') {
     advance(l);
     more = !newline(l->lookahead);
+    skip_slashes(l);
   }
   return emit(l, v, more ? part : last);
 }
@@ -334,8 +371,6 @@ static enum Token keyword(
   return fallback;
 }
 
-// A delimiter at EOF that can still start another token does not extend the
-// invalid selector tokens before it.
 static enum Token final_delimiter(const bool *v, enum Token partial) {
   return v[partial] ? partial : DELIMITER;
 }
@@ -421,36 +456,6 @@ static bool skip_string(TSLexer *l, int32_t quote) {
   return true;
 }
 
-static bool nested_body_possible(TSLexer *l) {
-  int32_t closing = 0;
-  size_t depth = 0;
-  while (!l->eof(l)) {
-    int32_t c = input(l);
-    if (c == '/') {
-      if (depth) return true;
-      skip_layout(l);
-      continue;
-    }
-    advance(l);
-    if (c == '\\') {
-      skip_escape(l);
-    } else if (c == '"' || c == '\'') {
-      if (depth) return true;
-      skip_string(l, c);
-    } else if (c == '(' || c == '[') {
-      int32_t end = c == '(' ? ')' : ']';
-      if (depth && end != closing) return true;
-      closing = end;
-      depth++;
-    } else if (depth && c == closing) {
-      depth--;
-    } else if (c == '{' || c == ';' || c == '}') {
-      return c == '{' || depth;
-    }
-  }
-  return false;
-}
-
 static enum Token name_boundary_token(const bool *v) {
   if (v[TYPE_NAME_BOUNDARY]) return TYPE_NAME_BOUNDARY;
   return v[TYPE_NAME_GAP_BOUNDARY] ? TYPE_NAME_GAP_BOUNDARY : NAME_BOUNDARY;
@@ -485,7 +490,6 @@ static enum Token function_start(TSLexer *l, const bool *v, const Name *name) {
                                                      : LEX_URL_START;
 }
 
-// At EOF a short hex escape can still acquire digits before its value is fixed.
 static bool extend_escape(const Name *name, unsigned c) {
   for (unsigned i = 0; i < name->escape_room; i++) {
     c >>= 4;
@@ -523,7 +527,7 @@ static bool nth_n_prefix(const Name *name, bool negative) {
   return extend_escape(name, '0');
 }
 
-static bool unicode_range_value_follows(TSLexer *l);
+static bool ordinary_value_follows(TSLexer *l, bool block);
 
 static enum Token
 identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
@@ -534,10 +538,9 @@ identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
     )
       return MODIFIER_PREFIX;
     if (
-      v[NTH_WORD_PREFIX] &&
-      (word_prefix(name, "odd") || word_prefix(name, "even"))
+      v[NTH_PREFIX] && (word_prefix(name, "odd") || word_prefix(name, "even"))
     )
-      return NTH_WORD_PREFIX;
+      return NTH_PREFIX;
     if (
       keyword(v, name, names, ARRAY_LENGTH(names), LEX_IDENTIFIER) ==
         LEX_IDENTIFIER &&
@@ -545,8 +548,10 @@ identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
       !n_digits(name, 1)
     ) {
       if (v[NTH_N_PREFIX] && nth_n_prefix(name, false)) return NTH_N_PREFIX;
-      if (v[NTH_NEGATIVE_PREFIX] && nth_n_prefix(name, true))
-        return NTH_NEGATIVE_PREFIX;
+      if (
+        v[NTH_PREFIX] && (nth_n_prefix(name, false) || nth_n_prefix(name, true))
+      )
+        return NTH_PREFIX;
     }
   }
   if (name->incomplete_escape) return LEX_IDENT_EOF;
@@ -554,10 +559,10 @@ identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
   bool custom = v[LEX_CUSTOM_NAME] && strncmp(name->keyword, "--", 2) == 0;
   bool range =
     v[LEX_UNICODE_RANGE_NAME] && strcmp(name->keyword, "unicode-range") == 0;
-  if (complete && (custom || range) && skip_layout(l) && l->lookahead == ':') {
+  if (complete && (custom || range) && skip_gap(l) && l->lookahead == ':') {
     if (custom) return LEX_CUSTOM_NAME;
     advance(l);
-    if (unicode_range_value_follows(l)) return LEX_UNICODE_RANGE_NAME;
+    if (ordinary_value_follows(l, true)) return LEX_UNICODE_RANGE_NAME;
   }
   if (v[LEX_N_DIGITS] && n_digits(name, 0)) return LEX_N_DIGITS;
   if (v[LEX_NEGATIVE_N_DIGITS] && name->keyword[0] == '-' && n_digits(name, 1))
@@ -597,8 +602,11 @@ static enum Token function_or_boundary(
   bool name_boundary
 ) {
   enum Token token = function_start(l, v, name);
-  if (token == LEX_URL_START && v[PSEUDO_URL_NAME_BOUNDARY] && l->eof(l))
-    return PSEUDO_URL_NAME_BOUNDARY;
+  if (token == LEX_URL_START) {
+    if (v[PSEUDO_URL_NAME_BOUNDARY] && l->eof(l))
+      return PSEUDO_URL_NAME_BOUNDARY;
+    skip_slashes(l);
+  }
   return name_boundary && !v[token] ? name_boundary_token(v) : token;
 }
 
@@ -640,10 +648,6 @@ ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
   return emit(l, v, function_or_boundary(l, v, name, name_boundary));
 }
 
-static void digits(TSLexer *l) {
-  while (digit(l->lookahead)) advance(l);
-}
-
 static enum Token number_token(const bool *v, bool integer, bool has_sign) {
   enum Token token = has_sign ? LEX_SIGNED_INTEGER : LEX_SIGNLESS_INTEGER;
   return integer && v[token] ? token : LEX_NUMBER;
@@ -659,28 +663,15 @@ static bool numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
     integer = false;
     digits(l);
   }
-  if (l->lookahead == 'e' || l->lookahead == 'E') {
-    advance(l);
-    int32_t sign = l->lookahead;
-    if (sign == '+' || sign == '-') advance(l);
-    if (!digit(l->lookahead)) {
-      Name unit = {0};
-      if (sign != '+') {
-        append(&unit, 'e');
-        if (sign == '-') append(&unit, '-');
-        name_tail(l, &unit);
-      }
-      return emit(
-        l,
-        v,
-        unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION
-      );
-    }
-    integer = false;
-    digits(l);
-  }
-  if (l->lookahead == '%') return emit(l, v, PERCENTAGE_NUMBER);
   Name unit = {0};
+  if (read_exponent(l, &unit)) integer = false;
+  if (unit.length)
+    return emit(
+      l,
+      v,
+      unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION
+    );
+  if (l->lookahead == '%') return emit(l, v, PERCENTAGE_NUMBER);
   take_leading_dash(l, &unit);
   if (unit.length && l->eof(l) && v[LEX_DASHED_NUMBER])
     return emit(l, v, LEX_DASHED_NUMBER);
@@ -694,14 +685,13 @@ static bool numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
       return emit(l, v, LEX_N_DASH_DIMENSION);
     if (v[LEX_N_DIGITS_DIMENSION] && n_digits(&unit, 0))
       return emit(l, v, LEX_N_DIGITS_DIMENSION);
-    if (l->eof(l) && v[NTH_N_PREFIX] && nth_n_prefix(&unit, false))
-      return emit(l, v, NTH_N_PREFIX);
+    if (l->eof(l) && v[NTH_PREFIX] && nth_n_prefix(&unit, false))
+      return emit(l, v, NTH_PREFIX);
   }
   return emit(l, v, unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION);
 }
 
-// A closing quote or parenthesis is an ordinary token, so the failed scan in
-// front of it reads past it to keep the decision after it in range.
+// Even a failed scan must cover edits beyond the closing delimiter.
 static bool skip_closer(TSLexer *l, int32_t closer) {
   if (l->lookahead != closer) return false;
   advance(l);
@@ -806,10 +796,10 @@ static bool identifier_ahead(TSLexer *l) {
 static bool descendant_follows(TSLexer *l) {
   int32_t c = input(l);
   if (c == '#') {
+    Name name = {0};
     advance(l);
-    if (l->lookahead != '\\') return l->eof(l) || name_code_point(input(l));
-    advance(l);
-    return !newline(l->lookahead);
+    name_tail(l, &name);
+    return name.length || l->eof(l);
   }
   if (c == '|') {
     advance(l);
@@ -822,8 +812,6 @@ static bool descendant_follows(TSLexer *l) {
   return c == '&' || c == '*' || c == '[' || c == ':' || identifier_ahead(l);
 }
 
-// SELECTOR_NAME_COMMENTS lets the grammar read the comments and name without
-// repeating the lookahead at each comment opener.
 static bool name_boundary_after_comments(TSLexer *l, const bool *v) {
   skip_comment(l);
   bool comments = skip_comments(l);
@@ -919,9 +907,12 @@ token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
   Name name = {0};
   if (c == '-' || c == '+' || c == '.') {
     advance(l);
-    if (c == '+' && v[FINAL_PLUS] && l->lookahead == '/') {
+    if (c == '+' && v[FINAL_PLUS] && (l->lookahead == '/' || input(l) == -1)) {
       l->mark_end(l);
-      if (!skip_comments(l)) return false;
+      do {
+        while (input(l) == -1) advance(l);
+        if (!skip_comments(l)) return false;
+      } while (input(l) == -1);
       if (l->eof(l)) return emit(l, v, FINAL_PLUS);
       skip_token_ahead(l);
       return emit(l, v, NTH_PLUS);
@@ -947,8 +938,7 @@ token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
   return ident_like(l, v, &name, name_boundary);
 }
 
-// Every possible value boundary is either EOF or one of these characters.
-// Counting their occurrences also works across disjoint included ranges.
+// Count boundary characters to handle gaps between included ranges.
 static bool boundary_character(int32_t c) {
   return space(c) || c == '/' || c == '!' || c == ';' || c == '}';
 }
@@ -1010,8 +1000,7 @@ enum {
   IMPORTANT_NAME = -6
 };
 
-static int32_t ordinary_token(ValueLexer *v, bool cdo_tail) {
-  TSLexer *l = &v->lexer;
+static int32_t ordinary_token(TSLexer *l, bool cdo_tail) {
   int32_t c = input(l);
   if (space(c)) {
     take_space(l);
@@ -1036,13 +1025,16 @@ static int32_t ordinary_token(ValueLexer *v, bool cdo_tail) {
 
   Name name = {0};
   if (prefixed) advance(l);
-  if (cdo_tail && c == '-') {
-    advance(l);
-    if (l->lookahead == '-') {
+  if (c != '#') {
+    take_leading_dash(l, &name);
+    if (cdo_tail && c == '-' && l->lookahead == '-') {
       advance(l);
       return VALUE_ATOM;
     }
-    append(&name, '-');
+    if (digit(l->lookahead)) {
+      skip_number(l);
+      return VALUE_ATOM;
+    }
   }
   bool complete = name_tail(l, &name);
   if (l->lookahead != '(' || !complete)
@@ -1058,8 +1050,6 @@ static int32_t ordinary_token(ValueLexer *v, bool cdo_tail) {
   return VALUE_ATOM;
 }
 
-// Positions count boundary characters back from the end of the ordinary
-// tokens, plus one. Zero denotes ordinary scanning or an absent priority.
 typedef struct {
   uint64_t remaining;
   uint64_t priority;
@@ -1073,8 +1063,12 @@ typedef struct {
   bool after_pseudo_url_boundary;
 } Scanner;
 
-static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
-  TSLexer *l = &v->lexer;
+static enum Token ordinary_value_end(
+  TSLexer *l,
+  const uint64_t *count,
+  ValueBounds *bounds,
+  bool block
+) {
   char local[32];
   char *stack = local;
   size_t capacity = sizeof(local), depth = 0;
@@ -1085,21 +1079,21 @@ static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
   while (!l->eof(l)) {
     if (!depth && (l->lookahead == '}' || l->lookahead == ';')) break;
     if (!depth && curly && items == 1 && l->lookahead == '!') {
-      bang_position = v->count;
+      bang_position = *count;
       advance(l);
       important = priority_name(l) != ERROR_SENTINEL;
       items_before_bang = items;
       items += 2;
       if (!important) break;
-      token_end = v->count;
+      token_end = *count;
       continue;
     }
-    uint64_t position = v->count;
-    int32_t c = ordinary_token(v, after_less_bang);
+    uint64_t position = *count;
+    int32_t c = ordinary_token(l, after_less_bang);
     after_less_bang = after_less && c == '!';
     after_less = c == '<';
     if (c == VALUE_COMMENT) continue;
-    token_end = v->count;
+    token_end = *count;
     if (c == VALUE_SPACE) continue;
     if (!depth) {
       important = bang && c == IMPORTANT_NAME;
@@ -1110,7 +1104,7 @@ static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
       }
       items++;
       if (c == '{') curly = true;
-      if (curly && items > 1) break;
+      if (curly && (items > 1 || !block)) break;
     }
     if (c == '(' || c == '[' || c == '{') {
       if (depth == capacity) {
@@ -1131,9 +1125,9 @@ static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
   }
   if (stack != local) ts_free(stack);
   if (important) items = items_before_bang;
-  if (curly && items != 1) return ERROR_SENTINEL;
+  if (curly && (items != 1 || !block)) return ERROR_SENTINEL;
   if (!items) return EMPTY_VALUE;
-  if (depth) token_end = v->count;
+  if (depth) token_end = *count;
   bounds->remaining = token_end + 1;
   bounds->priority = important ? bounds->remaining - bang_position : 0;
   bounds->at_eof = l->eof(l);
@@ -1141,17 +1135,16 @@ static enum Token ordinary_value_end(ValueLexer *v, ValueBounds *bounds) {
 }
 
 static enum Token
-value_boundary(ValueLexer *value, const ValueBounds *bounds, bool can_gap) {
+value_boundary(ValueLexer *value, const ValueBounds *bounds, const bool *v) {
   TSLexer *l = &value->lexer;
-  // Probe a run of layout only once, after a top-level component.
-  bool gap = can_gap && (space(l->lookahead) || l->lookahead == '/');
+  bool gap = (v[VALUE_GAP] || v[VALUE_TAIL]) &&
+    (space(l->lookahead) || l->lookahead == '/');
   if (gap) {
     l->mark_end(l);
     skip_spaces(l);
     while (l->lookahead == '/') {
       advance(l);
       if (l->lookahead != '*') return VALUE_GAP;
-      // A comment cut off by the segment must keep its boundary issue.
       if (!skip_comment(l))
         return value->source->eof(value->source) ? BOUNDED_END : VALUE_TAIL;
       skip_spaces(l);
@@ -1166,10 +1159,10 @@ value_boundary(ValueLexer *value, const ValueBounds *bounds, bool can_gap) {
   return gap ? VALUE_GAP : ERROR_SENTINEL;
 }
 
-static bool unicode_range_value_follows(TSLexer *l) {
-  ValueLexer value = value_lexer(l, UINT64_MAX);
+static bool ordinary_value_follows(TSLexer *l, bool block) {
+  const uint64_t count = 0;
   ValueBounds bounds;
-  return ordinary_value_end(&value, &bounds) != ERROR_SENTINEL;
+  return ordinary_value_end(l, &count, &bounds, block) != ERROR_SENTINEL;
 }
 
 void *tree_sitter_css_external_scanner_create(void) {
@@ -1203,24 +1196,16 @@ void tree_sitter_css_external_scanner_deserialize(
 }
 
 static bool scan(TSLexer *l, const bool *v, bool bounded) {
-  if (v[BEFORE_RIGHT_BRACE] && l->lookahead == '}')
-    return emit(l, v, BEFORE_RIGHT_BRACE);
-  if (v[BEFORE_SEMICOLON] && l->lookahead == ';')
-    return emit(l, v, BEFORE_SEMICOLON);
+  if (v[LAST_NAME_TEXT]) return finish_lookahead(l, name_piece(l, v));
   if (l->eof(l)) return emit(l, v, v[LAYOUT_END] ? LAYOUT_END : END);
   int32_t c = input(l);
   if (v[MATCHER_EQUALS_BOUNDARY] && c != '=') {
     l->mark_end(l);
-    do {
-      while (input(l) == -1) advance(l);
-      bool layout = skip_layout(l);
-      if (l->eof(l)) return emit(l, v, LAYOUT_END);
-      if (!layout) break;
-      if (l->lookahead == '=') return emit(l, v, MATCHER_GAP);
-    } while (input(l) == -1);
+    bool gap = skip_gap(l);
+    if (l->eof(l)) return emit(l, v, LAYOUT_END);
+    if (gap && l->lookahead == '=') return emit(l, v, MATCHER_GAP);
     return finish_lookahead(l, emit(l, v, MATCHER_EQUALS_BOUNDARY));
   }
-  if (v[LAST_NAME_TEXT]) return finish_lookahead(l, name_piece(l, v));
   if (c == -1) {
     if (v[ESCAPED_DECODE_ERROR]) {
       advance(l);
@@ -1229,6 +1214,7 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     do advance(l);
     while (input(l) == -1);
     l->mark_end(l);
+    if (v[BAD_ESCAPE] || v[COMMENT_CONTENT]) skip_slashes(l);
     return finish_lookahead(l, emit(l, v, DECODE_ERROR));
   }
   if (v[LAST_DIGITS] && digit(c)) {
@@ -1245,6 +1231,10 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       if (digit(l->lookahead)) return emit(l, v, BEFORE_EXPONENT);
     }
     return emit(l, v, LAST_DIGITS);
+  }
+  if (v[EXPONENT_MARKER]) {
+    advance(l);
+    return emit(l, v, EXPONENT_MARKER);
   }
   if (v[URL_START_SPACE] && space(c)) {
     take_space(l);
@@ -1301,15 +1291,15 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       return emit(l, v, SPACE);
     }
   }
-  // A selector kept after an edit is followed by a state without the
-  // combinator, where the space must still be read the same.
   if ((v[DESCENDANT_COMBINATOR] || v[SPACE_BEFORE_BRACE]) && space(c)) {
     skip_spaces(l);
     l->mark_end(l);
     if (!skip_layout(l)) return false;
     if (l->lookahead == '{') return emit(l, v, SPACE_BEFORE_BRACE);
-    return descendant_follows(l) &&
-      finish_lookahead(l, emit(l, v, DESCENDANT_COMBINATOR));
+    return finish_lookahead(
+      l,
+      descendant_follows(l) && emit(l, v, DESCENDANT_COMBINATOR)
+    );
   }
   if (v[COLUMN_BAR] && c == '|') {
     advance(l);
@@ -1326,10 +1316,10 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     l->mark_end(l);
     bool layout = skip_layout(l);
     if (l->eof(l)) return emit(l, v, LAYOUT_END);
-    if (layout) {
-      int32_t next = input(l);
-      if (next == -1 || next == '*' || identifier_ahead(l)) return false;
-    }
+    int32_t next = input(l);
+    if (layout && (next == -1 || next == '*' || identifier_ahead(l)))
+      return finish_lookahead(l, false);
+    skip_token_ahead(l);
     return finish_lookahead(l, emit(l, v, name_boundary_token(v)));
   }
   if (
@@ -1354,11 +1344,13 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       c = input(l);
     }
     if (c == '|' || c == '*') {
+      if (c == '|' && v[FINAL_STAR]) return emit(l, v, ATTRIBUTE_NAME_BOUNDARY);
       advance(l);
-      bool comments = skip_comments(l);
-      if (c == '*' && l->eof(l)) return emit(l, v, FINAL_STAR);
-      return comments &&
-        skip_layout(l) &&
+      bool skipped = skip_comments(l);
+      if (c == '*' && v[FINAL_STAR] && l->eof(l)) return emit(l, v, FINAL_STAR);
+      skipped = skipped && skip_layout(l);
+      if (l->eof(l)) return emit(l, v, PARTIAL_MATCHER);
+      return skipped &&
         l->lookahead == '=' &&
         emit(l, v, ATTRIBUTE_NAME_BOUNDARY);
     }
@@ -1370,8 +1362,8 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     return before_component(l, v, MISSING_MATCHER);
   if (v[MISSING_COLON] && !space(c) && c != ':' && c != '{')
     return before_component(l, v, MISSING_COLON);
-  if (v[RULE_BOUNDARY] && (c == ';' || c == '}'))
-    return emit(l, v, RULE_BOUNDARY);
+  if (v[BEFORE_SEMICOLON] && c == ';') return emit(l, v, BEFORE_SEMICOLON);
+  if (v[BEFORE_RIGHT_BRACE] && c == '}') return emit(l, v, BEFORE_RIGHT_BRACE);
   if (
     (v[PRIORITY_START] || v[PARTIAL_PRIORITY_START]) && (space(c) || c == '!')
   ) {
@@ -1388,11 +1380,11 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
   if (v[DECLARATION_COLON] && c == ':') {
     advance(l);
     l->mark_end(l);
-    return !nested_body_possible(l) && emit(l, v, DECLARATION_COLON);
+    return ordinary_value_follows(l, false) && emit(l, v, DECLARATION_COLON);
   }
-  // The grammar reads this space. Looking past it would read a long layout again
-  // at every space in it.
-  if (space(c)) return false;
+  // Rescanning layout at each space would take quadratic time.
+  if (space(c) || c == '"' || c == '\'' || (c == '(' && !v[LEX_NUMBER]))
+    return false;
   l->mark_end(l);
   bool matched = token_start(l, v, c, name_boundary);
   if (
@@ -1404,6 +1396,10 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       advance(l);
       skip_layout(l);
     }
+    skip_token_ahead(l);
+  }
+  if (v[LEX_MODIFIER]) {
+    if (l->lookahead == '%') advance(l);
     skip_token_ahead(l);
   }
   return finish_lookahead(l, matched);
@@ -1430,7 +1426,8 @@ bool tree_sitter_css_external_scanner_scan(
     l->mark_end(l);
     ValueLexer probe = value_lexer(l, UINT64_MAX);
     ValueBounds next = {0};
-    enum Token start = ordinary_value_end(&probe, &next);
+    enum Token start =
+      ordinary_value_end(&probe.lexer, &probe.count, &next, true);
     if (start == BOUNDED_START) {
       if (!bounds) return false;
       *bounds = next;
@@ -1446,15 +1443,14 @@ bool tree_sitter_css_external_scanner_scan(
   }
   ValueLexer value = value_lexer(l, bounds->remaining - 1);
   if (v[BOUNDED_END]) {
-    enum Token token = value_boundary(&value, bounds, v[VALUE_GAP]);
+    enum Token token = value_boundary(&value, bounds, v);
     if (token == BOUNDED_END) *bounds = (ValueBounds){0};
     if (token != ERROR_SENTINEL) return emit(l, v, token);
   }
   if (value_eof(&value.lexer) && (v[SEGMENT_END] || v[LINE_SEGMENT_END])) {
     enum Token closed = v[LINE_SEGMENT_END] ? LINE_SEGMENT_END : SEGMENT_END;
     if (!bounds->at_eof) return emit(l, v, closed);
-    // Appending a token can bring a trailing ordinary comment into the span.
-    // A string can then close only if it reaches its quote or EOF before a newline.
+    // Appending a token can pull a trailing comment into the string.
     l->mark_end(l);
     if (
       v[LINE_SEGMENT_END] &&

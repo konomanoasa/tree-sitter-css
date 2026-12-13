@@ -139,6 +139,36 @@ test("leading numeric signs are operators and exponent signs keep the number cap
   ]);
 });
 
+test("An+B operators stay distinct from identifier hyphens and invalid argument delimiters", () => {
+  assert.deepEqual(captures(":nth-child(+n - 1){}").slice(3, -3), [
+    ["+", "operator"],
+    ["n", "string.special.symbol"],
+    ["-", "operator"],
+    ["1", "number"],
+  ]);
+  assert.deepEqual(captures(":nth-child(n-1){}").slice(3, -3), [
+    ["n-1", "string.special.symbol"],
+  ]);
+  assert.deepEqual(captures(":nth-child(n +){}").slice(3, -3), [
+    ["n", "string.special.symbol"],
+  ]);
+});
+
+test("complete and incomplete priorities highlight the bang but ordinary values do not", () => {
+  assert.deepEqual(captures("a{x:{} !important}").slice(6, -1), [
+    ["!", "punctuation.special"],
+    ["important", "keyword.modifier"],
+  ]);
+  assert.deepEqual(captures("a{x:{} !im").slice(6), [
+    ["!", "punctuation.special"],
+    ["im", "string.special.symbol"],
+  ]);
+  assert.deepEqual(captures("a{x:red !im").slice(4), [
+    ["red", "string.special.symbol"],
+    ["im", "string.special.symbol"],
+  ]);
+});
+
 test("the CLI accepts the configured CSS highlight captures", () => {
   const result = runTreeSitter(
     ["highlight", "--check", "--quiet", "--grammar-path", "."],
