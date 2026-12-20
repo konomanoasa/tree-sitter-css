@@ -52,6 +52,10 @@ static unsigned expect_token(
 }
 
 int main(void) {
+  const int32_t column[] = {'|', '|', 'a'};
+  expect_token(column, 3, COLUMN_OPERATOR, 2);
+  const int32_t split_column[] = {'|', '/', '*', '*', '/', '|'};
+  assert(expect_token(split_column, 6, COLUMN_BAR, 1) == 5);
   const int32_t escaped_url[] =
     {'\\', '7', '5', 'r', 'l', '(', ' ', ' ', '"', 'x', '"', ')'};
   expect_token(escaped_url, 12, LEX_QUOTED_URL_OPEN, 0);
@@ -63,14 +67,14 @@ int main(void) {
   const int32_t bad_bytes[] = {-1, -1, 0xfffd};
   expect_token(bad_bytes, 3, DECODE_ERROR, 2);
   const int32_t range_limit[] = {'U', '+', '1', '2', '3', '4', '5', '6', '7'};
-  expect_token(range_limit, 9, UNICODE_RANGE, 8);
+  assert(expect_token(range_limit, 9, RANGE_SINGLE, 2) == 8);
   const int32_t range_end_limit[] =
     {'U', '+', '0', '-', '0', '0', 'f', 'f', 'f', 'f', '1'};
-  expect_token(range_end_limit, 11, UNICODE_RANGE, 10);
+  assert(expect_token(range_end_limit, 11, RANGE_INTERVAL, 2) == 4);
   const int32_t range_before_dash[] = {'U', '+', '0', '-', 'x'};
-  expect_token(range_before_dash, 5, UNICODE_RANGE, 3);
+  assert(expect_token(range_before_dash, 5, RANGE_SINGLE, 2) == 4);
   const int32_t wildcard[] = {'u', '+', '?', '?', '-', 'f'};
-  expect_token(wildcard, 6, UNICODE_RANGE, 4);
+  expect_token(wildcard, 6, RANGE_WILDCARD, 2);
   const int32_t dimension_eof[] = {'1', 'e', 'm', '\\'};
   expect_token(dimension_eof, 4, LEX_DIMENSION_EOF, 0);
   const int32_t hash_eof[] = {'#', '1', '\\'};
@@ -82,6 +86,10 @@ int main(void) {
   const int32_t escape_eof[] = {'\\'};
   expect_token(escape_eof, 1, URL_ESCAPE_EOF, 1);
   expect_token(escape_eof, 1, ESCAPE, 1);
+  const int32_t crlf[] = {'\r', '\n', ' '};
+  expect_token(crlf, 3, ESCAPE_WHITESPACE, 2);
+  const int32_t escaped_name_tail[] = {'a', '\\', 'a', '\\', 'a'};
+  assert(expect_token(escaped_name_tail, 5, HEX_ESCAPE_DIGITS, 1) == 1);
   expect_token(NULL, 0, END, 0);
   const int32_t modifier_before_numbers[] =
     {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};

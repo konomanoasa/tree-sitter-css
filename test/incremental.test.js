@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createParser, parseBytes } from "./support/parser.js";
 
-function point(text, index) {
-  const prefix = text.slice(0, index);
-  return {
-    row: prefix.split("\n").length - 1,
-    column: index - prefix.lastIndexOf("\n") - 1,
-  };
+function point(source, index) {
+  const lines = source.slice(0, index).split("\n");
+  return { row: lines.length - 1, column: lines.at(-1).length };
 }
 
 function publicTree(node) {
@@ -316,6 +313,22 @@ for (const { name, initial, edits } of [
         reasons: ["missing_language_range"],
       },
       { startIndex: 6, remove: "", insert: "en", reasons: [] },
+    ],
+  },
+  {
+    name: "An+B edits switch between a dimension suffix, a separate offset and an ordinary unit",
+    initial: ":nth-child(2n-1 of .n-1){}",
+    edits: [
+      { startIndex: 13, remove: "-", insert: "+", reasons: [] },
+      { startIndex: 13, remove: "+", insert: "-/**/", reasons: [] },
+      { startIndex: 13, remove: "-/**/", insert: "\\2d ", reasons: [] },
+      {
+        startIndex: 13,
+        remove: "\\2d ",
+        insert: "-x",
+        reasons: ["invalid_pseudo_argument"],
+      },
+      { startIndex: 12, remove: "n-x", insert: "n-", reasons: [] },
     ],
   },
   {
@@ -743,6 +756,41 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "editing a Unicode range switches forms at the shared six-character limit",
+    initial: "a{unicode-range:U+00A0-00FF}",
+    edits: [
+      {
+        startIndex: 23,
+        remove: "00FF",
+        insert: "",
+        reasons: [],
+        ranges: ["U+00A0"],
+      },
+      {
+        startIndex: 22,
+        remove: "-",
+        insert: "???",
+        reasons: [],
+        ranges: ["U+00A0??"],
+      },
+      {
+        startIndex: 18,
+        remove: "00A0",
+        insert: "",
+        reasons: [],
+        ranges: ["U+???"],
+      },
+      { startIndex: 18, remove: "???", insert: "", reasons: [], ranges: [] },
+      {
+        startIndex: 18,
+        remove: "",
+        insert: "0000A0-0000FF1",
+        reasons: [],
+        ranges: ["U+0000A0-0000FF"],
+      },
+    ],
+  },
+  {
     name: "renaming a descriptor retokenizes its existing ranges in both directions",
     initial: "a{unicode-range:U+4??}",
     edits: [
@@ -760,6 +808,16 @@ for (const { name, initial, edits } of [
         reasons: [],
         ranges: ["U+4??"],
       },
+    ],
+  },
+  {
+    name: "edits at the hex escape limit transfer whitespace between the escape and the following text",
+    initial: "a{x:\\000041  b}",
+    edits: [
+      { startIndex: 11, remove: "", insert: "F", reasons: [] },
+      { startIndex: 11, remove: "F ", insert: "\r\n", reasons: [] },
+      { startIndex: 5, remove: "000041", insert: "#", reasons: [] },
+      { startIndex: 5, remove: "#\r\n", insert: "000041 ", reasons: [] },
     ],
   },
   {

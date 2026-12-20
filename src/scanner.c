@@ -111,6 +111,19 @@ static int hex_digit(int32_t c) {
   return -1;
 }
 
+static unsigned take_hex_digits(TSLexer *l, unsigned *value) {
+  unsigned count = 0, code = 0;
+  while (count < 6) {
+    int next = hex_digit(l->lookahead);
+    if (next < 0) break;
+    code = code * 16 + (unsigned)next;
+    advance(l);
+    count++;
+  }
+  if (value) *value = code;
+  return count;
+}
+
 typedef struct {
   char keyword[20];
   unsigned length;
@@ -128,19 +141,15 @@ static int32_t read_escape(TSLexer *l, Name *name) {
     if (name && l->eof(l)) name->escape_room = 6;
     return 0xfffd;
   }
-  int value = hex_digit(c);
-  advance(l);
-  if (value < 0) return c;
-  unsigned count = 1;
-  for (; count < 6; count++) {
-    int next = hex_digit(l->lookahead);
-    if (next < 0) break;
-    value = value * 16 + next;
+  unsigned value;
+  unsigned count = take_hex_digits(l, &value);
+  if (!count) {
     advance(l);
+    return c;
   }
   if (name && l->eof(l)) {
     name->escape_room = 6 - count;
-    name->escape_prefix = (unsigned)value;
+    name->escape_prefix = value;
   }
   if (space(l->lookahead)) take_space(l);
   return value == 0 || between(value, 0xd800, 0xdfff) || value > 0x10ffff
@@ -151,6 +160,16 @@ static int32_t read_escape(TSLexer *l, Name *name) {
 static void skip_escape(TSLexer *l) {
   if (newline(l->lookahead)) take_space(l);
   else read_escape(l, NULL);
+}
+
+static bool hex_escape_start(TSLexer *l, const bool *v) {
+  l->mark_end(l);
+  take_hex_digits(l, NULL);
+  return emit(
+    l,
+    v,
+    space(l->lookahead) ? TERMINATED_HEX_ESCAPE_START : HEX_ESCAPE_START
+  );
 }
 
 static void append(Name *name, int32_t c) {
@@ -303,11 +322,20 @@ static bool name_piece(TSLexer *l, const bool *v) {
       l->mark_end(l);
       return emit(l, v, BAD_ESCAPE);
     }
+    if (hex_digit(l->lookahead) >= 0) return hex_escape_start(l, v);
     skip_escape(l);
+  } else if (v[NTH_DASH] && l->lookahead == '-') {
+    part = NTH_DASH;
+    last = LAST_NTH_DASH;
+    advance(l);
+  } else if (v[NTH_DIGITS] && digit(l->lookahead)) {
+    part = NTH_DIGITS;
+    last = LAST_NTH_DIGITS;
+    digits(l);
   } else {
     if (!name_code_point(input(l))) return emit(l, v, NAME_END);
     do advance(l);
-    while (name_code_point(input(l)));
+    while (!v[NTH_DASH] && name_code_point(input(l)));
   }
   l->mark_end(l);
   int32_t next = input(l);
@@ -420,29 +448,16 @@ static bool n_digits(const Name *name, unsigned start) {
 }
 
 static bool scan_unicode_range(TSLexer *l, const bool *v) {
-  unsigned count = 0;
-  while (count < 6 && hex_digit(l->lookahead) >= 0) {
-    advance(l);
-    count++;
-  }
-  if (count < 6 && l->lookahead == '?') {
-    do {
-      advance(l);
-      count++;
-    } while (count < 6 && l->lookahead == '?');
-    l->mark_end(l);
-    return emit(l, v, UNICODE_RANGE);
-  }
-  if (!count) return emit(l, v, LEX_IDENTIFIER);
+  if (hex_digit(l->lookahead) < 0 && l->lookahead != '?')
+    return emit(l, v, LEX_IDENTIFIER);
   l->mark_end(l);
+  unsigned count = take_hex_digits(l, NULL);
+  if (count < 6 && l->lookahead == '?') return emit(l, v, RANGE_WILDCARD);
   if (l->lookahead == '-') {
     advance(l);
-    for (unsigned i = 0; i < 6 && hex_digit(l->lookahead) >= 0; i++) {
-      advance(l);
-      l->mark_end(l);
-    }
+    if (hex_digit(l->lookahead) >= 0) return emit(l, v, RANGE_INTERVAL);
   }
-  return emit(l, v, UNICODE_RANGE);
+  return emit(l, v, RANGE_SINGLE);
 }
 
 static bool skip_string(TSLexer *l, int32_t quote) {
@@ -614,7 +629,7 @@ static bool
 ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
   bool raw_dash_pair = name->length == 1 && l->lookahead == '-';
   bool range_prefix = !name->length &&
-    v[UNICODE_RANGE] &&
+    (v[RANGE_SINGLE] || v[RANGE_INTERVAL] || v[RANGE_WILDCARD]) &&
     (l->lookahead == 'u' || l->lookahead == 'U');
   bool plain_escape = !name->length && l->lookahead == '\\';
   if (!name_start(l, name)) {
@@ -691,7 +706,6 @@ static bool numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
   return emit(l, v, unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION);
 }
 
-// Even a failed scan must cover edits beyond the closing delimiter.
 static bool skip_closer(TSLexer *l, int32_t closer) {
   if (l->lookahead != closer) return false;
   advance(l);
@@ -938,7 +952,6 @@ token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
   return ident_like(l, v, &name, name_boundary);
 }
 
-// Count boundary characters to handle gaps between included ranges.
 static bool boundary_character(int32_t c) {
   return space(c) || c == '/' || c == '!' || c == ';' || c == '}';
 }
@@ -1199,6 +1212,14 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
   if (v[LAST_NAME_TEXT]) return finish_lookahead(l, name_piece(l, v));
   if (l->eof(l)) return emit(l, v, v[LAYOUT_END] ? LAYOUT_END : END);
   int32_t c = input(l);
+  if (v[HEX_ESCAPE_DIGITS] && hex_digit(c) >= 0) {
+    take_hex_digits(l, NULL);
+    return emit(l, v, HEX_ESCAPE_DIGITS);
+  }
+  if (v[ESCAPE_WHITESPACE] && space(c)) {
+    take_space(l);
+    return emit(l, v, ESCAPE_WHITESPACE);
+  }
   if (v[MATCHER_EQUALS_BOUNDARY] && c != '=') {
     l->mark_end(l);
     bool gap = skip_gap(l);
@@ -1253,6 +1274,7 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (v[URL_ESCAPE_EOF] && l->eof(l)) return emit(l, v, URL_ESCAPE_EOF);
     if (v[BAD_URL_CHARACTER] && newline(l->lookahead))
       return emit(l, v, BAD_URL_CHARACTER);
+    if (hex_digit(l->lookahead) >= 0) return hex_escape_start(l, v);
     skip_escape(l);
     return emit(l, v, ESCAPE);
   }
@@ -1301,8 +1323,12 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       descendant_follows(l) && emit(l, v, DESCENDANT_COMBINATOR)
     );
   }
-  if (v[COLUMN_BAR] && c == '|') {
+  if ((v[COLUMN_OPERATOR] || v[COLUMN_BAR]) && c == '|') {
     advance(l);
+    if (l->lookahead == '|') {
+      advance(l);
+      return emit(l, v, COLUMN_OPERATOR);
+    }
     l->mark_end(l);
     bool comments = skip_comments(l);
     if (l->eof(l)) return emit(l, v, FINAL_BAR);
@@ -1318,7 +1344,7 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (l->eof(l)) return emit(l, v, LAYOUT_END);
     int32_t next = input(l);
     if (layout && (next == -1 || next == '*' || identifier_ahead(l)))
-      return finish_lookahead(l, false);
+      return finish_lookahead(l, emit(l, v, NAMESPACE_GAP));
     skip_token_ahead(l);
     return finish_lookahead(l, emit(l, v, name_boundary_token(v)));
   }
@@ -1340,7 +1366,7 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (layout) {
       bool skipped = skip_layout(l);
       if (l->eof(l)) return emit(l, v, LAYOUT_END);
-      if (!skipped) return false;
+      if (!skipped) return emit(l, v, NAMESPACE_GAP);
       c = input(l);
     }
     if (c == '|' || c == '*') {
@@ -1349,14 +1375,14 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
       bool skipped = skip_comments(l);
       if (c == '*' && v[FINAL_STAR] && l->eof(l)) return emit(l, v, FINAL_STAR);
       skipped = skipped && skip_layout(l);
-      if (l->eof(l)) return emit(l, v, PARTIAL_MATCHER);
-      return skipped &&
-        l->lookahead == '=' &&
-        emit(l, v, ATTRIBUTE_NAME_BOUNDARY);
+      if (l->eof(l) && emit(l, v, PARTIAL_MATCHER)) return true;
+      if (skipped && l->lookahead == '=')
+        return emit(l, v, ATTRIBUTE_NAME_BOUNDARY);
+      return layout && emit(l, v, NAMESPACE_GAP);
     }
     if (c == ']' || matcher_start(c))
       return emit(l, v, ATTRIBUTE_NAME_BOUNDARY);
-    if (layout) return false;
+    if (layout) return emit(l, v, NAMESPACE_GAP);
   }
   if (v[MISSING_MATCHER] && !space(c) && c != ']' && !matcher_start(c))
     return before_component(l, v, MISSING_MATCHER);
@@ -1382,7 +1408,6 @@ static bool scan(TSLexer *l, const bool *v, bool bounded) {
     l->mark_end(l);
     return ordinary_value_follows(l, false) && emit(l, v, DECLARATION_COLON);
   }
-  // Rescanning layout at each space would take quadratic time.
   if (space(c) || c == '"' || c == '\'' || (c == '(' && !v[LEX_NUMBER]))
     return false;
   l->mark_end(l);
@@ -1450,7 +1475,6 @@ bool tree_sitter_css_external_scanner_scan(
   if (value_eof(&value.lexer) && (v[SEGMENT_END] || v[LINE_SEGMENT_END])) {
     enum Token closed = v[LINE_SEGMENT_END] ? LINE_SEGMENT_END : SEGMENT_END;
     if (!bounds->at_eof) return emit(l, v, closed);
-    // Appending a token can pull a trailing comment into the string.
     l->mark_end(l);
     if (
       v[LINE_SEGMENT_END] &&

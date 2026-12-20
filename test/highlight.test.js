@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import css from "@konomanoasa/tree-sitter-css";
 import Parser from "tree-sitter";
-import { runTreeSitter } from "../scripts/tree-sitter.js";
+import { createTreeSitter } from "../scripts/tree-sitter.js";
 import { createParser } from "./support/parser.js";
 
 const query = new Parser.Query(css, css.HIGHLIGHTS_QUERY);
@@ -59,7 +59,7 @@ test("a partial attribute matcher highlights the written operator and value", ()
 
 test("range and functional pseudo-selector captures follow their owning contexts", () => {
   assert.deepEqual(
-    captures("<!-- :state(x)::part(y){unicode-range:U+4??} -->"),
+    captures("<!-- :state(x)::part(y){unicode-range:U+4??,u+00A0-00FF} -->"),
     [
       ["<!--", "punctuation.special"],
       [":", "punctuation.delimiter"],
@@ -67,8 +67,7 @@ test("range and functional pseudo-selector captures follow their owning contexts
       ["(", "punctuation.bracket"],
       ["x", "string.special.symbol"],
       [")", "punctuation.bracket"],
-      [":", "punctuation.delimiter"],
-      [":", "punctuation.delimiter"],
+      ["::", "punctuation.delimiter"],
       ["part", "attribute"],
       ["(", "punctuation.bracket"],
       ["y", "string.special.symbol"],
@@ -76,7 +75,14 @@ test("range and functional pseudo-selector captures follow their owning contexts
       ["{", "punctuation.bracket"],
       ["unicode-range", "property"],
       [":", "punctuation.delimiter"],
-      ["U+4??", "number"],
+      ["U+", "punctuation.special"],
+      ["4", "number"],
+      ["??", "character.special"],
+      [",", "punctuation.delimiter"],
+      ["u+", "punctuation.special"],
+      ["00A0", "number"],
+      ["-", "operator"],
+      ["00FF", "number"],
       ["}", "punctuation.bracket"],
       ["-->", "punctuation.special"],
     ],
@@ -92,7 +98,9 @@ test("escaped names, function brackets, units and var references have exact capt
       ["(", "punctuation.bracket"],
       [".", "punctuation.delimiter"],
       ["ca", "type"],
-      ["\\72 ", "string.escape"],
+      ["\\", "string.escape"],
+      ["72", "string.escape"],
+      [" ", "string.escape"],
       ["d", "type"],
       [")", "punctuation.bracket"],
       ["{", "punctuation.bracket"],
@@ -119,6 +127,24 @@ test("escaped names, function brackets, units and var references have exact capt
   );
 });
 
+test("hex escapes own one terminator and simple escapes stay intact in strings and URLs", () => {
+  assert.deepEqual(captures('a{x:"\\41  \\#" url(\\000041f)}').slice(4, -1), [
+    ['"', "punctuation.delimiter"],
+    ["\\", "string.escape"],
+    ["41", "string.escape"],
+    [" ", "string.escape"],
+    [" ", "string"],
+    ["\\#", "string.escape"],
+    ['"', "punctuation.delimiter"],
+    ["url", "function.call"],
+    ["(", "punctuation.bracket"],
+    ["\\", "string.escape"],
+    ["000041", "string.escape"],
+    ["f", "string.special.url"],
+    [")", "punctuation.bracket"],
+  ]);
+});
+
 test("leading numeric signs are operators and exponent signs keep the number capture", () => {
   assert.deepEqual(captures("a{x:-1.5e+2px +.3E-4%}").slice(4, -1), [
     ["-", "operator"],
@@ -139,15 +165,34 @@ test("leading numeric signs are operators and exponent signs keep the number cap
   ]);
 });
 
-test("An+B operators stay distinct from identifier hyphens and invalid argument delimiters", () => {
+test("An+B signs and digits split only in formula tokens and keep escapes intact", () => {
   assert.deepEqual(captures(":nth-child(+n - 1){}").slice(3, -3), [
     ["+", "operator"],
     ["n", "string.special.symbol"],
     ["-", "operator"],
     ["1", "number"],
   ]);
-  assert.deepEqual(captures(":nth-child(n-1){}").slice(3, -3), [
-    ["n-1", "string.special.symbol"],
+  assert.deepEqual(captures(":nth-child(-n-03){}").slice(3, -3), [
+    ["-", "operator"],
+    ["n", "string.special.symbol"],
+    ["-", "operator"],
+    ["03", "number"],
+  ]);
+  assert.deepEqual(captures(":nth-child(2N-1 of .n-1){}").slice(3, -3), [
+    ["2", "number"],
+    ["N", "type"],
+    ["-", "operator"],
+    ["1", "number"],
+    ["of", "string.special.symbol"],
+    [".", "punctuation.delimiter"],
+    ["n-1", "type"],
+  ]);
+  assert.deepEqual(captures(":nth-child(n\\2d 1){}").slice(3, -3), [
+    ["n", "string.special.symbol"],
+    ["\\", "string.escape"],
+    ["2d", "string.escape"],
+    [" ", "string.escape"],
+    ["1", "number"],
   ]);
   assert.deepEqual(captures(":nth-child(n +){}").slice(3, -3), [
     ["n", "string.special.symbol"],
@@ -170,7 +215,8 @@ test("complete and incomplete priorities highlight the bang but ordinary values 
 });
 
 test("the CLI accepts the configured CSS highlight captures", () => {
-  const result = runTreeSitter(
+  using runner = createTreeSitter();
+  const result = runner.run(
     ["highlight", "--check", "--quiet", "--grammar-path", "."],
     { input: "a { color: red }" },
   );

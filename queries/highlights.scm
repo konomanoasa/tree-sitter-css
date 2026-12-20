@@ -14,9 +14,22 @@
   (decimal_point)
   (exponent_marker)
   (exponent_sign)
-  (unicode_range)
 ] @number
   (#not-eq? @number ""))
+
+((unicode_range
+  (hex_digits) @number)
+  (#not-eq? @number ""))
+
+((unicode_range_prefix) @punctuation.special
+  (#not-eq? @punctuation.special ""))
+
+((unicode_range_wildcard) @character.special
+  (#not-eq? @character.special ""))
+
+((unicode_range
+  operator: "-" @operator)
+  (#not-eq? @operator ""))
 
 ([
   (function_token
@@ -40,7 +53,17 @@
 ((url_content) @string.special.url
   (#not-eq? @string.special.url ""))
 
-((escape) @string.escape
+([
+  (escape
+    !digits
+    !issue) @string.escape
+  (escape
+    [
+      "\\"
+      (hex_digits)
+      (escape_whitespace)
+    ] @string.escape)
+]
   (#not-eq? @string.escape ""))
 
 ([
@@ -62,6 +85,7 @@
 
 ([
   ":"
+  "::"
   ","
   ";"
 ] @punctuation.delimiter
@@ -177,11 +201,17 @@
     "+"
     "~"
     "|"
+    "||"
   ] @operator)
   (#not-eq? @operator ""))
 
 ((attribute_matcher
   [
+    "~="
+    "|="
+    "^="
+    "$="
+    "*="
     "~"
     "|"
     "^"
@@ -233,5 +263,12 @@
       "+"
       "-"
     ] @operator)
+  (an_plus_b
+    (identifier
+      "-" @operator))
+  (an_plus_b
+    (dimension
+      unit: (identifier
+        "-" @operator)))
 ]
   (#not-eq? @operator ""))

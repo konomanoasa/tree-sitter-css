@@ -415,6 +415,47 @@ Nth-child owns the An+B argument and its of-list
     (block)))
 
 ==================
+An+B offsets stay inside their identifier or dimension unit while ordinary units retain their spelling
+==================
+:nth-child(2n-01):nth-of-type(-N-3){--n-1:2n-1}
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (an_plus_b
+              (dimension
+                value: (number
+                  (number_digits))
+                unit: (identifier
+                  (identifier_content)
+                  (number_digits)))))
+          (pseudo_class_selector
+            name: (function_token
+              name: (identifier
+                (identifier_content)))
+            argument: (an_plus_b
+              (identifier
+                (identifier_content)
+                (number_digits)))))))
+    body: (block
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (dimension
+            value: (number
+              (number_digits))
+            unit: (identifier
+              (identifier_content))))))))
+
+==================
 Nth-col and nth-last-col retain ordinary function arguments without An+B validation
 ==================
 :nth-col(2n):nth-last-col(foo){}
@@ -590,22 +631,24 @@ Hash type flag distinguishes escaped digit from unescaped digit
 
 (stylesheet
   (style_rule
-    (selector_list
+    selector: (selector_list
       (complex_selector
         (compound_selector
           (id_selector
-            (hash
-              (escape)
+            name: (hash
+              (escape
+                digits: (hex_digits)
+                terminator: (escape_whitespace))
               (identifier_content)))))
       (complex_selector
         (compound_selector
           (id_selector
-            (syntax_issue
+            issue: (syntax_issue
               (invalid_syntax
                 (invalid_id_hash
                   (hash
                     (identifier_content)))))))))
-    (block)))
+    body: (block)))
 
 ==================
 Selector before EOF retains its name and reports the absent block
@@ -1193,6 +1236,71 @@ Whitespace inside a matcher owns its issue while comments around a dash matcher 
             value: (identifier
               (identifier_content))))))
     body: (block)))
+
+==================
+Namespace whitespace before a star, slash or bar that starts no matcher keeps the prefix through EOF
+==================
+[a| *x], [b| /x], [c| |
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_namespace_whitespace)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (delimiter))))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_matcher)))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_namespace_whitespace)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (delimiter))))
+            issue: (syntax_issue
+              (invalid_syntax
+                (missing_attribute_matcher)))
+            value: (identifier
+              (identifier_content)))))
+      (complex_selector
+        (compound_selector
+          (attribute_selector
+            (namespace_prefix
+              (identifier
+                (identifier_content)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (unexpected_namespace_whitespace)))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_attribute_name
+                  (delimiter))))
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_bracket)))))))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_rule_block)))))
 
 ==================
 A missing class name and missing attribute matcher keep the following selector and operand

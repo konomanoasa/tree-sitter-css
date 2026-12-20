@@ -138,6 +138,41 @@ function spellingFamily(names, build) {
   }
 }
 
+function dimensionFamily(names, unit) {
+  spellingFamily(names, ($, start) =>
+    seq(
+      start,
+      field("value", alias($._number_spelling, $.number)),
+      field("unit", alias($[unit], $.identifier)),
+    ),
+  );
+}
+
+function nameSpelling($, nth) {
+  const piece = (last) =>
+    choice(
+      alias(last ? $._last_name_text : $._name_text, $.identifier_content),
+      alias(last ? $._last_name_escape : $._name_escape, $.escape),
+      ...(nth
+        ? [
+            alias(last ? $._last_nth_dash : $._nth_dash, "-"),
+            alias(last ? $._last_nth_digits : $._nth_digits, $.number_digits),
+          ]
+        : []),
+    );
+  return seq(
+    repeat(
+      choice(
+        piece(false),
+        alias($._hex_escape, $.escape),
+        issue($, "nameEncoding"),
+        alias($._escape_with_error, $.escape),
+      ),
+    ),
+    choice(piece(true), $._name_end),
+  );
+}
+
 spellingFamily(
   ["number", "_signed_integer", "_signless_integer", "_dashed_number"],
   ($, start) => seq(start, $._number_spelling),
@@ -158,16 +193,21 @@ spellingFamily(
     "_of",
     "_nth_name",
     "_odd_even",
+    "_custom_name",
+    "_unicode_range_name",
+  ],
+  ($, start) => seq(start, $._name_spelling),
+);
+spellingFamily(
+  [
     "_n",
     "_negative_n",
     "_n_dash",
     "_negative_n_dash",
     "_n_digits",
     "_negative_n_digits",
-    "_custom_name",
-    "_unicode_range_name",
   ],
-  ($, start) => seq(start, $._name_spelling),
+  ($, start) => seq(start, $._nth_spelling),
 );
 spellingFamily(
   [
@@ -186,20 +226,10 @@ spellingFamily(
 spellingFamily(["url_start", "_quoted_url_open"], ($, start) =>
   seq(start, $._function_spelling, optional($._url_start_space)),
 );
-spellingFamily(
-  [
-    "dimension",
-    "_dimension_eof",
-    "_n_dimension",
-    "_n_dash_dimension",
-    "_n_digits_dimension",
-  ],
-  ($, start) =>
-    seq(
-      start,
-      field("value", alias($._number_spelling, $.number)),
-      field("unit", alias($._name_spelling, $.identifier)),
-    ),
+dimensionFamily(["dimension", "_dimension_eof"], "_name_spelling");
+dimensionFamily(
+  ["_n_dimension", "_n_dash_dimension", "_n_digits_dimension"],
+  "_nth_spelling",
 );
 spellingFamily(["hash", "_id_hash", "_hash_eof", "_id_hash_eof"], ($, start) =>
   seq(alias(start, "#"), $._name_spelling),
@@ -522,11 +552,16 @@ function identField($, name = identifierToken($)) {
   );
 }
 
-function selectorOperand($, operand, missing, boundary, gap) {
+function localName($, operand, missing, boundary) {
+  const kept = seq($._namespace_gap, repeat(issue($, "namespaceSpace")));
+  const encoding = issue($, "encoding");
   return choice(
     operand,
     missing,
-    seq(issue($, "encoding"), repeat(gap), choice(operand, boundary)),
+    seq(
+      repeat(choice(kept, encoding)),
+      choice(seq(kept, operand), seq(encoding, choice(operand, boundary))),
+    ),
   );
 }
 
@@ -537,20 +572,16 @@ function attributeIssue($, reason) {
   return prec.dynamic(-attributeWeight, issue($, reason));
 }
 
-function attributeOperand(
-  $,
-  operand,
-  missing,
-  end,
-  gap = $._gap,
-  ...boundaries
-) {
-  return selectorOperand(
-    $,
+function attributeOperand($, operand, missing, end, ...boundaries) {
+  return choice(
     operand,
-    choice(attributeIssue($, missing), attributeIssue($, end)),
-    choice($[issues[missing][0]], $[issues[end][0]], ...boundaries),
-    gap,
+    attributeIssue($, missing),
+    attributeIssue($, end),
+    seq(
+      issue($, "encoding"),
+      repeat($._gap),
+      choice(operand, $[issues[missing][0]], $[issues[end][0]], ...boundaries),
+    ),
   );
 }
 
@@ -726,8 +757,16 @@ export default grammar({
     $._name_escape,
     $._last_name_text,
     $._last_name_escape,
+    $._nth_dash,
+    $._nth_digits,
+    $._last_nth_dash,
+    $._last_nth_digits,
     $._name_error,
     $._bad_escape,
+    $._hex_escape_start,
+    $._terminated_hex_escape_start,
+    $._hex_escape_digits,
+    $.escape_whitespace,
     $._name_end,
     $._escaped_decode_error,
     $._url_start_space,
@@ -762,6 +801,7 @@ export default grammar({
     $._partial_matcher,
     $.descendant_combinator,
     $._space_before_brace,
+    $._column_operator,
     $._column_bar,
     $._final_bar,
     $._before_comma,
@@ -772,6 +812,7 @@ export default grammar({
     $._after_pseudo_url_boundary,
     $._type_name_boundary,
     $._type_name_gap_boundary,
+    $._namespace_gap,
     $._attribute_name_boundary,
     $._at_bracket,
     $._at_parenthesis,
@@ -779,7 +820,9 @@ export default grammar({
     $._layout_end,
     $._matcher_gap,
     $._matcher_equals_boundary,
-    $.unicode_range,
+    $._range_single,
+    $._range_interval,
+    $._range_wildcard,
     $._empty_value,
     $._bounded_start,
     $._value_gap,
@@ -817,7 +860,6 @@ export default grammar({
     $._non_ident_atom,
     $._bad_selector_token,
     $._later_bad_selector_token,
-    // Reusing the colon would skip the name check after comments.
     $._pseudo_colon,
   ],
   precedences: ($) => [[$.namespace_prefix, $.type_selector]],
@@ -1153,30 +1195,31 @@ export default grammar({
     _has_pseudo_compound: ($) =>
       pseudoCompound($, alias($._has_pseudo, $.pseudo_class_selector)),
     combinator: ($) =>
-      choice(">", "+", "~", seq(alias($._column_bar, "|"), "|")),
+      choice(
+        ">",
+        "+",
+        "~",
+        alias($._column_operator, "||"),
+        seq(alias($._column_bar, "|"), "|"),
+      ),
     _unexpected_combinator: ($) => $.combinator,
     namespace_prefix: ($) =>
       choice(
         seq(optional(choice($.identifier, "*")), "|"),
         seq(choice($.identifier, "*"), alias($._final_bar, "|")),
       ),
-    _namespace: ($) =>
-      seq($.namespace_prefix, repeat(issue($, "namespaceSpace"))),
-    _local_name_gap: ($) =>
-      choice(issue($, "namespaceSpace"), issue($, "encoding")),
     type_selector: ($) => {
       const name = field("name", choice(identifierToken($), "*"));
       return choice(
         name,
         issue($, "partialType"),
         seq(
-          $._namespace,
-          selectorOperand(
+          $.namespace_prefix,
+          localName(
             $,
             choice(name, issue($, "partialName")),
             choice(issue($, "typeName"), issue($, "localNameEnd")),
             choice($._type_name_gap_boundary, $._layout_end),
-            $._local_name_gap,
           ),
         ),
       );
@@ -1185,7 +1228,7 @@ export default grammar({
     _final_bar_type: ($) =>
       seq(
         alias($._final_bar_prefix, $.namespace_prefix),
-        // Unreachable typeName triggers EOF lookahead past comments.
+        // Keep typeName for EOF lookahead past comments.
         choice(issue($, "typeName"), issue($, "localNameEnd")),
       ),
     _final_bar_prefix: ($) => alias($._final_bar, "|"),
@@ -1214,7 +1257,6 @@ export default grammar({
         issue($, "partialIdHash"),
       ),
     _unrestricted_hash: ($) => hashToken($),
-    // Offset attribute precedence so a bodyless rule cannot beat a declaration.
     attribute_selector: ($) =>
       prec.dynamic(
         -(namespaceWeight + attributeWeight),
@@ -1243,24 +1285,24 @@ export default grammar({
             namespaceWeight,
             seq(
               optional($._attribute_name_boundary),
-              $._namespace,
+              $.namespace_prefix,
               $._attribute_local_name,
             ),
           ),
         ),
         "attributeName",
         "nameEnd",
-        $._gap,
         $._partial_matcher,
       ),
     _attribute_local_name: ($) =>
-      attributeOperand(
+      localName(
         $,
         $._attribute_name_token,
-        "attributeName",
-        "localNameEnd",
-        $._local_name_gap,
-        $._partial_matcher,
+        choice(
+          attributeIssue($, "attributeName"),
+          attributeIssue($, "localNameEnd"),
+        ),
+        choice($._attribute_name_boundary, $._layout_end, $._partial_matcher),
       ),
     _attribute_name_token: ($) =>
       choice(
@@ -1358,10 +1400,11 @@ export default grammar({
       );
       return choice(
         "=",
+        prec.dynamic(attributeWeight, choice("~=", "|=", "^=", "$=", "*=")),
         seq(
           choice("~", "|", "^", "$", "*"),
           choice(
-            prec.dynamic(attributeWeight, seq(optional(gap), "=")),
+            prec.dynamic(attributeWeight, seq(gap, "=")),
             attributeIssue($, "matcherEquals"),
             attributeIssue($, "matcherEqualsEnd"),
           ),
@@ -1397,11 +1440,17 @@ export default grammar({
       ),
     _nested_has_name: ($) => alias($._has_open, $.function_token),
     pseudo_element_selector: ($) =>
-      seq(
-        $._pseudo_colon,
-        choice(
+      choice(
+        seq(
+          $._pseudo_colon,
           field("name", alias($._legacy_pseudo, $.identifier)),
-          seq($._pseudo_colon, $._pseudo_element_name),
+        ),
+        seq(
+          choice(
+            seq("::", optional($._selector_name_comments)),
+            seq($._pseudo_colon, $._pseudo_colon),
+          ),
+          $._pseudo_element_name,
         ),
       ),
     _pseudo_element_name: ($) =>
@@ -1785,6 +1834,34 @@ export default grammar({
         alias($._unicode_block, $.simple_block),
       ),
     _unicode_inner: ($) => choice($._unicode_component, $._space),
+    unicode_range: ($) => {
+      const prefix = (token) =>
+        field("prefix", alias(token, $.unicode_range_prefix));
+      const wildcard = (count) => {
+        const marks = token.immediate(new RegExp(`[?]{1,${6 - count}}`));
+        const suffix = field(
+          "wildcard",
+          alias(marks, $.unicode_range_wildcard),
+        );
+        if (!count) return suffix;
+        const digits = token.immediate(new RegExp(`[0-9a-fA-F]{${count}}`));
+        return seq(field("digits", alias(digits, $.hex_digits)), suffix);
+      };
+      return choice(
+        seq(prefix($._range_single), field("value", $.hex_digits)),
+        seq(
+          prefix($._range_interval),
+          field("start", $.hex_digits),
+          field("operator", "-"),
+          field("end", $.hex_digits),
+        ),
+        seq(
+          prefix($._range_wildcard),
+          choice(...[0, 1, 2, 3, 4, 5].map(wildcard)),
+        ),
+      );
+    },
+    hex_digits: () => token.immediate(/[0-9a-fA-F]{1,6}/),
     _unicode_block: ($) =>
       choice(
         seq(
@@ -1813,6 +1890,7 @@ export default grammar({
             choice(
               alias(text, $.string_content),
               $.escape,
+              alias($._hex_escape, $.escape),
               alias($._escape_with_error, $.escape),
               issue($, "encoding"),
             ),
@@ -1833,6 +1911,7 @@ export default grammar({
                 choice(
                   $.url_content,
                   $.escape,
+                  alias($._hex_escape, $.escape),
                   alias($._escape_with_error, $.escape),
                   trailingEscape($, $._url_escape_eof, $.escape),
                   issue($, "encoding"),
@@ -1876,22 +1955,19 @@ export default grammar({
     _semicolon: () => ";",
     _value_semicolon: () => /;/,
     _value_right_brace: () => /[}]/,
-    _name_spelling: ($) =>
-      seq(
-        repeat(
-          choice(
-            alias($._name_text, $.identifier_content),
-            alias($._name_escape, $.escape),
-            issue($, "nameEncoding"),
-            alias($._escape_with_error, $.escape),
-          ),
+    _name_spelling: ($) => nameSpelling($, false),
+    _nth_spelling: ($) => nameSpelling($, true),
+    _hex_escape: ($) => {
+      const digits = field("digits", alias($._hex_escape_digits, $.hex_digits));
+      return choice(
+        seq(alias($._hex_escape_start, "\\"), digits),
+        seq(
+          alias($._terminated_hex_escape_start, "\\"),
+          digits,
+          field("terminator", $.escape_whitespace),
         ),
-        choice(
-          alias($._last_name_text, $.identifier_content),
-          alias($._last_name_escape, $.escape),
-          $._name_end,
-        ),
-      ),
+      );
+    },
     _escape_with_error: ($) =>
       seq(alias($._bad_escape, "\\"), issue($, "escapedEncoding")),
     _number_spelling: ($) =>

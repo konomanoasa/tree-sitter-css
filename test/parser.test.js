@@ -41,8 +41,14 @@ test("standalone An+B signs stay delimiters on closing an unfinished formula and
     {
       prefix: ":nth-child(+n-",
       repair: "1",
-      recovered: [["delimiter", "+"]],
-      complete: [["+", "+"]],
+      recovered: [
+        ["delimiter", "+"],
+        ["-", "-"],
+      ],
+      complete: [
+        ["+", "+"],
+        ["-", "-"],
+      ],
     },
     {
       prefix: ":nth-last-child(+n+",

@@ -569,6 +569,40 @@ function issueRanges(node) {
     ]);
 }
 
+test("complete selector operators occupy one leaf and intervening comments remain separate", () => {
+  const parser = createParser();
+  for (const { source, kind, parts } of [
+    { source: "a||b{}", kind: "combinator", parts: ["||"] },
+    { source: "a|/**/|b{}", kind: "combinator", parts: ["|", "/**/", "|"] },
+    { source: "[a^=x]{}", kind: "attribute_matcher", parts: ["^="] },
+    {
+      source: "[a^/**/=x]{}",
+      kind: "attribute_matcher",
+      parts: ["^", "/**/", "="],
+    },
+    {
+      source: "a::before{}",
+      kind: "pseudo_element_selector",
+      parts: ["::", "before"],
+    },
+    {
+      source: "a:/**/:part(x){}",
+      kind: "pseudo_element_selector",
+      parts: [":", "/**/", ":", "part(x)"],
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), [], source);
+    const [operator] = root.descendantsOfType(kind);
+    assert.deepEqual(
+      operator.children.map((node) => node.text),
+      parts,
+      source,
+    );
+  }
+});
+
 test("a missing local attribute name preserves the namespace, complete matcher and value", () => {
   const parser = createParser();
   for (const [prefix, gap, operator, value] of [
@@ -586,9 +620,11 @@ test("a missing local attribute name preserves the namespace, complete matcher a
     assert.equal(attribute.firstNamedChild?.text, prefix, source);
     assert.equal(attribute.firstNamedChild?.type, "namespace_prefix", source);
     assert.equal(attribute.childForFieldName("name"), null, source);
-    assert.equal(
-      attribute.childForFieldName("operator")?.text,
-      operator,
+    assert.deepEqual(
+      attribute
+        .childForFieldName("operator")
+        ?.children.map((node) => node.text),
+      [operator],
       source,
     );
     assert.equal(attribute.childForFieldName("value")?.text, value, source);
@@ -1133,15 +1169,28 @@ test("dimensions stop the number before the unit and escapes retain the consumed
       ["dimension", "3", "\\%"],
     ],
   );
+  const escapes = root.descendantsOfType("escape");
   assert.deepEqual(
-    root
-      .descendantsOfType("escape")
-      .map((node) => [node.text, node.startIndex, node.endIndex]),
+    escapes.map((node) => [node.text, node.startIndex, node.endIndex]),
     [
       ["\\000078\r\n", 11, 20],
       ["\\%", 32, 34],
     ],
   );
+  assert.deepEqual(
+    escapes[0].children.map((child, i) => [
+      escapes[0].fieldNameForChild(i),
+      child.text,
+      child.startIndex,
+      child.endIndex,
+    ]),
+    [
+      [undefined, "\\", 11, 12],
+      ["digits", "000078", 12, 18],
+      ["terminator", "\r\n", 18, 20],
+    ],
+  );
+  assert.equal(escapes[1].childCount, 0);
 });
 
 test("only a complete custom-property name in the first var argument owns the reference field", () => {

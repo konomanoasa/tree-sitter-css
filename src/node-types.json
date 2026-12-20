@@ -643,12 +643,32 @@
     "type": "escape",
     "named": true,
     "fields": {
+      "digits": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "hex_digits",
+            "named": true
+          }
+        ]
+      },
       "issue": {
         "multiple": false,
         "required": false,
         "types": [
           {
             "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
+      "terminator": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "escape_whitespace",
             "named": true
           }
         ]
@@ -888,6 +908,10 @@
         },
         {
           "type": "identifier_content",
+          "named": true
+        },
+        {
+          "type": "number_digits",
           "named": true
         }
       ]
@@ -2301,6 +2325,82 @@
     }
   },
   {
+    "type": "unicode_range",
+    "named": true,
+    "fields": {
+      "digits": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "hex_digits",
+            "named": true
+          }
+        ]
+      },
+      "end": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "hex_digits",
+            "named": true
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "-",
+            "named": false
+          }
+        ]
+      },
+      "prefix": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "unicode_range_prefix",
+            "named": true
+          }
+        ]
+      },
+      "start": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "hex_digits",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "hex_digits",
+            "named": true
+          }
+        ]
+      },
+      "wildcard": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "unicode_range_wildcard",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "url",
     "named": true,
     "fields": {
@@ -2371,6 +2471,10 @@
     "named": false
   },
   {
+    "type": "$=",
+    "named": false
+  },
+  {
     "type": "%",
     "named": false
   },
@@ -2392,6 +2496,10 @@
   },
   {
     "type": "*/",
+    "named": false
+  },
+  {
+    "type": "*=",
     "named": false
   },
   {
@@ -2420,6 +2528,10 @@
   },
   {
     "type": ":",
+    "named": false
+  },
+  {
+    "type": "::",
     "named": false
   },
   {
@@ -2459,6 +2571,10 @@
     "named": false
   },
   {
+    "type": "^=",
+    "named": false
+  },
+  {
     "type": "bad_url_remnants",
     "named": true
   },
@@ -2479,7 +2595,15 @@
     "named": true
   },
   {
+    "type": "escape_whitespace",
+    "named": true
+  },
+  {
     "type": "exponent_marker",
+    "named": true
+  },
+  {
+    "type": "hex_digits",
     "named": true
   },
   {
@@ -2583,7 +2707,11 @@
     "named": true
   },
   {
-    "type": "unicode_range",
+    "type": "unicode_range_prefix",
+    "named": true
+  },
+  {
+    "type": "unicode_range_wildcard",
     "named": true
   },
   {
@@ -2599,11 +2727,23 @@
     "named": false
   },
   {
+    "type": "|=",
+    "named": false
+  },
+  {
+    "type": "||",
+    "named": false
+  },
+  {
     "type": "}",
     "named": false
   },
   {
     "type": "~",
+    "named": false
+  },
+  {
+    "type": "~=",
     "named": false
   }
 ]

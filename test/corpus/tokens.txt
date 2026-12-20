@@ -50,7 +50,7 @@ a{x:-1.2e+2px +.5% 0e4 1e+ 2.}
 ==================
 A descriptor retokenizes literal Unicode ranges throughout its value
 ==================
-@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, var(--r, [U+1F600]); x:U+26 }
+@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, U+????, var(--r, [U+1F600]); x:U+26 }
 
 ---
 
@@ -62,12 +62,24 @@ A descriptor retokenizes literal Unicode ranges throughout its value
       (declaration
         name: (identifier
           (identifier_content)
-          (escape)
+          (escape
+            digits: (hex_digits))
           (identifier_content))
         value: (declaration_value
-          (unicode_range)
-          (unicode_range)
-          (unicode_range)
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            value: (hex_digits))
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            digits: (hex_digits)
+            wildcard: (unicode_range_wildcard))
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            start: (hex_digits)
+            end: (hex_digits))
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            wildcard: (unicode_range_wildcard))
           (function
             name: (function_token
               name: (identifier
@@ -75,7 +87,9 @@ A descriptor retokenizes literal Unicode ranges throughout its value
             reference: (identifier
               (identifier_content))
             (simple_block
-              (unicode_range)))))
+              (unicode_range
+                prefix: (unicode_range_prefix)
+                value: (hex_digits))))))
       (declaration
         name: (identifier
           (identifier_content))
@@ -101,7 +115,9 @@ A comment cut off by a retokenized value stays in the block before the next comm
         name: (identifier
           (identifier_content))
         value: (declaration_value
-          (unicode_range)
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            value: (hex_digits))
           (url
             (url_start
               name: (identifier
@@ -186,34 +202,40 @@ b}
 ==================
 Quoted and unquoted URL tokens include escaped function names
 ==================
-a{x:url("x") \75rl( x )}
+a{x:url("x\41") \75rl( x\42 )}
 ---
 
 (stylesheet
   (style_rule
-    (selector_list
+    selector: (selector_list
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier
+            name: (identifier
               (identifier_content))))))
-    (block
+    body: (block
       (declaration
-        (identifier
+        name: (identifier
           (identifier_content))
-        (declaration_value
+        value: (declaration_value
           (function
-            (function_token
-              (identifier
+            name: (function_token
+              name: (identifier
                 (identifier_content)))
             (string
-              (string_content)))
+              (string_content)
+              (escape
+                digits: (hex_digits))))
           (url
             (url_start
-              (identifier
-                (escape)
+              name: (identifier
+                (escape
+                  digits: (hex_digits))
                 (identifier_content)))
-            (url_content)))))))
+            (url_content)
+            (escape
+              digits: (hex_digits)
+              terminator: (escape_whitespace))))))))
 
 ==================
 Unescaped newline terminates a string and retains its content
@@ -272,36 +294,45 @@ a{x:"a
 ==================
 Escaped characters and escaped whitespace stay in their names
 ==================
-a{x:x\20 y #\31 2 @ab 3\70 x}
+a{x:x\20 y #\31 2 @a\62  3\70 x}
 ---
 
 (stylesheet
   (style_rule
-    (selector_list
+    selector: (selector_list
       (complex_selector
         (compound_selector
           (type_selector
-            (identifier
+            name: (identifier
               (identifier_content))))))
-    (block
+    body: (block
       (declaration
-        (identifier
+        name: (identifier
           (identifier_content))
-        (declaration_value
+        value: (declaration_value
           (identifier
             (identifier_content)
-            (escape)
+            (escape
+              digits: (hex_digits)
+              terminator: (escape_whitespace))
             (identifier_content))
           (hash
-            (escape)
+            (escape
+              digits: (hex_digits)
+              terminator: (escape_whitespace))
             (identifier_content))
           (at_keyword
-            (identifier_content))
+            (identifier_content)
+            (escape
+              digits: (hex_digits)
+              terminator: (escape_whitespace)))
           (dimension
-            (number
+            value: (number
               (number_digits))
-            (identifier
-              (escape)
+            unit: (identifier
+              (escape
+                digits: (hex_digits)
+                terminator: (escape_whitespace))
               (identifier_content))))))))
 
 ==================
@@ -328,7 +359,9 @@ a{x:v\61 r( --x /**/, var(--y, --z))}
             name: (function_token
               name: (identifier
                 (identifier_content)
-                (escape)
+                (escape
+                  digits: (hex_digits)
+                  terminator: (escape_whitespace))
                 (identifier_content)))
             reference: (identifier
               (identifier_content))
@@ -378,7 +411,8 @@ Literal HTML comment delimiters and an escaped hyphen have distinct token bounda
           (type_selector
             name: (identifier
               (identifier_content)
-              (escape))))
+              (escape
+                digits: (hex_digits)))))
         (combinator)
         (compound_selector
           (type_selector

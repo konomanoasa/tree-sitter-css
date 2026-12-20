@@ -17,9 +17,13 @@ class BindingsTest(unittest.TestCase):
         tree = Parser(language).parse(source)
         self.assertEqual(tree.root_node.type, "stylesheet")
         self.assertFalse(tree.root_node.has_error)
+        self.assertEqual(tree.root_node.text, source)
         query = Query(language, grammar.HIGHLIGHTS_QUERY)
         properties = QueryCursor(query).captures(tree.root_node)["property"]
-        self.assertEqual(sorted(node.start_byte for node in properties), [4])
+        self.assertEqual(
+            sorted((node.start_byte, node.text) for node in properties),
+            [(4, b"color")],
+        )
 
     def test_package_contains_python_type_files(self):
         package = files(grammar)
