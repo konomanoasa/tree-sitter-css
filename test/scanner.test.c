@@ -29,9 +29,11 @@ static void mock_mark_end(TSLexer *lexer) {
 
 #include "../src/scanner.c"
 
-static unsigned expect_token(
+static unsigned expect_scan(
+  void *scanner,
   const int32_t *source,
   unsigned length,
+  const bool *valid,
   enum Token token,
   unsigned end
 ) {
@@ -43,12 +45,86 @@ static unsigned expect_token(
     .end = UINT32_MAX
   };
   in.lexer.lookahead = length ? source[0] : 0;
-  bool valid[TOKEN_COUNT] = {false};
-  valid[token] = true;
-  assert(tree_sitter_css_external_scanner_scan(NULL, &in.lexer, valid));
+  assert(tree_sitter_css_external_scanner_scan(scanner, &in.lexer, valid));
   assert(in.lexer.result_symbol == token);
   assert((in.end == UINT32_MAX ? in.position : in.end) == end);
   return in.position;
+}
+
+static unsigned expect_token(
+  const int32_t *source,
+  unsigned length,
+  enum Token token,
+  unsigned end
+) {
+  bool valid[TOKEN_COUNT] = {false};
+  valid[token] = true;
+  return expect_scan(NULL, source, length, valid, token, end);
+}
+
+static void restore(void *scanner, void *saved, unsigned expected_length) {
+  char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
+  unsigned length = tree_sitter_css_external_scanner_serialize(saved, buffer);
+  assert(length == expected_length);
+  tree_sitter_css_external_scanner_deserialize(scanner, buffer, length);
+}
+
+static void restored_value_ends_at_its_terminator(void) {
+  void *saved = tree_sitter_css_external_scanner_create();
+  void *scanner = tree_sitter_css_external_scanner_create();
+  const int32_t value[] = {'a', ' ', ';', ' ', 'b'};
+  const bool start[TOKEN_COUNT] = {[BOUNDED_START] = true};
+  const bool end[TOKEN_COUNT] = {[VALUE_GAP] = true, [BOUNDED_END] = true};
+  expect_scan(saved, value, 5, start, BOUNDED_START, 0);
+  restore(scanner, saved, BOUNDS_SIZE);
+  assert(expect_scan(scanner, value + 1, 4, end, BOUNDED_END, 0) == 1);
+  restore(saved, scanner, 0);
+  tree_sitter_css_external_scanner_destroy(scanner);
+  tree_sitter_css_external_scanner_destroy(saved);
+}
+
+static void restored_pseudo_url_boundary_applies_once(void) {
+  void *saved = tree_sitter_css_external_scanner_create();
+  void *scanner = tree_sitter_css_external_scanner_create();
+  const int32_t url[] = {'u', 'r', 'l', '('};
+  const bool name[TOKEN_COUNT] = {
+    [NAME_BOUNDARY] = true,
+    [PSEUDO_URL_NAME_BOUNDARY] = true
+  };
+  const bool after[TOKEN_COUNT] = {[AFTER_PSEUDO_URL_BOUNDARY] = true};
+  expect_scan(saved, url, 4, name, PSEUDO_URL_NAME_BOUNDARY, 0);
+  restore(scanner, saved, 1);
+  expect_scan(scanner, url, 4, after, AFTER_PSEUDO_URL_BOUNDARY, 0);
+  restore(saved, scanner, 0);
+  tree_sitter_css_external_scanner_destroy(scanner);
+  tree_sitter_css_external_scanner_destroy(saved);
+}
+
+static void value_tail_follows_a_complete_declaration(void) {
+  const int32_t value[] = {'(', '"', ')', '/', '*', '"', ')', ';'};
+  Scanner scanner = {0};
+  const bool start[TOKEN_COUNT] = {[BOUNDED_START] = true};
+  const bool tail[TOKEN_COUNT] = {[VALUE_TAIL] = true};
+  expect_scan(&scanner, value, 8, start, BOUNDED_START, 0);
+  expect_scan(&scanner, value + 3, 5, tail, VALUE_TAIL, 0);
+}
+
+static void deep_value_keeps_inner_terminators(void) {
+  enum { DEPTH = 100 };
+  int32_t value[2 * DEPTH + 2];
+  for (unsigned i = 0; i < DEPTH; i++) {
+    value[i] = '(';
+    value[DEPTH + 1 + i] = ')';
+  }
+  value[DEPTH] = ';';
+  value[2 * DEPTH + 1] = ';';
+  Scanner scanner = {0};
+  const bool start[TOKEN_COUNT] = {[BOUNDED_START] = true};
+  unsigned length = 2 * DEPTH + 2;
+  assert(
+    expect_scan(&scanner, value, length, start, BOUNDED_START, 0) == length - 1
+  );
+  assert(scanner.bounds.remaining == 2 && !scanner.bounds.at_eof);
 }
 
 int main(void) {
@@ -66,6 +142,8 @@ int main(void) {
   expect_token(embedded_nul, 3, LAST_NAME_TEXT, 3);
   const int32_t bad_bytes[] = {-1, -1, 0xfffd};
   expect_token(bad_bytes, 3, DECODE_ERROR, 2);
+  const int32_t gap_behind_bad_bytes[] = {' ', 'a'};
+  expect_token(gap_behind_bad_bytes, 2, NAMESPACE_GAP, 0);
   const int32_t range_limit[] = {'U', '+', '1', '2', '3', '4', '5', '6', '7'};
   assert(expect_token(range_limit, 9, RANGE_SINGLE, 2) == 8);
   const int32_t range_end_limit[] =
@@ -94,5 +172,9 @@ int main(void) {
   const int32_t modifier_before_numbers[] =
     {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};
   assert(expect_token(modifier_before_numbers, 11, LEX_MODIFIER, 0) == 8);
+  restored_value_ends_at_its_terminator();
+  restored_pseudo_url_boundary_applies_once();
+  value_tail_follows_a_complete_declaration();
+  deep_value_keeps_inner_terminators();
   return 0;
 }

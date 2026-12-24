@@ -316,6 +316,31 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "editing the only token of an argument without its own grammar adds and removes its absence",
+    initial: "::a(b):c(){}",
+    edits: [
+      {
+        startIndex: 4,
+        remove: "b",
+        insert: "",
+        reasons: ["missing_pseudo_argument", "missing_pseudo_argument"],
+      },
+      {
+        startIndex: 4,
+        remove: "",
+        insert: "/**/",
+        reasons: ["missing_pseudo_argument", "missing_pseudo_argument"],
+      },
+      {
+        startIndex: 8,
+        remove: "",
+        insert: " ",
+        reasons: ["missing_pseudo_argument"],
+      },
+      { startIndex: 13, remove: "", insert: ";", reasons: [] },
+    ],
+  },
+  {
     name: "An+B edits switch between a dimension suffix, a separate offset and an ordinary unit",
     initial: ":nth-child(2n-1 of .n-1){}",
     edits: [
@@ -357,11 +382,24 @@ for (const { name, initial, edits } of [
     ],
   },
   {
-    name: "switching between is and has reclassifies a nested has in the nth-child of-list",
+    name: "switching between is and has preserves a nested has in the nth-child of-list",
     initial: ":is(:dir(ltr):nth-child(2n of :has(.x))){}",
     edits: [
-      { startIndex: 1, remove: "is", insert: "has", reasons: ["nested_has"] },
+      { startIndex: 1, remove: "is", insert: "has", reasons: [] },
       { startIndex: 1, remove: "has", insert: "is", reasons: [] },
+    ],
+  },
+  {
+    name: "changing the inner selector list adds and removes only its pseudo-element issue",
+    initial: ":has(:has(::before:hover),.ok){}",
+    edits: [
+      {
+        startIndex: 6,
+        remove: "has",
+        insert: "is",
+        reasons: ["disallowed_pseudo_element"],
+      },
+      { startIndex: 6, remove: "is", insert: "has", reasons: [] },
     ],
   },
   {
@@ -952,6 +990,32 @@ for (const { name, initial, edits } of [
     ],
   },
   {
+    name: "editing after a single colon and a comment switches between a pseudo-element, a pseudo-class and a missing name",
+    initial: ":is(:/**/after){}",
+    edits: [
+      { startIndex: 14, remove: "", insert: "(x)", reasons: [] },
+      {
+        startIndex: 14,
+        remove: "(x)",
+        insert: "",
+        reasons: ["disallowed_pseudo_element"],
+      },
+      { startIndex: 13, remove: "r", insert: "x", reasons: [] },
+      {
+        startIndex: 9,
+        remove: "",
+        insert: ":",
+        reasons: ["disallowed_pseudo_element"],
+      },
+      {
+        startIndex: 9,
+        remove: "",
+        insert: " ",
+        reasons: ["missing_identifier"],
+      },
+    ],
+  },
+  {
     name: "editing a qualified type name distinguishes a missing local name from a column combinator",
     initial: "ns|p{}",
     edits: [
@@ -1360,12 +1424,7 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
       "[href/**/\xc3|/**/=en]{}",
       "operator: (attribute_matcher [0, 10] - [0, 16]",
     ],
-    [
-      "x v|b #é{}",
-      "8 1 ",
-      "x v|b #\xc3{}",
-      "(invalid_selector_token [0, 6] - [0, 7]",
-    ],
+    ["x v|b #é{}", "8 1 ", "x v|b #\xc3{}", "name: (hash [0, 6] - [0, 8]"],
     [
       "a | ×b{}",
       "5 1 ",
@@ -1435,4 +1494,33 @@ test("editing a declaration in the middle of a long stylesheet preserves the nei
   });
   check(parser.parse(next, tree).rootNode, "2px");
   check(createParser().parse(next).rootNode, "2px");
+});
+
+test("resuming a parse after any stop keeps its nodes and the fields of repeated items", () => {
+  const parser = createParser();
+  const reference = createParser();
+  // The runtime reports progress once in 100 steps. An empty comment takes 3 of
+  // them, so 0 to 99 comments in front move the stops over every step.
+  for (const [open, item, close] of [
+    ["", ",", "a{}"],
+    [":lang(", "a,,1", "){}"],
+    ["", "]a", "{}"],
+    ["a{b:x(", "c]", ")}"],
+    ["a{unicode-range:", "U+2", 'url(a")/*")}'],
+    ["a{unicode-range:", "U+2", 'url(a")")/*\n*/'],
+  ])
+    for (let shift = 0; shift < 100; shift += 1) {
+      const source = "/**/".repeat(shift) + open + item.repeat(12) + close;
+      const expected = publicTree(reference.parse(source).rootNode);
+      for (let stop = 0; ; stop += 1) {
+        let reports = 0;
+        const progressCallback = () => reports++ === stop;
+        if (parser.parse(source, null, { progressCallback })) break;
+        assert.deepEqual(
+          publicTree(parser.parse(source).rootNode),
+          expected,
+          `${source} after ${stop} reports`,
+        );
+      }
+    }
 });

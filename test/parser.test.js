@@ -111,18 +111,12 @@ test("nth-child separates the of-list from formula recovery and retains its sele
     {
       source: ":has(:nth-last-child(f(of) \\6f f :has(b))){}",
       of: ":has(b)",
-      issues: [
-        ["invalid_pseudo_argument", "f(of)"],
-        ["nested_has", "has("],
-      ],
+      issues: [["invalid_pseudo_argument", "f(of)"]],
     },
     {
       source: ":has(:nth-last-child(\\6f f :has(b))){}",
       of: ":has(b)",
-      issues: [
-        ["missing_pseudo_argument", ""],
-        ["nested_has", "has("],
-      ],
+      issues: [["missing_pseudo_argument", ""]],
     },
     {
       source: ":nth-child(of(.x)){}",

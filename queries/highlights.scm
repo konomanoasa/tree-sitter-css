@@ -165,12 +165,6 @@
     (identifier_content) @attribute))
   (#not-eq? @attribute ""))
 
-((nested_has
-  (function_token
-    name: (identifier
-      (identifier_content) @attribute)))
-  (#not-eq? @attribute ""))
-
 ([
   (pseudo_class_selector
     (function

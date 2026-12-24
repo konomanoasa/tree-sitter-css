@@ -22,6 +22,35 @@ test("isolated UTF-16 surrogates retain their positions in CSS identifiers witho
   );
 });
 
+test("an escaped supplementary character keeps one range when the input buffer splits its surrogates", () => {
+  const source = '\\😀.a\\😀b{c:1\\😀 "\\😀d" url(\\😀) url(e f\\😀)}';
+  const escapes = [
+    [0, 3],
+    [5, 8],
+    [13, 16],
+    [18, 21],
+    [28, 31],
+  ];
+  const parser = createParser();
+  for (let bufferSize = 2; bufferSize <= source.length + 1; bufferSize++) {
+    const root = parser.parse(source, null, { bufferSize }).rootNode;
+    assert.deepEqual(
+      root
+        .descendantsOfType("escape")
+        .map((node) => [node.startIndex, node.endIndex]),
+      escapes,
+      `buffer size ${bufferSize}`,
+    );
+    assert.deepEqual(
+      root
+        .descendantsOfType(["identifier_content", "string_content"])
+        .map((node) => node.text),
+      ["a", "b", "c", "d", "url", "url"],
+      `buffer size ${bufferSize}`,
+    );
+  }
+});
+
 test("decode errors inside selector and property names keep one name field and the written colon", () => {
   const tree = parseBytes(Buffer.from("a\xffb[a\xffb]{x\xffy:1}", "latin1"));
   assert.doesNotMatch(tree, /ERROR|MISSING/);
@@ -569,6 +598,57 @@ function issueRanges(node) {
     ]);
 }
 
+test("nested has selectors retain each function name and relative selector list", () => {
+  const parser = createParser();
+  for (const [source, outer, inner] of [
+    ["a:has(b:has(c)){}", "b:has(c)", "c"],
+    [":has(::before:has(x),.ok){}", "::before:has(x),.ok", "x"],
+    [":has(:has(> p)){}", ":has(> p)", "> p"],
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), [], source);
+    assert.deepEqual(
+      root.descendantsOfType("pseudo_class_selector").map((node) => {
+        const name = node.childForFieldName("name");
+        const argument = node.childForFieldName("argument");
+        return [name?.type, name?.text, argument?.type, argument?.text];
+      }),
+      [
+        ["function_token", "has(", "relative_selector_list", outer],
+        ["function_token", "has(", "relative_selector_list", inner],
+      ],
+      source,
+    );
+  }
+});
+
+test("the innermost selector list determines whether a pseudo-element has an issue", () => {
+  const parser = createParser();
+  for (const { source, start } of [
+    { source: ":has(:is(::before)){}", start: 9 },
+    { source: ":has(:where(::before)){}", start: 12 },
+    { source: ":has(:not(::before)){}", start: 10 },
+    { source: ":has(:nth-child(2n of ::before)){}", start: 22 },
+    { source: ":has(:nth-last-child(n of ::before)){}", start: 26 },
+    { source: ":is(:has(::before)){}", start: null },
+    { source: ":not(:has(> ::before)){}", start: null },
+    { source: ":has(a:first-line){}", start: null },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const [element] = root.descendantsOfType("pseudo_element_selector");
+    assert.equal(element?.parent?.type, "pseudo_compound_selector", source);
+    assert.deepEqual(
+      issueRanges(root),
+      start === null
+        ? []
+        : [["complex_selector", "disallowed_pseudo_element", start, start + 8]],
+      source,
+    );
+  }
+});
+
 test("complete selector operators occupy one leaf and intervening comments remain separate", () => {
   const parser = createParser();
   for (const { source, kind, parts } of [
@@ -872,8 +952,8 @@ test("independent pseudo-class argument errors exclude surrounding undecodable b
   const tree = parseBytes(
     Buffer.from(
       [
-        ":dir(\xffltr rtl){}",
-        ":lang(\xffen,,\xff1,fr){}",
+        ":dir(\xff \xffltr rtl){}",
+        ":lang(\xffen,,\xff \xff 1 a,fr){}",
         ":nth-child(\xff2n \xff 1 of ){}",
         ":nth-child(+/**/\xff",
       ].join("\n"),
@@ -881,12 +961,15 @@ test("independent pseudo-class argument errors exclude surrounding undecodable b
     ),
   );
   assert.doesNotMatch(tree, /ERROR|MISSING/);
-  assert.equal(tree.split("(invalid_syntax ").length - 1, 11);
+  assert.equal(tree.split("(invalid_syntax ").length - 1, 13);
   for (const expected of [
     "(invalid_encoding [0, 5] - [0, 6]",
-    "(invalid_pseudo_argument [0, 6] - [0, 13]",
+    "(invalid_encoding [0, 7] - [0, 8]",
+    "(invalid_pseudo_argument [0, 8] - [0, 15]",
     "(missing_language_range [1, 10] - [1, 10]",
-    "(invalid_pseudo_argument [1, 12] - [1, 13]",
+    "(invalid_encoding [1, 11] - [1, 12]",
+    "(invalid_encoding [1, 13] - [1, 14]",
+    "(invalid_pseudo_argument [1, 15] - [1, 18]",
     "(invalid_pseudo_argument [2, 12] - [2, 18]",
     "(invalid_encoding [2, 15] - [2, 16]",
     "(missing_selector [2, 22] - [2, 22]",
@@ -953,6 +1036,31 @@ test("selector recovery keeps each issue on its owner at the written range or in
       expected: [["complex_selector", "invalid_selector_token", 5, 10]],
     },
     {
+      source: "a>1 {}",
+      expected: [["complex_selector", "invalid_selector_token", 2, 3]],
+    },
+    {
+      source: "a >> )/**/, b{}",
+      expected: [
+        ["complex_selector", "unexpected_combinator", 3, 4],
+        ["complex_selector", "unexpected_closing_delimiter", 5, 6],
+      ],
+    },
+    {
+      source: "a{> 1 /**/ > b + {}}",
+      expected: [
+        ["complex_selector", "invalid_selector_token", 4, 5],
+        ["complex_selector", "missing_selector", 17, 17],
+      ],
+    },
+    {
+      source: ":has(~ 1 , + ; b){}",
+      expected: [
+        ["complex_selector", "invalid_selector_token", 7, 8],
+        ["complex_selector", "invalid_selector_token", 13, 14],
+      ],
+    },
+    {
       source: "ns| {}",
       expected: [["type_selector", "missing_identifier", 3, 3]],
     },
@@ -981,10 +1089,21 @@ test("selector recovery keeps each issue on its owner at the written range or in
       ],
     },
     {
-      source: ":has(::before:has(x),.ok){}",
+      source: ":has(:has(> )){}",
+      expected: [["relative_selector", "missing_selector", 12, 12]],
+    },
+    {
+      source: ":has(> a::before.x:hover){}",
       expected: [
-        ["complex_selector", "disallowed_pseudo_element", 5, 20],
-        ["pseudo_class_selector", "nested_has", 14, 18],
+        ["pseudo_compound_selector", "invalid_selector_token", 16, 18],
+      ],
+    },
+    {
+      source: ":has(b::c.d:first-line",
+      expected: [
+        ["pseudo_compound_selector", "invalid_selector_token", 9, 11],
+        ["pseudo_class_selector", "missing_function_close", 22, 22],
+        ["style_rule", "missing_rule_block", 22, 22],
       ],
     },
     {
@@ -1041,16 +1160,55 @@ test("undecodable bytes preserve a qualified type name and distinguish complete 
     assert.ok(tree.includes(expected), expected);
 });
 
-test("white space between an undecodable byte and a local name is diagnosed as namespace white space", () => {
+test("white space after an undecodable local name separates type selectors and is namespace white space in attribute selectors", () => {
   const tree = parseBytes(Buffer.from("a|\xff b[c|\xff d]{}", "latin1"));
   assert.doesNotMatch(tree, /MISSING|ERROR/);
   for (const expected of [
+    "(type_selector [0, 0] - [0, 3]",
     "(invalid_encoding [0, 2] - [0, 3]",
-    "(unexpected_namespace_whitespace [0, 3] - [0, 4]",
+    "(descendant_combinator [0, 3] - [0, 4]",
     "name: (identifier [0, 4] - [0, 5]",
     "(invalid_encoding [0, 8] - [0, 9]",
     "(unexpected_namespace_whitespace [0, 9] - [0, 10]",
     "name: (identifier [0, 10] - [0, 11]",
+  ])
+    assert.ok(tree.includes(expected), expected);
+  assert.equal(tree.split("(unexpected_namespace_whitespace").length, 2);
+});
+
+test("undecodable bytes in the place of a selector, a hash, a keyword or a property name are the only issues", () => {
+  const source = [
+    "\xff{}",
+    "\xff , b{}",
+    "\xff\xff /**/ > c{}",
+    ":not(\xff + d) > \xff ~ e{}",
+    "#\xff f{}",
+    "@\xff g;",
+    "h{\xff:i;\xff {}\xff,&{}\xff}",
+    "@media j{\xff --k:l{}}",
+    "@x{\xff:m;\xff;}",
+    "\xff --n:o{}",
+    "\xff",
+  ].join("\n");
+  const tree = parseBytes(Buffer.from(source, "latin1"));
+  assert.doesNotMatch(tree, /MISSING|ERROR|incomplete_syntax/);
+  const issues = tree.split("(syntax_issue ").length - 1;
+  assert.equal(issues, 16);
+  assert.equal(tree.split("(invalid_encoding ").length - 1, issues);
+  for (const expected of [
+    "selector: (selector_list [0, 0] - [0, 1]",
+    "selector: (selector_list [1, 0] - [1, 5]",
+    "(complex_selector [2, 0] - [2, 11]",
+    "(complex_selector [3, 5] - [3, 10]",
+    "(complex_selector [3, 0] - [3, 19]",
+    "name: (hash [4, 0] - [4, 2]",
+    "name: (at_keyword [5, 0] - [5, 2]",
+    "(declaration [6, 2] - [6, 5]",
+    "selector: (relative_selector_list [6, 6] - [6, 7]",
+    "selector: (relative_selector_list [6, 10] - [6, 13]",
+    "selector: (selector_list [7, 9] - [7, 16]",
+    "(declaration [8, 3] - [8, 6]",
+    "selector: (selector_list [9, 0] - [9, 7]",
   ])
     assert.ok(tree.includes(expected), expected);
 });
@@ -1239,7 +1397,7 @@ test("unfinished CSS spellings retain the written range until an EOF append comp
     [":nth-child(2n ", "o", "f a){}", "invalid_pseudo_argument"],
     [":nth-child(", "2n/", "* */+1){}", "invalid_pseudo_argument"],
     [":is(", ":before", "x){}", "disallowed_pseudo_element"],
-    [":has(a", ":first-line", "x){}", "disallowed_pseudo_element"],
+    [":not(a", ":first-line", "x){}", "disallowed_pseudo_element"],
   ]) {
     const source = prefix + fragment;
     const root = parser.parse(source).rootNode;
@@ -1269,6 +1427,7 @@ test("a quote can complete a pseudo function while its url opening is followed o
     ["::", "U\\72L( \t\r\n\f", "pseudo_element_selector", "incomplete_syntax"],
     ["::", "url(", "pseudo_element_selector", "incomplete_syntax", "/*x*//**/"],
     [":", "url(x", "pseudo_class_selector", "invalid_syntax"],
+    [":", "url(x ", "pseudo_class_selector", "invalid_syntax"],
     ["::", "url(/**/", "pseudo_element_selector", "invalid_syntax"],
     [".", "url(", "class_selector", "invalid_syntax"],
   ]) {
@@ -1473,7 +1632,7 @@ test("a legacy pseudo-element name at EOF stays incomplete behind another disall
   const parser = createParser();
   for (const { source, first, last } of [
     { source: ":is(::a:before", first: [4, 7], last: [7, 14] },
-    { source: ":has(b::c.d:first-line", first: [6, 11], last: [11, 22] },
+    { source: ":not(b::c.d:first-line", first: [6, 11], last: [11, 22] },
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -1568,5 +1727,51 @@ test("fields with a trailing escape describe one syntax node and expose its diag
       [escapedEnd.startIndex, escapedEnd.endIndex],
       [source.length, source.length],
     );
+  }
+});
+
+test("a field name resolves to the first direct child with that field or to no node", () => {
+  const fieldNames = new Set(
+    css.nodeTypeInfo.flatMap((info) =>
+      "fields" in info ? Object.keys(info.fields) : [],
+    ),
+  );
+  const parser = createParser();
+  for (const source of [
+    "}",
+    "}{",
+    "{0}",
+    "{{",
+    "@n{",
+    "@media{--:g",
+    "--:",
+    "(",
+    ":}",
+    "x]{",
+    "#a|",
+    ":l(",
+    "::t(",
+    ":is(>)",
+    ":has(:t(",
+    ":has(:has(",
+    ":has(:not(:has(}",
+    ":nth-child(2n",
+    "[\\\n",
+    "{unicode-range:\\",
+  ]) {
+    const nodes = [parser.parse(source).rootNode];
+    for (const node of nodes) {
+      nodes.push(...node.children);
+      for (const name of fieldNames) {
+        const direct = node.children.find(
+          (_, index) => node.fieldNameForChild(index) === name,
+        );
+        assert.equal(
+          node.childForFieldName(name)?.id,
+          direct?.id,
+          `${name} of ${node.type} in ${source}`,
+        );
+      }
+    }
   }
 });

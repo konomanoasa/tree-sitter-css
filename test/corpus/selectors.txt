@@ -235,7 +235,7 @@ Forgiving items retain invalid punctuation, a forbidden pseudo-element with its 
     body: (block)))
 
 ==================
-Relational scope crosses a logical pseudo-class and the nested has owns its issue
+A nested has inside not keeps its name and relative selector argument
 ==================
 :has(:not(:has(> p))) {}
 
@@ -262,12 +262,9 @@ Relational scope crosses a logical pseudo-class and the nested has owns its issu
                         (complex_selector
                           (compound_selector
                             (pseudo_class_selector
-                              issue: (syntax_issue
-                                (invalid_syntax
-                                  (nested_has
-                                    (function_token
-                                      name: (identifier
-                                        (identifier_content))))))
+                              name: (function_token
+                                name: (identifier
+                                  (identifier_content)))
                               argument: (relative_selector_list
                                 (relative_selector
                                   (combinator)
@@ -484,6 +481,43 @@ Nth-col and nth-last-col retain ordinary function arguments without An+B validat
                   (identifier_content)))
               (identifier
                 (identifier_content)))))))
+    body: (block)))
+
+==================
+Empty and comment-only arguments without their own grammar are missing while whitespace is an argument
+==================
+:a():b( )::c(/**/) {}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_pseudo_argument)))))
+          (pseudo_class_selector
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content))))))
+        (pseudo_compound_selector
+          (pseudo_element_selector
+            (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              (comment)
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_pseudo_argument))))))))
     body: (block)))
 
 ==================

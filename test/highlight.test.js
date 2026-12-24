@@ -57,6 +57,19 @@ test("a partial attribute matcher highlights the written operator and value", ()
   ]);
 });
 
+test("both has names and the pseudo-element inside a relative selector use attribute captures", () => {
+  assert.deepEqual(
+    captures(":has(:has(::before)){}").filter(
+      ([, name]) => name === "attribute",
+    ),
+    [
+      ["has", "attribute"],
+      ["has", "attribute"],
+      ["before", "attribute"],
+    ],
+  );
+});
+
 test("range and functional pseudo-selector captures follow their owning contexts", () => {
   assert.deepEqual(
     captures("<!-- :state(x)::part(y){unicode-range:U+4??,u+00A0-00FF} -->"),
