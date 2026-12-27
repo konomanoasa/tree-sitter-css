@@ -2,6 +2,7 @@
 
 struct TSLanguage;
 extern "C" const TSLanguage *tree_sitter_css();
+extern "C" const TSLanguage *tree_sitter_inline_css();
 
 namespace {
 
@@ -10,13 +11,27 @@ constexpr napi_type_tag language_type_tag = {
   0xD5006CAD83ABBA16
 };
 
+struct Grammar {
+  const char *name;
+  const TSLanguage *(*language)();
+};
+
+constexpr Grammar grammars[] = {
+  {"css", tree_sitter_css},
+  {"inline_css", tree_sitter_inline_css}
+};
+
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
-  auto language = Napi::External<TSLanguage>::New(
-    env,
-    const_cast<TSLanguage *>(tree_sitter_css())
-  );
-  language.TypeTag(&language_type_tag);
-  exports["language"] = language;
+  for (const auto &grammar : grammars) {
+    auto language = Napi::External<TSLanguage>::New(
+      env,
+      const_cast<TSLanguage *>(grammar.language())
+    );
+    language.TypeTag(&language_type_tag);
+    auto binding = Napi::Object::New(env);
+    binding["language"] = language;
+    exports[grammar.name] = binding;
+  }
   return exports;
 }
 

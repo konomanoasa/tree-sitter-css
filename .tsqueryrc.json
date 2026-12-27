@@ -1,5 +1,12 @@
 {
   "parser_install_directories": ["parsers"],
+  "language_retrieval_patterns": [
+    "(?:^|/)(inline_css)/queries/[^/]+[.]scm$",
+    "(?:^|/)(queries)/[^/]+[.]scm$"
+  ],
+  "parser_aliases": {
+    "queries": "css"
+  },
   "valid_captures": {
     "highlights": {
       "attribute": "Annotations",

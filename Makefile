@@ -1,6 +1,6 @@
 NAME := tree-sitter-css
 VERSION := 0.6.0
-DESCRIPTION := Tree-sitter grammar for CSS.
+DESCRIPTION := Tree-sitter grammars for CSS.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-css
 
 PREFIX ?= /usr/local
@@ -9,18 +9,19 @@ DATADIR ?= $(PREFIX)/share
 INCLUDEDIR ?= $(PREFIX)/include
 LIBDIR ?= $(PREFIX)/lib
 PCLIBDIR ?= $(LIBDIR)/pkgconfig
-TS ?= tree-sitter
+NODE ?= node
 
 BUILD := bindings/c/build
-OBJECTS := $(BUILD)/parser.o $(BUILD)/scanner.o
+OBJECTS := $(BUILD)/css_parser.o $(BUILD)/css_scanner.o \
+           $(BUILD)/inline_css_parser.o $(BUILD)/inline_css_scanner.o
 STATIC := $(BUILD)/lib$(NAME).a
 PC := $(BUILD)/$(NAME).pc
 HEADER := tree_sitter/$(NAME).h
-QUERYDIR := $(DATADIR)/tree-sitter/queries/css
+QUERYDIR := $(DATADIR)/tree-sitter/queries
 ABI := $(shell sed -n 's/^\#define LANGUAGE_VERSION //p' src/parser.c)
 MAJOR := $(firstword $(subst ., ,$(VERSION)))
 MACHINE := $(shell $(CC) -dumpmachine)
-override CFLAGS += -std=c17 -fPIC -fvisibility=hidden -Isrc
+override CFLAGS += -std=c17 -fPIC -fvisibility=hidden
 
 ifneq ($(findstring darwin,$(MACHINE)),)
   SHARED := lib$(NAME).dylib
@@ -43,10 +44,15 @@ all: $(STATIC) $(BUILD)/$(SHARED) $(PC)
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/%.o: src/%.c src/tree_sitter/parser.h | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(BUILD)/css_parser.o: src/parser.c src/tree_sitter/parser.h
+$(BUILD)/inline_css_parser.o: inline_css/src/parser.c inline_css/src/tree_sitter/parser.h
+$(BUILD)/css_scanner.o: src/scanner.c common/scanner.h src/tokens.h \
+    src/tree_sitter/alloc.h src/tree_sitter/parser.h
+$(BUILD)/inline_css_scanner.o: inline_css/src/scanner.c common/scanner.h inline_css/src/tokens.h \
+    inline_css/src/tree_sitter/alloc.h inline_css/src/tree_sitter/parser.h
 
-$(BUILD)/scanner.o: src/tokens.h src/tree_sitter/alloc.h
+$(OBJECTS): | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(dir $<) -c $< -o $@
 
 $(STATIC): $(OBJECTS)
 	$(AR) rcs $@ $^
@@ -63,11 +69,13 @@ $(PC): bindings/c/$(NAME).pc.in | $(BUILD)
 	    -e 's|@VERSION@|$(VERSION)|g' $< > $@
 
 install: all
-	install -d "$(DESTDIR)$(INCLUDEDIR)/tree_sitter" "$(DESTDIR)$(PCLIBDIR)" "$(DESTDIR)$(LIBDIR)" "$(DESTDIR)$(QUERYDIR)"
+	install -d "$(DESTDIR)$(INCLUDEDIR)/tree_sitter" "$(DESTDIR)$(PCLIBDIR)" "$(DESTDIR)$(LIBDIR)"
 	install -m644 bindings/c/$(HEADER) "$(DESTDIR)$(INCLUDEDIR)/$(HEADER)"
 	install -m644 $(PC) "$(DESTDIR)$(PCLIBDIR)/$(NAME).pc"
 	install -m644 $(STATIC) "$(DESTDIR)$(LIBDIR)/lib$(NAME).a"
-	install -m644 queries/highlights.scm "$(DESTDIR)$(QUERYDIR)/highlights.scm"
+	install -d "$(DESTDIR)$(QUERYDIR)/css" "$(DESTDIR)$(QUERYDIR)/inline_css"
+	install -m644 queries/highlights.scm "$(DESTDIR)$(QUERYDIR)/css/highlights.scm"
+	install -m644 inline_css/queries/highlights.scm "$(DESTDIR)$(QUERYDIR)/inline_css/highlights.scm"
 ifdef SONAME
 	install -m755 $(BUILD)/$(SHARED) "$(DESTDIR)$(LIBDIR)/$(VERSIONED)"
 	ln -sf $(VERSIONED) "$(DESTDIR)$(LIBDIR)/$(SONAME)"
@@ -80,7 +88,8 @@ endif
 
 uninstall:
 	$(RM) "$(DESTDIR)$(INCLUDEDIR)/$(HEADER)" "$(DESTDIR)$(PCLIBDIR)/$(NAME).pc" \
-	      "$(DESTDIR)$(LIBDIR)/lib$(NAME).a" "$(DESTDIR)$(QUERYDIR)/highlights.scm"
+	      "$(DESTDIR)$(LIBDIR)/lib$(NAME).a" \
+	      "$(DESTDIR)$(QUERYDIR)/css/highlights.scm" "$(DESTDIR)$(QUERYDIR)/inline_css/highlights.scm"
 ifdef SONAME
 	$(RM) "$(DESTDIR)$(LIBDIR)/$(VERSIONED)" "$(DESTDIR)$(LIBDIR)/$(SONAME)" "$(DESTDIR)$(LIBDIR)/$(SHARED)"
 else
@@ -91,4 +100,4 @@ clean:
 	$(RM) $(OBJECTS) $(STATIC) $(BUILD)/$(SHARED) $(BUILD)/$(SHARED).a $(PC)
 
 test:
-	$(TS) test
+	$(NODE) scripts/tree-sitter.js test-corpus --rebuild

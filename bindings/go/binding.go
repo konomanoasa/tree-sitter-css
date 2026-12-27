@@ -1,11 +1,15 @@
 package tree_sitter_css
 
 // #cgo CFLAGS: -std=c17
-// #include "../../src/parser.c"
+// #include "../c/tree_sitter/tree-sitter-css.h"
 import "C"
 
 import "unsafe"
 
-func Language() unsafe.Pointer {
+func LanguageCss() unsafe.Pointer {
 	return unsafe.Pointer(C.tree_sitter_css())
+}
+
+func LanguageInlineCss() unsafe.Pointer {
+	return unsafe.Pointer(C.tree_sitter_inline_css())
 }

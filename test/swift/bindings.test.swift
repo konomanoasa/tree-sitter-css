@@ -4,26 +4,46 @@ import TreeSitterCss
 import XCTest
 
 final class TreeSitterCssTests: XCTestCase {
-  func testHighlightsPropertyWithBundledQuery() throws {
-    let source = "a { color: red }"
-    let language = Language(language: tree_sitter_css())
+  func testCssHighlightsSelectorAndProperty() throws {
+    try checkHighlights(
+      Language(language: tree_sitter_css()), grammar: "css",
+      source: "a { color: red }",
+      rootType: "stylesheet", propertyStart: 4,
+      tags: [NSRange(location: 0, length: 1)])
+  }
+
+  func testInlineCssHighlightsProperty() throws {
+    try checkHighlights(
+      Language(language: tree_sitter_inline_css()), grammar: "inline_css",
+      source: "color: red",
+      rootType: "declaration_list", propertyStart: 0, tags: [])
+  }
+
+  private func checkHighlights(
+    _ language: Language, grammar: String, source: String, rootType: String,
+    propertyStart: Int,
+    tags: [NSRange]
+  ) throws {
     let parser = Parser()
     try parser.setLanguage(language)
     let tree = try XCTUnwrap(parser.parse(source))
     let root = try XCTUnwrap(tree.rootNode)
-    XCTAssertEqual(root.nodeType, "stylesheet")
+    XCTAssertEqual(root.nodeType, rootType)
     XCTAssertFalse(root.hasError)
     XCTAssertEqual(root.range, NSRange(location: 0, length: source.utf16.count))
 
-    let query = try Query(language: language, data: bundledHighlights())
+    let query = try Query(
+      language: language,
+      data: bundledHighlights(for: grammar))
     let highlights = query.execute(in: tree).resolve(
       with: .init(string: source)
     ).highlights()
     let matches = highlights.filter { $0.name == "property" }.map(\.range)
-    XCTAssertEqual(matches, [NSRange(location: 4, length: 5)])
+    XCTAssertEqual(matches, [NSRange(location: propertyStart, length: 5)])
+    XCTAssertEqual(highlights.filter { $0.name == "tag" }.map(\.range), tags)
   }
 
-  private func bundledHighlights() throws -> Data {
+  private func bundledHighlights(for grammar: String) throws -> Data {
     #if os(macOS)
       let runner = Bundle(for: Self.self).bundleURL
     #else
@@ -41,6 +61,7 @@ final class TreeSitterCssTests: XCTestCase {
       "Missing \(target) resources in \(products.path)")
     let root = Bundle(url: resources)?.resourceURL ?? resources
     return try Data(
-      contentsOf: root.appendingPathComponent("queries/highlights.scm"))
+      contentsOf: root.appendingPathComponent(
+        "queries/\(grammar)/highlights.scm"))
   }
 }

@@ -113,7 +113,7 @@ function compileConsumer(directory, { prefix, lib, pc }) {
 }
 
 for (const build of windows ? ["CMake"] : ["CMake", "Make"]) {
-  test(`a C consumer uses the css grammar and highlights installed by ${build} from the npm archive`, () => {
+  test(`a C consumer uses both CSS grammars and highlights installed by ${build} from the npm archive`, () => {
     using scratch = mkdtempDisposableSync(join(tmpdir(), "c-dist-"));
     const directory = scratch.path;
     const installed = installGrammar(build, directory);
@@ -128,7 +128,7 @@ for (const build of windows ? ["CMake"] : ["CMake", "Make"]) {
     );
     assert.equal(
       run(binary, highlights, directory).trim(),
-      "Parsed css and captured property.",
+      "Parsed css and inline_css and captured property.",
     );
   });
 }

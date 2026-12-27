@@ -31,7 +31,10 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tree-sitter.json 
 file(STRINGS src/parser.c abi REGEX "^#define LANGUAGE_VERSION [0-9]+$")
 string(REGEX MATCH "[0-9]+" abi "${abi}")
 
-add_library(tree-sitter-css src/parser.c src/scanner.c)
+add_library(tree-sitter-css
+  src/parser.c src/scanner.c
+  inline_css/src/parser.c inline_css/src/scanner.c
+)
 target_include_directories(tree-sitter-css
   PRIVATE src
   INTERFACE
@@ -62,9 +65,17 @@ configure_file(bindings/c/tree-sitter-css.pc.in tree-sitter-css.pc @ONLY)
 install(TARGETS tree-sitter-css)
 install(FILES bindings/c/tree_sitter/tree-sitter-css.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/tree_sitter")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-css.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-install(FILES queries/highlights.scm DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/css")
 
-add_custom_target(ts-test COMMAND tree-sitter test WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set(css_query "${CMAKE_CURRENT_SOURCE_DIR}/queries/highlights.scm")
+set(inline_css_query "${CMAKE_CURRENT_SOURCE_DIR}/inline_css/queries/highlights.scm")
+set(highlights "${css_query}" "${inline_css_query}")
+install(FILES "${css_query}" DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/css")
+install(FILES "${inline_css_query}" DESTINATION "${CMAKE_INSTALL_DATADIR}/tree-sitter/queries/inline_css")
+
+add_custom_target(ts-test
+  COMMAND node scripts/tree-sitter.js test-corpus --rebuild
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 if(TREE_SITTER_BUILD_C_TEST)
   set(runtime "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
@@ -81,6 +92,6 @@ if(TREE_SITTER_BUILD_C_TEST)
     C_EXTENSIONS OFF
   )
   enable_testing()
-  add_test(NAME css-binding COMMAND css-binding-test "${CMAKE_CURRENT_SOURCE_DIR}/queries/highlights.scm")
+  add_test(NAME css-binding COMMAND css-binding-test ${highlights})
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/runtime-prefix.txt" "${runtime}\n")
 endif()

@@ -1,5 +1,6 @@
 ==================
 Top-level group rules contain full style selectors
+:language(css)
 ==================
 @supports (a:b) { p:hover {} }
 
@@ -30,6 +31,7 @@ Top-level group rules contain full style selectors
 
 ==================
 Custom property block value and dashed type selector remain distinct
+:language(css)
 ==================
 a { --x: hover {}; --y {} }
 
@@ -63,6 +65,7 @@ a { --x: hover {}; --y {} }
 
 ==================
 Layout around a colon keeps a lone curly block inside the declaration value
+:language(css)
 ==================
 a { x : { y:z } ; p :hover {} }
 
@@ -103,6 +106,7 @@ a { x : { y:z } ; p :hover {} }
 
 ==================
 A lone curly block value stays in its declaration even when the block reads as declarations with priorities
+:language(css)
 ==================
 a { x: {p:{}; q:{} !important} !important; y :{r:{}}; z:{}/*c*/!important }
 
@@ -155,6 +159,7 @@ a { x: {p:{}; q:{} !important} !important; y :{r:{}}; z:{}/*c*/!important }
 
 ==================
 Declarations surrounding a type-prefixed nested rule retain source order
+:language(css)
 ==================
 a { color: red; p:hover {} color: blue }
 
@@ -196,6 +201,7 @@ a { color: red; p:hover {} color: blue }
 
 ==================
 Explicit nesting selector and leading combinator own separate nested rules
+:language(css)
 ==================
 a { &:hover {} > p {} }
 
@@ -233,6 +239,7 @@ a { &:hover {} > p {} }
 
 ==================
 Nested group rules keep declarations and relative selectors
+:language(css)
 ==================
 a { @media screen { color: red; & {} } }
 
@@ -270,6 +277,7 @@ a { @media screen { color: red; & {} } }
 
 ==================
 An adjacent class and namespace bar start a nested rule and the next declaration stays outside
+:language(css)
 ==================
 a{ns|p.x{v:1}w:0}
 
@@ -314,6 +322,7 @@ a{ns|p.x{v:1}w:0}
 
 ==================
 A missing pseudo name owns its colon while a custom property keeps the same block inside its value
+:language(css)
 ==================
 a{p:#x{}y:0;--p:#x{}y:0}
 
@@ -364,6 +373,7 @@ a{p:#x{}y:0;--p:#x{}y:0}
 
 ==================
 A function after pseudo-name whitespace stays in the nested selector and the next declaration stays outside
+:language(css)
 ==================
 a{p: f(x;y){}z:1}
 
@@ -411,6 +421,7 @@ a{p: f(x;y){}z:1}
 
 ==================
 An unknown at-rule interrupts style nesting for a media rule while its outer sibling stays a declaration
+:language(css)
 ==================
 a{@media all{color:red}@unknown{@media all{color:red}}width:0}
 

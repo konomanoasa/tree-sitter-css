@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -64,12 +64,30 @@ test("grammar names, scopes, paths and file types match the supported languages"
         fileTypes,
       ],
     ),
-    [["css", "source.css", ".", ["css"]]],
+    [
+      ["css", "source.css", ".", ["css"]],
+      ["inline_css", "source.css.inline", "inline_css", undefined],
+    ],
   );
-  assert.equal(configuration.grammars[0].highlights, "queries/highlights.scm");
-  assert.deepEqual(configuration.grammars[0]["external-files"], [
-    "src/tokens.h",
-  ]);
+  for (const grammar of configuration.grammars) {
+    assert.deepEqual(grammar["external-files"], [
+      "common/grammar.js",
+      "common/scanner.h",
+      grammar.path === "." ? "src/tokens.h" : "inline_css/src/tokens.h",
+    ]);
+  }
+});
+
+test("each grammar has its own highlight query and matching Swift resource", () => {
+  for (const { name, path, highlights } of configuration.grammars) {
+    assert.equal(highlights, posix.join(path, "queries/highlights.scm"));
+    assert.deepEqual(
+      readFileSync(
+        join(root, "bindings/swift/queries", name, "highlights.scm"),
+      ),
+      readFileSync(join(root, highlights)),
+    );
+  }
 });
 
 function checkGenerated(directory, expectedStatus) {
@@ -81,15 +99,25 @@ function checkGenerated(directory, expectedStatus) {
   ).stderr;
 }
 
-test("generation reports stale and missing files without rewriting them", {
+test("generation reports stale, missing and extra files without rewriting them", {
   skip: !referencePlatform,
 }, () => {
   const cache = join(root, "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
   using scratch = mkdtempDisposableSync(join(cache, "generated-check-"));
   const directory = scratch.path;
-  const paths = new Set(["package.json", "scripts", "tree-sitter.json"]);
-  for (const { path, "external-files": files } of configuration.grammars) {
+  const paths = new Set([
+    "bindings/swift/queries",
+    "package.json",
+    "scripts",
+    "tree-sitter.json",
+  ]);
+  for (const {
+    path,
+    highlights,
+    "external-files": files,
+  } of configuration.grammars) {
+    paths.add(highlights);
     paths.add(join(path, "grammar.js"));
     paths.add(join(path, "src"));
     for (const file of files) paths.add(file);
@@ -105,10 +133,18 @@ test("generation reports stale and missing files without rewriting them", {
   const missingFiles = configuration.grammars.map(({ path }) =>
     join(path, "src", "parser.c"),
   );
+  const swift = join("bindings", "swift", "queries");
+  const [first, second] = configuration.grammars;
+  staleFiles.push(join(swift, first.name, "highlights.scm"));
+  missingFiles.push(join(swift, second.name, "highlights.scm"));
+  const extra = join(swift, "extra.scm");
+  writeFileSync(join(directory, extra), "(unexpected)\n");
   for (const file of staleFiles) appendFileSync(join(directory, file), "\n");
   for (const file of missingFiles) rmSync(join(directory, file));
 
   const diagnostic = checkGenerated(directory, 1);
+  assert.ok(diagnostic.includes(extra), diagnostic);
+  assert.ok(existsSync(join(directory, extra)));
   for (const file of staleFiles) {
     assert.ok(diagnostic.includes(file), diagnostic);
     assert.equal(

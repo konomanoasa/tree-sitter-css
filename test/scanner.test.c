@@ -1,5 +1,5 @@
 #include <assert.h>
-#include "../src/tree_sitter/parser.h"
+#include "../common/scanner.h"
 
 typedef struct {
   TSLexer lexer;
@@ -27,8 +27,6 @@ static void mock_mark_end(TSLexer *lexer) {
   in->end = in->position;
 }
 
-#include "../src/scanner.c"
-
 static unsigned expect_scan(
   void *scanner,
   const int32_t *source,
@@ -45,7 +43,7 @@ static unsigned expect_scan(
     .end = UINT32_MAX
   };
   in.lexer.lookahead = length ? source[0] : 0;
-  assert(tree_sitter_css_external_scanner_scan(scanner, &in.lexer, valid));
+  assert(scanner_scan(scanner, &in.lexer, valid));
   assert(in.lexer.result_symbol == token);
   assert((in.end == UINT32_MAX ? in.position : in.end) == end);
   return in.position;
@@ -64,14 +62,14 @@ static unsigned expect_token(
 
 static void restore(void *scanner, void *saved, unsigned expected_length) {
   char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
-  unsigned length = tree_sitter_css_external_scanner_serialize(saved, buffer);
+  unsigned length = serialize(saved, buffer);
   assert(length == expected_length);
-  tree_sitter_css_external_scanner_deserialize(scanner, buffer, length);
+  deserialize(scanner, buffer, length);
 }
 
 static void restored_value_ends_at_its_terminator(void) {
-  void *saved = tree_sitter_css_external_scanner_create();
-  void *scanner = tree_sitter_css_external_scanner_create();
+  void *saved = ts_calloc(1, sizeof(Scanner));
+  void *scanner = ts_calloc(1, sizeof(Scanner));
   const int32_t value[] = {'a', ' ', ';', ' ', 'b'};
   const bool start[TOKEN_COUNT] = {[BOUNDED_START] = true};
   const bool end[TOKEN_COUNT] = {[VALUE_GAP] = true, [BOUNDED_END] = true};
@@ -79,13 +77,14 @@ static void restored_value_ends_at_its_terminator(void) {
   restore(scanner, saved, BOUNDS_SIZE);
   assert(expect_scan(scanner, value + 1, 4, end, BOUNDED_END, 0) == 1);
   restore(saved, scanner, 0);
-  tree_sitter_css_external_scanner_destroy(scanner);
-  tree_sitter_css_external_scanner_destroy(saved);
+  ts_free(scanner);
+  ts_free(saved);
 }
 
+#ifndef CSS_INLINE
 static void restored_pseudo_url_boundary_applies_once(void) {
-  void *saved = tree_sitter_css_external_scanner_create();
-  void *scanner = tree_sitter_css_external_scanner_create();
+  void *saved = ts_calloc(1, sizeof(Scanner));
+  void *scanner = ts_calloc(1, sizeof(Scanner));
   const int32_t url[] = {'u', 'r', 'l', '('};
   const bool name[TOKEN_COUNT] = {
     [NAME_BOUNDARY] = true,
@@ -96,10 +95,11 @@ static void restored_pseudo_url_boundary_applies_once(void) {
   restore(scanner, saved, 1);
   expect_scan(scanner, url, 4, after, AFTER_PSEUDO_URL_BOUNDARY, 0);
   restore(saved, scanner, 0);
-  tree_sitter_css_external_scanner_destroy(scanner);
-  tree_sitter_css_external_scanner_destroy(saved);
+  ts_free(scanner);
+  ts_free(saved);
 }
 
+#endif
 static void value_tail_follows_a_complete_declaration(void) {
   const int32_t value[] = {'(', '"', ')', '/', '*', '"', ')', ';'};
   Scanner scanner = {0};
@@ -128,10 +128,12 @@ static void deep_value_keeps_inner_terminators(void) {
 }
 
 int main(void) {
+#ifndef CSS_INLINE
   const int32_t column[] = {'|', '|', 'a'};
   expect_token(column, 3, COLUMN_OPERATOR, 2);
   const int32_t split_column[] = {'|', '/', '*', '*', '/', '|'};
   assert(expect_token(split_column, 6, COLUMN_BAR, 1) == 5);
+#endif
   const int32_t escaped_url[] =
     {'\\', '7', '5', 'r', 'l', '(', ' ', ' ', '"', 'x', '"', ')'};
   expect_token(escaped_url, 12, LEX_QUOTED_URL_OPEN, 0);
@@ -142,8 +144,10 @@ int main(void) {
   expect_token(embedded_nul, 3, LAST_NAME_TEXT, 3);
   const int32_t bad_bytes[] = {-1, -1, 0xfffd};
   expect_token(bad_bytes, 3, DECODE_ERROR, 2);
+#ifndef CSS_INLINE
   const int32_t gap_behind_bad_bytes[] = {' ', 'a'};
   expect_token(gap_behind_bad_bytes, 2, NAMESPACE_GAP, 0);
+#endif
   const int32_t range_limit[] = {'U', '+', '1', '2', '3', '4', '5', '6', '7'};
   assert(expect_token(range_limit, 9, RANGE_SINGLE, 2) == 8);
   const int32_t range_end_limit[] =
@@ -157,8 +161,10 @@ int main(void) {
   expect_token(dimension_eof, 4, LEX_DIMENSION_EOF, 0);
   const int32_t hash_eof[] = {'#', '1', '\\'};
   expect_token(hash_eof, 3, LEX_HASH_EOF, 1);
+#ifndef CSS_INLINE
   const int32_t id_eof[] = {'#', 'a', '\\'};
   expect_token(id_eof, 3, LEX_ID_HASH_EOF, 1);
+#endif
   const int32_t at_keyword_eof[] = {'@', 'x', '\\'};
   expect_token(at_keyword_eof, 3, LEX_AT_KEYWORD_EOF, 1);
   const int32_t escape_eof[] = {'\\'};
@@ -169,11 +175,24 @@ int main(void) {
   const int32_t escaped_name_tail[] = {'a', '\\', 'a', '\\', 'a'};
   assert(expect_token(escaped_name_tail, 5, HEX_ESCAPE_DIGITS, 1) == 1);
   expect_token(NULL, 0, END, 0);
+#ifndef CSS_INLINE
   const int32_t modifier_before_numbers[] =
     {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};
   assert(expect_token(modifier_before_numbers, 11, LEX_MODIFIER, 0) == 8);
+#endif
   restored_value_ends_at_its_terminator();
+#ifdef CSS_INLINE
+  const bool item[TOKEN_COUNT] =
+    {[NON_DECLARATION] = true, [ITEM_START] = true, [AT_RULE_START] = true};
+  const int32_t nested[] = {'a', ':', 'x', '{', '}'};
+  expect_scan(NULL, nested, 5, item, NON_DECLARATION, 0);
+  const int32_t custom[] = {'-', '-', 'a', ':', 'x', '{', '}'};
+  expect_scan(NULL, custom, 7, item, ITEM_START, 0);
+  const int32_t at_rule[] = {'@', 'x', ';'};
+  expect_scan(NULL, at_rule, 3, item, AT_RULE_START, 0);
+#else
   restored_pseudo_url_boundary_applies_once();
+#endif
   value_tail_follows_a_complete_declaration();
   deep_value_keeps_inner_terminators();
   return 0;

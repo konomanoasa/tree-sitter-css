@@ -8,6 +8,7 @@ extern "C" {
 #endif
 
 const TSLanguage *tree_sitter_css(void);
+const TSLanguage *tree_sitter_inline_css(void);
 
 #ifdef __cplusplus
 }

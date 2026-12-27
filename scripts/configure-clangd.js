@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { root } from "./tree-sitter.js";
+import { grammars, root } from "./tree-sitter.js";
 
 const commandTimeoutMs = 60_000;
 export const diagnosticTimeoutMs = 180_000;
@@ -172,12 +172,18 @@ function pythonBindingCommand(clang) {
   ]);
 }
 
+export const goSources = grammars.flatMap(({ name }) => [
+  `bindings/go/${name}_parser.c`,
+  `bindings/go/${name}_scanner.c`,
+]);
+
 export function configureClangd(clang) {
   const commands = [
     ...readCommands(configureCBinding()),
     nodeBindingCommand(),
     pythonBindingCommand(clang),
-    cCommand(clang, "bindings/go/scanner.c"),
+    ...goSources.map((file) => cCommand(clang, file)),
+    cCommand(clang, "common/scanner.h", ["-xc-header"]),
     cCommand(clang, "test/scanner.test.c"),
   ];
   writeFileSync(

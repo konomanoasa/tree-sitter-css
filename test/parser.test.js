@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import { createParser } from "./support/parser.js";
 
 const nestingDepth = 2048;
@@ -215,14 +216,25 @@ test("selector lists retain the valid selector after a malformed comma-separated
   }
 });
 
-for (const { name, source, nodeType, count } of [
+const nestedValue = `x:${"f(".repeat(nestingDepth)}0${")".repeat(nestingDepth)}`;
+
+for (const { language, name, source, nodeType, count } of [
   {
-    name: "nested functions retain the innermost numeric value",
-    source: `a{x:${"f(".repeat(nestingDepth)}0${")".repeat(nestingDepth)}}`,
+    language: css,
+    name: "nested functions retain the innermost numeric value in a stylesheet",
+    source: `a{${nestedValue}}`,
     nodeType: "function",
     count: nestingDepth,
   },
   {
+    language: inline_css,
+    name: "nested functions retain the innermost numeric value in a declaration list",
+    source: nestedValue,
+    nodeType: "function",
+    count: nestingDepth,
+  },
+  {
+    language: css,
     name: "nested style rules retain the innermost declaration",
     source: `a{${"&{".repeat(nestingDepth)}x:0${"}".repeat(nestingDepth + 1)}`,
     nodeType: "style_rule",
@@ -230,7 +242,7 @@ for (const { name, source, nodeType, count } of [
   },
 ]) {
   test(name, () => {
-    const root = createParser().parse(source).rootNode;
+    const root = createParser(language).parse(source).rootNode;
     assert.equal(root.endIndex, source.length);
     assert.equal(root.hasError, false);
     assert.equal(root.descendantsOfType("syntax_issue").length, 0);
@@ -239,5 +251,28 @@ for (const { name, source, nodeType, count } of [
     const value = root.namedDescendantForIndex(start, start + 1);
     assert.equal(value.type, "number_digits");
     assert.equal(value.text, "0");
+  });
+}
+
+for (const [property, value] of [
+  ["color", "red"],
+  ["--a", "{x;y}"],
+  ["unicode-range", "U+AB"],
+]) {
+  test(`inline_css keeps a stray brace in the value of ${property} and preserves the next declaration`, () => {
+    const prefix = `${property}:${value}`;
+    const source = `${prefix}}x;y:1`;
+    const root = createParser(inline_css).parse(source).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(
+      root.descendantsOfType("declaration").map((n) => n.text),
+      [`${prefix}}x`, "y:1"],
+    );
+    assert.deepEqual(
+      root
+        .descendantsOfType("unexpected_closing_delimiter")
+        .map((n) => [n.startIndex, n.endIndex]),
+      [[prefix.length, prefix.length + 1]],
+    );
   });
 }

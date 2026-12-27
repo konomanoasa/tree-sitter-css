@@ -15,11 +15,17 @@ setup(
             "tree_sitter_css.binding",
             sources=[
                 "bindings/python/binding.c",
+                "inline_css/src/parser.c",
+                "inline_css/src/scanner.c",
                 "src/parser.c",
                 "src/scanner.c",
             ],
-            include_dirs=["src"],
+            include_dirs=["src", "inline_css/src"],
             depends=[
+                "common/scanner.h",
+                "inline_css/src/tokens.h",
+                "inline_css/src/tree_sitter/alloc.h",
+                "inline_css/src/tree_sitter/parser.h",
                 "src/tokens.h",
                 "src/tree_sitter/alloc.h",
                 "src/tree_sitter/parser.h",

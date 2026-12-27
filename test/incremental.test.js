@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import { createParser, parseBytes } from "./support/parser.js";
 
 function point(source, index) {
@@ -7,10 +8,15 @@ function point(source, index) {
   return { row: lines.length - 1, column: lines.at(-1).length };
 }
 
-function publicTree(node) {
+function publicTree(node, reasons = []) {
+  if (node.type === "syntax_issue")
+    reasons.push(node.firstNamedChild?.firstNamedChild?.type);
   if (node.isMissing) return [];
   const children = node.children.flatMap((child, index) =>
-    publicTree(child).map((tree) => [node.fieldNameForChild(index), tree]),
+    publicTree(child, reasons).map((tree) => [
+      node.fieldNameForChild(index),
+      tree,
+    ]),
   );
   if (node.isError) return children.map(([, tree]) => tree);
   return [
@@ -32,7 +38,54 @@ const pseudoUrlReasons = [
   "missing_rule_block",
 ];
 
-for (const { name, initial, edits } of [
+for (const { name, language = css, initial, edits } of [
+  {
+    name: "inline_css repairs a stray brace and reclassifies a rule when its body is removed",
+    language: inline_css,
+    initial: "a:x;color:red",
+    edits: [
+      {
+        startIndex: 3,
+        remove: "",
+        insert: "}",
+        reasons: ["unexpected_closing_delimiter"],
+      },
+      {
+        startIndex: 3,
+        remove: "}",
+        insert: "{}",
+        reasons: ["disallowed_rule"],
+      },
+      { startIndex: 3, remove: "{}", insert: "", reasons: [] },
+      {
+        startIndex: 0,
+        remove: "a",
+        insert: "",
+        reasons: ["missing_property_name"],
+      },
+      { startIndex: 0, remove: "", insert: "a", reasons: [] },
+    ],
+  },
+  {
+    name: "inline_css recovers following declarations after closing a string and a comment",
+    language: inline_css,
+    initial: 'x:"a";y:0',
+    edits: [
+      {
+        startIndex: 4,
+        remove: '"',
+        insert: "",
+        reasons: ["missing_string_close"],
+      },
+      {
+        startIndex: 4,
+        remove: "",
+        insert: '"/*',
+        reasons: ["missing_comment_close"],
+      },
+      { startIndex: 7, remove: "", insert: "*/", reasons: [] },
+    ],
+  },
   {
     name: "editing comments keeps the missing class name at the dot until a name follows",
     initial: "./**/{}",
@@ -1314,8 +1367,8 @@ for (const { name, initial, edits } of [
   },
 ]) {
   test(name, () => {
-    const parser = createParser();
-    const reference = createParser();
+    const parser = createParser(language);
+    const reference = createParser(language);
     let source = initial;
     let tree = parser.parse(source);
     for (const {
@@ -1344,18 +1397,13 @@ for (const { name, initial, edits } of [
         newEndPosition: point(next, startIndex + insert.length),
       });
       tree = parser.parse(next, tree);
+      const actualReasons = [];
       assert.deepEqual(
-        publicTree(tree.rootNode),
+        publicTree(tree.rootNode, actualReasons),
         publicTree(reference.parse(next).rootNode),
         next,
       );
-      assert.deepEqual(
-        tree.rootNode
-          .descendantsOfType("syntax_issue")
-          .map((issue) => issue.firstNamedChild?.firstNamedChild?.type),
-        reasons,
-        next,
-      );
+      assert.deepEqual(actualReasons, reasons, next);
       if (references)
         assert.deepEqual(
           tree.rootNode.descendantsOfType("function").flatMap((fn) => {
@@ -1450,51 +1498,63 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
   }
 });
 
-test("editing a declaration in the middle of a long stylesheet preserves the neighboring rules", () => {
-  const rule = ".card > p { width: calc(1px + 2%); &:hover { color: red } }\n";
-  const ruleCount = 4096;
-  const middle = Math.floor(ruleCount / 2);
-  const column = rule.indexOf("1px");
-  const offset = middle * rule.length + column;
-  const source = rule.repeat(ruleCount);
-  const next = `${source.slice(0, offset)}2${source.slice(offset + 1)}`;
-  const parser = createParser();
-  const tree = parser.parse(source);
-  const position = { row: middle, column };
-  const end = { row: middle, column: column + 1 };
+for (const { language, kind, item } of [
+  {
+    language: css,
+    kind: "stylesheet",
+    item: ".card > p { width: calc(1px + 2%); &:hover { color: red } }\n",
+  },
+  {
+    language: inline_css,
+    kind: "declaration list",
+    item: "width: calc(1px + 2%);\n",
+  },
+]) {
+  test(`editing a declaration in a long ${kind} preserves its neighbors`, () => {
+    const itemCount = 4096;
+    const middle = Math.floor(itemCount / 2);
+    const column = item.indexOf("1px");
+    const offset = middle * item.length + column;
+    const source = item.repeat(itemCount);
+    const next = `${source.slice(0, offset)}2${source.slice(offset + 1)}`;
+    const parser = createParser(language);
+    const tree = parser.parse(source);
+    const position = { row: middle, column };
+    const end = { row: middle, column: column + 1 };
 
-  const check = (root, value) => {
-    assert.equal(root.endIndex, source.length);
-    assert.equal(root.hasError, false);
-    assert.equal(root.namedChildCount, ruleCount);
-    assert.equal(root.descendantsOfType("syntax_issue").length, 0);
-    for (const [row, expected] of [
-      [middle - 1, "1px"],
-      [middle, value],
-      [middle + 1, "1px"],
-    ]) {
-      const start = row * rule.length + column;
-      const number = root.namedDescendantForIndex(start, start + 1).parent;
-      assert.ok(number);
-      assert.equal(number.type, "number");
-      assert.equal(number.parent?.type, "dimension");
-      assert.equal(number.parent.text, expected);
-      assert.equal(number.parent.childForFieldName("unit")?.text, "px");
-    }
-  };
+    const check = (root, value) => {
+      assert.equal(root.endIndex, source.length);
+      assert.equal(root.hasError, false);
+      assert.equal(root.namedChildCount, itemCount);
+      assert.equal(root.descendantsOfType("syntax_issue").length, 0);
+      for (const [row, expected] of [
+        [middle - 1, "1px"],
+        [middle, value],
+        [middle + 1, "1px"],
+      ]) {
+        const start = row * item.length + column;
+        const number = root.namedDescendantForIndex(start, start + 1).parent;
+        assert.ok(number);
+        assert.equal(number.type, "number");
+        assert.equal(number.parent?.type, "dimension");
+        assert.equal(number.parent.text, expected);
+        assert.equal(number.parent.childForFieldName("unit")?.text, "px");
+      }
+    };
 
-  check(tree.rootNode, "1px");
-  tree.edit({
-    startIndex: offset,
-    oldEndIndex: offset + 1,
-    newEndIndex: offset + 1,
-    startPosition: position,
-    oldEndPosition: end,
-    newEndPosition: end,
+    check(tree.rootNode, "1px");
+    tree.edit({
+      startIndex: offset,
+      oldEndIndex: offset + 1,
+      newEndIndex: offset + 1,
+      startPosition: position,
+      oldEndPosition: end,
+      newEndPosition: end,
+    });
+    check(parser.parse(next, tree).rootNode, "2px");
+    check(createParser(language).parse(next).rootNode, "2px");
   });
-  check(parser.parse(next, tree).rootNode, "2px");
-  check(createParser().parse(next).rootNode, "2px");
-});
+}
 
 test("resuming a parse after any stop keeps its nodes and the fields of repeated items", () => {
   const parser = createParser();
@@ -1523,4 +1583,30 @@ test("resuming a parse after any stop keeps its nodes and the fields of repeated
         );
       }
     }
+});
+
+test("inline_css parses each included attribute range at its own source position", () => {
+  const parser = createParser(inline_css);
+  const source = '<a style="color:red"><b style="width:0">';
+  for (const value of ["color:red", "width:0"]) {
+    const startIndex = source.indexOf(value);
+    const endIndex = startIndex + value.length;
+    const { rootNode } = parser.parse(source, undefined, {
+      includedRanges: [
+        {
+          startIndex,
+          endIndex,
+          startPosition: point(source, startIndex),
+          endPosition: point(source, endIndex),
+        },
+      ],
+    });
+    assert.equal(rootNode.type, "declaration_list");
+    assert.deepEqual(
+      rootNode
+        .descendantsOfType("declaration")
+        .map((node) => [node.text, node.startIndex, node.endIndex]),
+      [[value, startIndex, endIndex]],
+    );
+  }
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import css from "@konomanoasa/tree-sitter-css";
+import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import { createParser, parseBytes } from "./support/parser.js";
 
 test("isolated UTF-16 surrogates retain their positions in CSS identifiers without encoding errors", () => {
@@ -1773,5 +1773,82 @@ test("a field name resolves to the first direct child with that field or to no n
         );
       }
     }
+  }
+});
+
+for (const { name, language, source } of [
+  { name: "css", language: css, source: "a{width:2px!important}" },
+  { name: "inline_css", language: inline_css, source: "width:2px!important" },
+])
+  test(`${name} uses the same declaration fields and relative leaf ranges`, () => {
+    const [declaration] = createParser(language)
+      .parse(source)
+      .rootNode.descendantsOfType("declaration");
+    const start = declaration.startIndex;
+    assert.deepEqual(
+      declaration.children.map((child, index) => [
+        declaration.fieldNameForChild(index) ?? null,
+        child.type,
+      ]),
+      [
+        ["name", "identifier"],
+        [null, ":"],
+        ["value", "declaration_value"],
+        ["priority", "important"],
+      ],
+    );
+    function leaves(node) {
+      if (node.childCount) return node.children.flatMap(leaves);
+      return [
+        [node.type, node.startIndex - start, node.endIndex - start, node.text],
+      ];
+    }
+    assert.deepEqual(leaves(declaration), [
+      ["identifier_content", 0, 5, "width"],
+      [":", 5, 6, ":"],
+      ["number_digits", 6, 7, "2"],
+      ["identifier_content", 7, 9, "px"],
+      ["!", 9, 10, "!"],
+      ["identifier_content", 10, 19, "important"],
+    ]);
+  });
+
+test("inline_css limits each issue to its own source range and keeps the following declaration", () => {
+  const root = createParser(inline_css).parse(")]}@x;5;:red;width:0").rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), [
+    ["declaration_list", "unexpected_closing_delimiter", 0, 1],
+    ["declaration_list", "unexpected_closing_delimiter", 1, 2],
+    ["declaration_list", "unexpected_closing_delimiter", 2, 3],
+    ["declaration_list", "disallowed_rule", 3, 6],
+    ["declaration_list", "invalid_declaration", 6, 7],
+    ["declaration", "missing_property_name", 8, 8],
+  ]);
+  assert.equal(root.lastNamedChild?.type, "declaration");
+  assert.equal(root.lastNamedChild?.text, "width:0");
+});
+
+test("inline_css keeps the byte range of a damaged property after the BOM", () => {
+  const tree = parseBytes(
+    Buffer.from("\xef\xbb\xbfc\xffx:0;y:1", "latin1"),
+    "",
+    "source.css.inline",
+  );
+  assert.ok(tree.includes("name: (identifier [0, 3] - [0, 6]"), tree);
+  assert.ok(tree.includes("(invalid_encoding [0, 4] - [0, 5]"), tree);
+  assert.ok(tree.includes("(declaration [0, 9] - [0, 12]"), tree);
+});
+
+test("inline_css preserves supplementary and isolated surrogates across UTF-16 chunks", () => {
+  const parser = createParser(inline_css);
+  for (const bufferSize of [2, 3, 4]) {
+    const root = parser.parse("x:😀\ud800", null, { bufferSize }).rootNode;
+    assert.deepEqual(root.descendantsOfType("syntax_issue"), []);
+    assert.deepEqual(
+      root
+        .descendantsOfType("declaration_value")
+        .map((node) => [node.startIndex, node.endIndex]),
+      [[2, 5]],
+    );
   }
 });

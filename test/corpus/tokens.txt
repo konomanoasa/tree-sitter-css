@@ -1,5 +1,6 @@
 ==================
 Signed dimensions, fractions, exponents and percent signs
+:language(css)
 ==================
 a{x:-1.2e+2px +.5% 0e4 1e+ 2.}
 ---
@@ -49,6 +50,7 @@ a{x:-1.2e+2px +.5% 0e4 1e+ 2.}
 
 ==================
 A descriptor retokenizes literal Unicode ranges throughout its value
+:language(css)
 ==================
 @font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, U+????, var(--r, [U+1F600]); x:U+26 }
 
@@ -102,6 +104,7 @@ A descriptor retokenizes literal Unicode ranges throughout its value
 
 ==================
 A comment cut off by a retokenized value stays in the block before the next comment and declaration
+:language(css)
 ==================
 @font-face{unicode-range:U+2url(a")/*")/*next*/;x:y}
 ---
@@ -142,6 +145,7 @@ A comment cut off by a retokenized value stays in the block before the next comm
 
 ==================
 Whitespace inside a URL owns an invalid issue and its remaining source
+:language(css)
 ==================
 a{x:url(a b)}
 ---
@@ -171,6 +175,7 @@ a{x:url(a b)}
 
 ==================
 A backslash before a raw newline is a delimiter and the following name remains separate
+:language(css)
 ==================
 a{x:a\
 b}
@@ -201,6 +206,7 @@ b}
 
 ==================
 Quoted and unquoted URL tokens include escaped function names
+:language(css)
 ==================
 a{x:url("x\41") \75rl( x\42 )}
 ---
@@ -239,6 +245,7 @@ a{x:url("x\41") \75rl( x\42 )}
 
 ==================
 Unescaped newline terminates a string and retains its content
+:language(css)
 ==================
 a{x:'ab
 }
@@ -265,6 +272,7 @@ a{x:'ab
 
 ==================
 EOF retains both the unterminated string and enclosing block
+:language(css)
 ==================
 a{x:"a
 ---
@@ -293,6 +301,7 @@ a{x:"a
 
 ==================
 Escaped characters and escaped whitespace stay in their names
+:language(css)
 ==================
 a{x:x\20 y #\31 2 @a\62  3\70 x}
 ---
@@ -337,6 +346,7 @@ a{x:x\20 y #\31 2 @a\62  3\70 x}
 
 ==================
 Escaped var names take a reference before the comma and a nested fallback owns its own reference
+:language(css)
 ==================
 a{x:v\61 r( --x /**/, var(--y, --z))}
 
@@ -377,6 +387,7 @@ a{x:v\61 r( --x /**/, var(--y, --z))}
 
 ==================
 An escaped identifier ending at EOF retains its name and the missing code point
+:language(css)
 ==================
 .\
 ---
@@ -398,6 +409,7 @@ An escaped identifier ending at EOF retains its name and the missing code point
 
 ==================
 Literal HTML comment delimiters and an escaped hyphen have distinct token boundaries
+:language(css)
 ==================
 <!-- --> -\2d>p { x: <!-- --> }
 
@@ -426,6 +438,7 @@ Literal HTML comment delimiters and an escaped hyphen have distinct token bounda
 
 ==================
 Unclosed comment owns its contents and zero-width issue
+:language(css)
 ==================
 /*a * b
 ---

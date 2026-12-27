@@ -85,18 +85,9 @@
 
 ([
   ":"
-  "::"
   ","
   ";"
 ] @punctuation.delimiter
-  (#not-eq? @punctuation.delimiter ""))
-
-((class_selector
-  "." @punctuation.delimiter)
-  (#not-eq? @punctuation.delimiter ""))
-
-((namespace_prefix
-  "|" @punctuation.delimiter)
   (#not-eq? @punctuation.delimiter ""))
 
 ((dimension
@@ -112,6 +103,52 @@
   reference: (identifier
     (identifier_content) @variable))
   (#not-eq? @variable ""))
+
+((declaration
+  name: (identifier
+    (identifier_content) @property))
+  (#not-eq? @property ""))
+
+([
+  (important
+    "!" @punctuation.special)
+  (incomplete_priority
+    "!" @punctuation.special)
+]
+  (#not-eq? @punctuation.special ""))
+
+((important
+  name: (identifier
+    (identifier_content) @keyword.modifier))
+  (#not-eq? @keyword.modifier ""))
+
+([
+  "<!--"
+  "-->"
+] @punctuation.special
+  (#not-eq? @punctuation.special ""))
+
+((number_sign) @operator
+  (#not-eq? @operator ""))
+
+((at_rule
+  name: (at_keyword
+    [
+      "@"
+      (identifier_content)
+    ] @keyword.directive))
+  (#not-eq? @keyword.directive ""))
+
+("::" @punctuation.delimiter
+  (#not-eq? @punctuation.delimiter ""))
+
+((class_selector
+  "." @punctuation.delimiter)
+  (#not-eq? @punctuation.delimiter ""))
+
+((namespace_prefix
+  "|" @punctuation.delimiter)
+  (#not-eq? @punctuation.delimiter ""))
 
 ((type_selector
   name: [
@@ -218,40 +255,7 @@
 ((nesting_selector) @variable.builtin
   (#not-eq? @variable.builtin ""))
 
-((declaration
-  name: (identifier
-    (identifier_content) @property))
-  (#not-eq? @property ""))
-
-((at_rule
-  name: (at_keyword
-    [
-      "@"
-      (identifier_content)
-    ] @keyword.directive))
-  (#not-eq? @keyword.directive ""))
-
 ([
-  (important
-    "!" @punctuation.special)
-  (incomplete_priority
-    "!" @punctuation.special)
-]
-  (#not-eq? @punctuation.special ""))
-
-((important
-  name: (identifier
-    (identifier_content) @keyword.modifier))
-  (#not-eq? @keyword.modifier ""))
-
-([
-  "<!--"
-  "-->"
-] @punctuation.special
-  (#not-eq? @punctuation.special ""))
-
-([
-  (number_sign) @operator
   (an_plus_b
     [
       "+"

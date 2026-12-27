@@ -1,0 +1,162 @@
+==================
+Empty attribute has an empty declaration list
+:language(inline_css)
+==================
+
+---
+
+(declaration_list)
+
+==================
+Empty entries and final declaration without a semicolon keep the separators on the root
+:language(inline_css)
+:cst
+==================
+;;color:red; margin:0
+---
+
+0:0  - 0:21   declaration_list
+0:0  - 0:1      ";"
+0:1  - 0:2      ";"
+0:2  - 0:11     declaration
+0:2  - 0:7        name: identifier
+0:2  - 0:7          identifier_content `color`
+0:7  - 0:8        ":"
+0:8  - 0:11       value: declaration_value
+0:8  - 0:11         identifier
+0:8  - 0:11           identifier_content `red`
+0:11 - 0:12     ";"
+0:13 - 0:21     declaration
+0:13 - 0:19       name: identifier
+0:13 - 0:19         identifier_content `margin`
+0:19 - 0:20       ":"
+0:20 - 0:21       value: declaration_value
+0:20 - 0:21         number
+0:20 - 0:21           number_digits `0`
+
+==================
+Custom property block keeps its internal semicolon and the next declaration owns its priority
+:language(inline_css)
+==================
+--a:{x;y};color:var(--a)!important
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (simple_block
+        (identifier
+          (identifier_content))
+        (identifier
+          (identifier_content)))))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (function
+        name: (function_token
+          name: (identifier
+            (identifier_content)))
+        reference: (identifier
+          (identifier_content))))
+    priority: (important
+      name: (identifier
+        (identifier_content)))))
+
+==================
+An unmatched right brace does not close the declaration list
+:language(inline_css)
+==================
+color:red;};margin:0
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (identifier
+        (identifier_content))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (unexpected_closing_delimiter)))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (number
+        (number_digits)))))
+
+==================
+At-rules and qualified rules leave the following declaration outside their bodies
+:language(inline_css)
+==================
+@media x{}a{}color:red
+---
+
+(declaration_list
+  issue: (syntax_issue
+    (invalid_syntax
+      (disallowed_rule
+        (at_rule
+          name: (at_keyword
+            (identifier_content))
+          prelude: (at_rule_prelude
+            (identifier
+              (identifier_content)))
+          body: (simple_block)))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (disallowed_rule
+        (qualified_rule
+          prelude: (qualified_rule_prelude
+            (identifier
+              (identifier_content)))
+          body: (simple_block)))))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (identifier
+        (identifier_content)))))
+
+==================
+Invalid items and missing names keep separate issues before the next semicolon
+:language(inline_css)
+==================
+@x;5;:red;color;margin
+---
+
+(declaration_list
+  issue: (syntax_issue
+    (invalid_syntax
+      (disallowed_rule
+        (at_rule
+          name: (at_keyword
+            (identifier_content))))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (invalid_declaration
+        (number
+          (number_digits)))))
+  (declaration
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_property_name)))
+    value: (declaration_value
+      (identifier
+        (identifier_content))))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_colon))))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_colon)))))

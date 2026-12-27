@@ -1,5 +1,6 @@
 ==================
 Custom property function and terminal important declaration
+:language(css)
 ==================
 a { --x: f(a;b); color: red !important }
 
@@ -38,6 +39,7 @@ a { --x: f(a;b); color: red !important }
 
 ==================
 Unknown at-rules retain their prelude and block
+:language(css)
 ==================
 @example (a:b) { item: x; } @flag x;
 
@@ -69,6 +71,7 @@ Unknown at-rules retain their prelude and block
 
 ==================
 Nonterminal priority spelling is part of the declaration value
+:language(css)
 ==================
 a{x: !important more; z: ! /*c*/ ImPorTant }
 
@@ -103,6 +106,7 @@ a{x: !important more; z: ! /*c*/ ImPorTant }
 
 ==================
 Percentage preludes in a generic at-rule keep their declaration block
+:language(css)
 ==================
 @keyframes move { 50% { left: 1px } }
 ---
@@ -133,6 +137,7 @@ Percentage preludes in a generic at-rule keep their declaration block
 
 ==================
 An at-keyword that starts an item opens an at-rule before a semicolon or a selector delimiter
+:language(css)
 ==================
 @w>p; a { @x; @y.z } @media { @v; }
 
@@ -174,6 +179,7 @@ An at-keyword that starts an item opens an at-rule before a semicolon or a selec
 
 ==================
 Semicolons inside nested simple blocks stay in the custom property
+:language(css)
 ==================
 a{--x:head {x;[y;z]} tail; empty:}
 
@@ -210,6 +216,7 @@ a{--x:head {x;[y;z]} tail; empty:}
 
 ==================
 Missing colon preserves the following declaration
+:language(css)
 ==================
 a { color red; width: 1px }
 
@@ -245,6 +252,7 @@ a { color red; width: 1px }
 
 ==================
 Mismatched closing tokens remain with their owners and later declarations survive
+:language(css)
 ==================
 a { x: f([) 1] } 2) ]; y: 3 }
 
@@ -290,6 +298,7 @@ a { x: f([) 1] } 2) ]; y: 3 }
 
 ==================
 An initial unmatched brace remains in the qualified prelude through its body
+:language(css)
 ==================
 } a { x:0 } b {}
 
@@ -321,6 +330,7 @@ An initial unmatched brace remains in the qualified prelude through its body
 
 ==================
 The item terminator bounds a malformed nested prelude before the next declaration
+:language(css)
 ==================
 a { ]x:0; y:1 }
 
@@ -356,6 +366,7 @@ a { ]x:0; y:1 }
 
 ==================
 A stylesheet at-rule accepts a closing brace in its prelude
+:language(css)
 ==================
 @flag } token;
 
@@ -371,6 +382,7 @@ A stylesheet at-rule accepts a closing brace in its prelude
 
 ==================
 A rules-only group retains each disallowed custom property through the next semicolon or group end
+:language(css)
 ==================
 @media x{--a:{} b{};c{} --bad:hover {} --tag {}}
 
@@ -419,6 +431,7 @@ A rules-only group retains each disallowed custom property through the next semi
 
 ==================
 A bare solidus starts the value of a declaration with a missing colon
+:language(css)
 ==================
 a { x/**//y; z:v }
 
@@ -453,6 +466,7 @@ a { x/**//y; z:v }
 
 ==================
 An empty rule and an empty nested rule keep their real bodies and the following declaration
+:language(css)
 ==================
 {} a{ {} color:red }
 
@@ -486,6 +500,7 @@ An empty rule and an empty nested rule keep their real bodies and the following 
 
 ==================
 A bodyless nested selector stops before the next declaration and the outer closing brace
+:language(css)
 ==================
 a{.first; z:0; .last } p{}
 
@@ -539,6 +554,7 @@ a{.first; z:0; .last } p{}
 
 ==================
 An invalid nested prelude and a generic qualified prelude end at their own item terminators
+:language(css)
 ==================
 a{?x; y:1} @unknown{3px; {} y:1}
 
@@ -595,6 +611,7 @@ a{?x; y:1} @unknown{3px; {} y:1}
 
 ==================
 A rules-only group closes after a bodyless selector and a bare property still requires a colon
+:language(css)
 ==================
 @media { .bad } a{color;}
 
@@ -632,6 +649,7 @@ A rules-only group closes after a bodyless selector and a bare property still re
 
 ==================
 A stray bracket in a rules-only group ends at the semicolon before the next style rule
+:language(css)
 ==================
 @media{]bad; p{}}
 
@@ -663,6 +681,7 @@ A stray bracket in a rules-only group ends at the semicolon before the next styl
 
 ==================
 Top-level malformed preludes keep semicolons and stray braces through the real block
+:language(css)
 ==================
 ;a{} --x:y;z}q{} p{}
 
@@ -705,6 +724,7 @@ Top-level malformed preludes keep semicolons and stray braces through the real b
 
 ==================
 A nested item starting with a backslash before a newline keeps the invalid escape in its prelude
+:language(css)
 ==================
 a { \
 x:0; y:1 }

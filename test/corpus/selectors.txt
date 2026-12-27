@@ -1,5 +1,6 @@
 ==================
 Descendant whitespace separates compounds; a comment alone joins two classes
+:language(css)
 ==================
 .a .b, .a/**/.b {}
 
@@ -31,6 +32,7 @@ Descendant whitespace separates compounds; a comment alone joins two classes
 
 ==================
 Forgiving is retains the valid class and invalid leading combinator
+:language(css)
 ==================
 :is(.a, >){}
 
@@ -59,6 +61,7 @@ Forgiving is retains the valid class and invalid leading combinator
 
 ==================
 An empty first forgiving item keeps the following class and the rule body
+:language(css)
 ==================
 :is(, .ok) {}
 
@@ -86,6 +89,7 @@ An empty first forgiving item keeps the following class and the rule body
 
 ==================
 Invalid selector arguments retain whole at-keywords and blocks across their internal commas
+:language(css)
 ==================
 :is(@x, {a,b}, (c,d), .ok):dir(;) {}
 
@@ -138,6 +142,7 @@ Invalid selector arguments retain whole at-keywords and blocks across their inte
 
 ==================
 Namespace prefix, attribute matcher, modifier and legacy pseudo-element
+:language(css)
 ==================
 svg|a[lang|=en i]:before {}
 
@@ -170,6 +175,7 @@ svg|a[lang|=en i]:before {}
 
 ==================
 Relational pseudo-class owns a leading combinator
+:language(css)
 ==================
 :has(> a){}
 
@@ -196,6 +202,7 @@ Relational pseudo-class owns a leading combinator
 
 ==================
 Forgiving items retain invalid punctuation, a forbidden pseudo-element with its pseudo-class and a valid class
+:language(css)
 ==================
 :is(??, ::before:hover, .ok) {}
 
@@ -236,6 +243,7 @@ Forgiving items retain invalid punctuation, a forbidden pseudo-element with its 
 
 ==================
 A nested has inside not keeps its name and relative selector argument
+:language(css)
 ==================
 :has(:not(:has(> p))) {}
 
@@ -277,6 +285,7 @@ A nested has inside not keeps its name and relative selector argument
 
 ==================
 An invalid selector component preserves the following pseudo-class and a namespace gap keeps its local name
+:language(css)
 ==================
 a/:hover, a | b, [ns| x] {}
 
@@ -327,6 +336,7 @@ a/:hover, a | b, [ns| x] {}
 
 ==================
 An adjacent type and a class between a pseudo-element and its pseudo-class retain the offending selector
+:language(css)
 ==================
 a/**/b, a::before.x:hover, [*|=x] {}
 
@@ -379,6 +389,7 @@ a/**/b, a::before.x:hover, [*|=x] {}
 
 ==================
 Nth-child owns the An+B argument and its of-list
+:language(css)
 ==================
 :nth-child(2n + 1 of .x){}
 
@@ -413,6 +424,7 @@ Nth-child owns the An+B argument and its of-list
 
 ==================
 An+B offsets stay inside their identifier or dimension unit while ordinary units retain their spelling
+:language(css)
 ==================
 :nth-child(2n-01):nth-of-type(-N-3){--n-1:2n-1}
 ---
@@ -454,6 +466,7 @@ An+B offsets stay inside their identifier or dimension unit while ordinary units
 
 ==================
 Nth-col and nth-last-col retain ordinary function arguments without An+B validation
+:language(css)
 ==================
 :nth-col(2n):nth-last-col(foo){}
 
@@ -485,6 +498,7 @@ Nth-col and nth-last-col retain ordinary function arguments without An+B validat
 
 ==================
 Empty and comment-only arguments without their own grammar are missing while whitespace is an argument
+:language(css)
 ==================
 :a():b( )::c(/**/) {}
 
@@ -522,6 +536,7 @@ Empty and comment-only arguments without their own grammar are missing while whi
 
 ==================
 Negation uses a strict selector list for the same invalid item
+:language(css)
 ==================
 :not(.a, >){}
 
@@ -550,6 +565,7 @@ Negation uses a strict selector list for the same invalid item
 
 ==================
 Empty and invalid language-range items leave neighboring names and a quoted empty range in the list
+:language(css)
 ==================
 :lang(,en,,42,"",fr,){}
 
@@ -588,6 +604,7 @@ Empty and invalid language-range items leave neighboring names and a quoted empt
 
 ==================
 EOF after a language-range separator leaves the range and function incomplete
+:language(css)
 ==================
 :lang(en,
 
@@ -617,6 +634,7 @@ EOF after a language-range separator leaves the range and function incomplete
 
 ==================
 An initial of keyword retains the selector list or diagnoses its absence separately
+:language(css)
 ==================
 :nth-child(of .x):nth-last-child(of){}
 
@@ -658,6 +676,7 @@ An initial of keyword retains the selector list or diagnoses its absence separat
 
 ==================
 Hash type flag distinguishes escaped digit from unescaped digit
+:language(css)
 ==================
 #\31 a, #12 {}
 
@@ -686,6 +705,7 @@ Hash type flag distinguishes escaped digit from unescaped digit
 
 ==================
 Selector before EOF retains its name and reports the absent block
+:language(css)
 ==================
 a
 ---
@@ -704,6 +724,7 @@ a
 
 ==================
 Comma before a style block reports the missing selector
+:language(css)
 ==================
 a, {}
 ---
@@ -723,6 +744,7 @@ a, {}
 
 ==================
 An empty direction and a noninteger exponent retain distinct argument issues
+:language(css)
 ==================
 a:dir():nth-child(1e1) {} b {}
 
@@ -766,6 +788,7 @@ a:dir():nth-child(1e1) {} b {}
 
 ==================
 Malformed An+B separates the number tokens while a spaced sign before the offset remains valid
+:language(css)
 ==================
 :nth-child(n 2), :nth-of-type(+ n), :nth-child(n + 2) {}
 
@@ -814,6 +837,7 @@ Malformed An+B separates the number tokens while a spaced sign before the offset
 
 ==================
 Partial matchers keep the written symbol and distinguish a missing equals from a missing value
+:language(css)
 ==================
 [x^v], [x^], [ns|v] {}
 
@@ -857,6 +881,7 @@ Partial matchers keep the written symbol and distinguish a missing equals from a
 
 ==================
 An unexpected leading combinator keeps the next selector across whitespace
+:language(css)
 ==================
 a, > b {}
 
@@ -883,6 +908,7 @@ a, > b {}
 
 ==================
 A relative combinator requires a target and a repeated combinator retains its source
+:language(css)
 ==================
 :has(> ), a > + b {}
 
@@ -921,6 +947,7 @@ A relative combinator requires a target and a repeated combinator retains its so
 
 ==================
 A type selector with a missing local name keeps its prefix, body and the adjacent column combinator
+:language(css)
 ==================
 ns|{} *|.x, |, ns|p||q {}
 
@@ -975,6 +1002,7 @@ ns|{} *|.x, |, ns|p||q {}
 
 ==================
 An invalid token before a combinator keeps the unexpected combinator and the following selector in the same item
+:language(css)
 ==================
 ? > a, ] ~ b, :not(- + c) {} @media { 1 > d {} }
 
@@ -1053,6 +1081,7 @@ An invalid token before a combinator keeps the unexpected combinator and the fol
 
 ==================
 Attribute selectors retain missing names, operators and values before resuming the list
+:language(css)
 ==================
 [], [=x], [lang en], [href^=], .ok {}
 
@@ -1104,6 +1133,7 @@ Attribute selectors retain missing names, operators and values before resuming t
 
 ==================
 Invalid attribute operands keep their tokens and an ASCII-case-insensitive modifier stays valid
+:language(css)
 ==================
 [x=42], [lang=en Z], [lang=en S] {}
 
@@ -1150,6 +1180,7 @@ Invalid attribute operands keep their tokens and an ASCII-case-insensitive modif
 
 ==================
 At EOF an attribute matcher retains the missing value and closing bracket
+:language(css)
 ==================
 a[href=
 ---
@@ -1178,6 +1209,7 @@ a[href=
 
 ==================
 Nonidentifier names and numeric comparison values retain the surrounding attribute fields
+:language(css)
 ==================
 [12=foo], [ns|2=x], [x 12] {}
 
@@ -1228,6 +1260,7 @@ Nonidentifier names and numeric comparison values retain the surrounding attribu
 
 ==================
 Whitespace inside a matcher owns its issue while comments around a dash matcher keep the attribute name
+:language(css)
 ==================
 [x^ =b], [href/**/|/**/=en], [| =x] {}
 
@@ -1273,6 +1306,7 @@ Whitespace inside a matcher owns its issue while comments around a dash matcher 
 
 ==================
 Namespace whitespace before a star, slash or bar that starts no matcher keeps the prefix through EOF
+:language(css)
 ==================
 [a| *x], [b| /x], [c| |
 ---
@@ -1338,6 +1372,7 @@ Namespace whitespace before a star, slash or bar that starts no matcher keeps th
 
 ==================
 A missing class name and missing attribute matcher keep the following selector and operand
+:language(css)
 ==================
 .#id[x /]{}
 
@@ -1369,6 +1404,7 @@ A missing class name and missing attribute matcher keep the following selector a
 
 ==================
 Unmatched closers and a broken escape retain their attribute operands, modifiers and following selector
+:language(css)
 ==================
 [)=} i], [x=y ) s], [a=\
 ], z {}
@@ -1425,6 +1461,7 @@ Unmatched closers and a broken escape retain their attribute operands, modifiers
 
 ==================
 Adjacent invalid components share an issue on each side of the first modifier and surplus modifiers stay separate
+:language(css)
 ==================
 [x=y 1?I?q/**/s i], .ok {}
 

@@ -54,6 +54,8 @@ test("sdist, wheel and npm archives install the public Python binding in isolate
       "LICENSE",
       "README.md",
       "bindings/python",
+      "common",
+      "inline_css",
       "pyproject.toml",
       "queries",
       "setup.py",

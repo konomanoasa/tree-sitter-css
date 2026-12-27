@@ -15,8 +15,11 @@ let package = Package(
     .target(
       name: "TreeSitterCss",
       path: ".",
-      sources: ["src/parser.c", "src/scanner.c"],
-      resources: [.copy("queries")],
+      sources: [
+        "src/parser.c", "src/scanner.c",
+        "inline_css/src/parser.c", "inline_css/src/scanner.c",
+      ],
+      resources: [.copy("bindings/swift/queries")],
       publicHeadersPath: "bindings/swift",
       cSettings: [.headerSearchPath("src")]
     ),

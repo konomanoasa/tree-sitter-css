@@ -7,7 +7,7 @@
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-css?color=ea7233)](https://pypi.org/project/konomanoasa-tree-sitter-css/)
 [![Swift Package Index](https://img.shields.io/github/v/tag/konomanoasa/tree-sitter-css?sort=semver&label=swift%20package%20index&color=ea7233)](https://swiftpackageindex.com/konomanoasa/tree-sitter-css)
 
-[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
+[Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars for
 Cascading Style Sheets.
 
 ## Installation
@@ -15,6 +15,13 @@ Cascading Style Sheets.
 ```sh
 npm install @konomanoasa/tree-sitter-css
 ```
+
+## Grammars
+
+| Grammar ID   | Dialect    |
+| ------------ | ---------- |
+| `css`        | CSS        |
+| `inline_css` | Inline CSS |
 
 ## Development
 
@@ -27,6 +34,7 @@ npm test
 
 - [CSS Custom Properties for Cascading Variables Module Level 1](https://www.w3.org/TR/css-variables-1/)
 - [CSS Nesting Module Level 1](https://www.w3.org/TR/css-nesting-1/)
+- [CSS Style Attributes syntax and parsing](https://www.w3.org/TR/css-style-attr/#syntax)
 - [CSS Syntax Module Level 3](https://www.w3.org/TR/css-syntax-3/)
 - [Selectors Level 4](https://www.w3.org/TR/selectors-4/)
 

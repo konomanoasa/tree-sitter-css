@@ -4,21 +4,22 @@ import { join } from "node:path";
 import {
   configureClangd,
   diagnosticTimeoutMs,
+  goSources,
   llvmCommands,
   run,
 } from "./configure-clangd.js";
-import { root, tokenName } from "./tree-sitter.js";
+import { grammars, root, tokenName } from "./tree-sitter.js";
 
 const warnings = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
-const scanner = "src/scanner.c";
 const contract = "test/scanner.test.c";
 const sources = [
   "bindings/c/tree_sitter/tree-sitter-css.h",
-  "bindings/go/scanner.c",
+  ...goSources,
   "bindings/node/binding.cc",
   "bindings/python/binding.c",
   "bindings/swift/css.h",
-  scanner,
+  "common/scanner.h",
+  ...grammars.map(({ path }) => join(path, "src/scanner.c")),
   "test/c/bindings.test.c",
   contract,
 ];
@@ -31,10 +32,8 @@ function versionMajor(command) {
   return Number(match[1]);
 }
 
-function checkExternalTokenOrder(clang, directory) {
-  const grammar = JSON.parse(
-    readFileSync(join(root, "src/grammar.json"), "utf8"),
-  );
+function checkExternalTokenOrder(clang, directory, src) {
+  const grammar = JSON.parse(readFileSync(join(src, "grammar.json"), "utf8"));
   const assertions = grammar.externals.map(
     (external, index) =>
       `typedef char external_${index}[${tokenName(external)} == ${index} ? 1 : -1];`,
@@ -48,7 +47,8 @@ function checkExternalTokenOrder(clang, directory) {
     run(clang, [
       `-std=${standard}`,
       ...warnings,
-      "-Isrc",
+      "-I",
+      src,
       "-fsyntax-only",
       path,
     ]);
@@ -90,7 +90,12 @@ function main(args) {
       run(clangFormat, ["--dry-run", "--Werror", ...sources]);
       return;
     }
-    checkExternalTokenOrder(clang, directory);
+    for (const grammar of grammars)
+      checkExternalTokenOrder(
+        clang,
+        directory,
+        join(root, grammar.path, "src"),
+      );
     const sanitizer =
       mode === "--sanitize"
         ? [
@@ -105,17 +110,19 @@ function main(args) {
       directory,
       process.platform === "win32" ? "scanner.exe" : "scanner",
     );
-    for (const standard of ["c99", "c17"]) {
-      run(clang, [
-        `-std=${standard}`,
-        ...warnings,
-        ...sanitizer,
-        contract,
-        "-o",
-        binary,
-      ]);
-      run(binary, []);
-    }
+    for (const grammar of grammars)
+      for (const standard of ["c99", "c17"]) {
+        run(clang, [
+          `-std=${standard}`,
+          ...warnings,
+          ...sanitizer,
+          ...(grammar.name === "inline_css" ? ["-DCSS_INLINE"] : []),
+          contract,
+          "-o",
+          binary,
+        ]);
+        run(binary, []);
+      }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

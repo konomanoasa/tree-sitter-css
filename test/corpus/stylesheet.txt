@@ -1,5 +1,6 @@
 ==================
 Type selector and one declaration preserve their owners and source ranges
+:language(css)
 :cst
 ==================
 a { color: red }
@@ -26,6 +27,7 @@ a { color: red }
 
 ==================
 Empty stylesheet has an empty root
+:language(css)
 ==================
 
 ---

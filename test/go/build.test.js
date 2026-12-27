@@ -11,7 +11,7 @@ import {
   unpackNpmArchive,
 } from "../support/build.js";
 
-test("a Go module parses input with the CSS grammar from the npm archive", () => {
+test("a Go module parses input with both CSS grammars from the npm archive", () => {
   using scratch = mkdtempDisposableSync(join(tmpdir(), "go-dist-"));
   const directory = scratch.path;
   const source = unpackNpmArchive(directory);

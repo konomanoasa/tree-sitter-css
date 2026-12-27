@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import css from "@konomanoasa/tree-sitter-css";
+import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import Parser from "tree-sitter";
 import { createTreeSitter } from "../scripts/tree-sitter.js";
 import { createParser } from "./support/parser.js";
 
-const query = new Parser.Query(css, css.HIGHLIGHTS_QUERY);
+const queries = new Map(
+  [css, inline_css].map((language) => [
+    language,
+    new Parser.Query(language, language.HIGHLIGHTS_QUERY),
+  ]),
+);
 
-function captures(source) {
+function captures(source, language = css) {
+  const query = queries.get(language);
+  assert.ok(query);
   const capturesByStart = new Map();
   for (const { name, node } of query.captures(
-    createParser().parse(source).rootNode,
+    createParser(language).parse(source).rootNode,
   )) {
     assert.equal(node.childCount, 0);
     assert.ok(node.startIndex < node.endIndex);
@@ -227,13 +234,49 @@ test("complete and incomplete priorities highlight the bang but ordinary values 
   ]);
 });
 
-test("the CLI accepts the configured CSS highlight captures", () => {
-  using runner = createTreeSitter();
-  const result = runner.run(
-    ["highlight", "--check", "--quiet", "--grammar-path", "."],
-    { input: "a { color: red }" },
-  );
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.doesNotMatch(result.stderr, /non-standard highlight capture/i);
+test("inline_css property and variable override the default identifier capture", () => {
+  assert.deepEqual(captures("color:var(--a)", inline_css), [
+    ["color", "property"],
+    [":", "punctuation.delimiter"],
+    ["var", "function.call"],
+    ["(", "punctuation.bracket"],
+    ["--a", "variable"],
+    [")", "punctuation.bracket"],
+  ]);
 });
+
+test("inline_css highlights the at-rule and keeps the next declaration separate", () => {
+  assert.deepEqual(captures("@media x{}color:red", inline_css), [
+    ["@", "keyword.directive"],
+    ["media", "keyword.directive"],
+    ["x", "string.special.symbol"],
+    ["{", "punctuation.bracket"],
+    ["}", "punctuation.bracket"],
+    ["color", "property"],
+    [":", "punctuation.delimiter"],
+    ["red", "string.special.symbol"],
+  ]);
+});
+
+for (const [name, scope, input] of [
+  ["css", "source.css", "a { color: red }"],
+  ["inline_css", "source.css.inline", "color: red"],
+])
+  test(`the CLI accepts the configured ${name} highlight captures`, () => {
+    using runner = createTreeSitter();
+    const result = runner.run(
+      [
+        "highlight",
+        "--check",
+        "--quiet",
+        "--config-path",
+        runner.configPath,
+        "--scope",
+        scope,
+      ],
+      { input },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stderr, /non-standard highlight capture/i);
+  });
