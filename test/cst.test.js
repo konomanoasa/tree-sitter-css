@@ -587,16 +587,670 @@ test("a block-required at-rule owns its zero-width issue at the terminator", () 
   }
 });
 
-function issueRanges(node) {
+function issueRanges(node, offset = 0) {
   return node
     .descendantsOfType("syntax_issue")
     .map((issue) => [
       issue.parent?.type,
       issue.firstNamedChild?.firstNamedChild?.type,
-      issue.startIndex,
-      issue.endIndex,
+      issue.startIndex - offset,
+      issue.endIndex - offset,
     ]);
 }
+
+test("if keeps every branch, including an empty fallback and the condition after it", () => {
+  const condition =
+    "(media(print) or supports(selector(a b:hover))) and style(--x:on)";
+  const value = `if(${condition}:var(--x,fn(a;b));else:;supports(not:off):if(else:[a;b]);)`;
+  for (const language of [css, inline_css]) {
+    const input = `width:${value}!important;y:0`;
+    const root = createParser(language).parse(
+      language === css ? `a{${input}}` : input,
+    ).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(issueRanges(root), []);
+    const [width, property, next] = root.descendantsOfType("declaration");
+    assert.equal(width.childForFieldName("priority")?.text, "!important");
+    assert.equal(property.text, "not:off");
+    assert.equal(next.text, "y:0");
+    const fn = width.childForFieldName("value")?.firstNamedChild;
+    assert.equal(fn?.text, value);
+    assert.deepEqual(
+      fn
+        ?.childrenForFieldName("branch")
+        .map((branch) => [
+          branch.type,
+          branch.childForFieldName("condition")?.text,
+          branch.childForFieldName("keyword")?.text,
+          branch.childForFieldName("value")?.text,
+        ]),
+      [
+        ["if_branch", condition, undefined, "var(--x,fn(a;b))"],
+        ["if_branch", undefined, "else", undefined],
+        ["if_branch", "supports(not:off)", undefined, "if(else:[a;b])"],
+      ],
+    );
+    assert.deepEqual(
+      fn?.children
+        .filter((n) => n.type === ";")
+        .map((n) => n.startIndex - fn.startIndex),
+      [
+        value.indexOf(";else"),
+        value.indexOf(";supports"),
+        value.lastIndexOf(";"),
+      ],
+    );
+    assert.deepEqual(
+      fn
+        ?.descendantsOfType([
+          "media_query",
+          "complex_selector",
+          "style_feature",
+          "if_branch",
+        ])
+        .filter((n) => n.type !== "if_branch" || n.parent?.id !== fn.id)
+        .map((n) => [n.type, n.text]),
+      [
+        ["media_query", "print"],
+        ["complex_selector", "a b:hover"],
+        ["style_feature", "--x:on"],
+        ["if_branch", "else:[a;b]"],
+      ],
+    );
+  }
+});
+
+test("if tests and branch values share the enclosing unicode-range boundary without consuming the next declaration", () => {
+  const value =
+    "if(media((width > calc(1em * 2)))/**/and supports(selector(a b)):U+1;style(--x:fn(a;b) {x} U+2):U+3;else:U+4)";
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const property of ["unicode-range", "x"]) {
+      const declaration = `${property}:${value} !important`;
+      const input = `${declaration};y:U+5`;
+      const root = parser.parse(
+        language === css ? `a{${input}}` : input,
+      ).rootNode;
+      assert.equal(root.hasError, false, input);
+      assert.deepEqual(issueRanges(root), [], input);
+      assert.deepEqual(
+        root.descendantsOfType("unicode_range").map((n) => n.text),
+        property === "unicode-range" ? ["U+1", "U+2", "U+3", "U+4"] : [],
+        input,
+      );
+      assert.deepEqual(
+        root.descendantsOfType("declaration").map((n) => n.text),
+        [declaration, "y:U+5"],
+        input,
+      );
+      assert.equal(root.descendantsOfType("important")[0]?.text, "!important");
+    }
+  }
+});
+
+test("if issues stay on the failing branch, test or separator in both languages", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    const prefix = language === css ? "a{x:" : "x:";
+    for (const [value, expected] of Object.entries({
+      "if()": ["function", "missing_condition", 3, 3],
+      "if(:x;else:y)": ["if_branch", "missing_condition", 3, 3],
+      "if(media(print) and :x;else:y)": [
+        "if_condition",
+        "missing_condition",
+        20,
+        20,
+      ],
+      "if(else x;else:y)": ["if_branch", "missing_colon", 8, 8],
+      "if(media(screen,print):x;else:y)": [
+        "function",
+        "invalid_value_component",
+        15,
+        21,
+      ],
+      "if(else:x!important;else:y)": [
+        "declaration_value",
+        "invalid_value_component",
+        9,
+        10,
+      ],
+      "if(style(--x):x;;else:y)": ["function", "missing_condition", 16, 16],
+      "if(bad:x;else:y)": ["if_branch", "invalid_value_component", 3, 6],
+      "if(supports(selector(a), selector(b)):x;else:y)": [
+        "function",
+        "invalid_value_component",
+        23,
+        36,
+      ],
+      "if(supports(x:):x;else:y)": [
+        "declaration",
+        "missing_value_component",
+        14,
+        14,
+      ],
+      "if(media(only):x;else:y)": [
+        "media_query",
+        "missing_value_component",
+        13,
+        13,
+      ],
+    })) {
+      const root = parser.parse(
+        `${prefix}${value};z:1${language === css ? "}" : ""}`,
+      ).rootNode;
+      assert.equal(root.hasError, false, value);
+      assert.deepEqual(issueRanges(root, prefix.length), [expected], value);
+      assert.equal(root.descendantsOfType("invalid_syntax").length, 1, value);
+      assert.equal(
+        root.descendantsOfType("declaration").at(-1)?.text,
+        "z:1",
+        value,
+      );
+      if (value !== "if()")
+        assert.equal(
+          root.descendantsOfType("if_branch").at(-1)?.text,
+          "else:y",
+          value,
+        );
+    }
+    const input = `${prefix}if(else`;
+    const root = parser.parse(input).rootNode;
+    assert.deepEqual(issueRanges(root), [
+      ["if_branch", "missing_colon", input.length, input.length],
+      ["function", "missing_function_close", input.length, input.length],
+      ...(language === css
+        ? [["block", "missing_block_close", input.length, input.length]]
+        : []),
+    ]);
+    assert.equal(
+      root.descendantsOfType("incomplete_syntax").length,
+      language === css ? 3 : 2,
+    );
+  }
+});
+
+test("media queries distinguish type modifiers, nested conditions, ranges and opaque extensions", () => {
+  const source =
+    "@M\\65 DIA only screen AND (20em <= width < 60em), not print, not ((color) or (aspect-ratio:16/9)), future(a,b), (x y){}";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const queries = root.descendantsOfType("media_query");
+  assert.deepEqual(
+    queries.map((q) =>
+      ["modifier", "type", "operator", "condition"].map(
+        (field) => q.childForFieldName(field)?.text,
+      ),
+    ),
+    [
+      ["only", "screen", "AND", "(20em <= width < 60em)"],
+      ["not", "print", undefined, undefined],
+      [undefined, undefined, undefined, "not ((color) or (aspect-ratio:16/9))"],
+      [undefined, undefined, undefined, "future(a,b)"],
+      [undefined, undefined, undefined, "(x y)"],
+    ],
+  );
+  const [feature] = root.descendantsOfType("media_feature");
+  assert.equal(feature.childForFieldName("name")?.text, "width");
+  assert.deepEqual(
+    feature.childrenForFieldName("value").map((v) => v.text),
+    ["20em", "60em"],
+  );
+  assert.deepEqual(
+    feature
+      .childrenForFieldName("operator")
+      .map((op) => [op.text, op.isNamed, op.endIndex - op.startIndex]),
+    [
+      ["<=", false, 2],
+      ["<", false, 1],
+    ],
+  );
+  const [ratio] = root.descendantsOfType("ratio");
+  assert.equal(ratio.childForFieldName("numerator")?.text, "16");
+  assert.equal(ratio.childForFieldName("denominator")?.text, "9");
+  assert.deepEqual(
+    root.descendantsOfType("general_enclosed").map((n) => n.text),
+    ["future(a,b)", "(x y)"],
+  );
+  assert.deepEqual(
+    root
+      .descendantsOfType("media_condition")
+      .flatMap((n) => n.childrenForFieldName("operator").map((op) => op.text)),
+    ["not", "or"],
+  );
+});
+
+test("container names, size, style and scroll state tests preserve their own fields", () => {
+  const source =
+    "@CoNtAiNeR card, panel (width >= 10em) and StYle((--color: red) or (1 < --n <= 6)), not scroll-state((stuck: top) and (snapped: y)) {p{}}";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const items = root.descendantsOfType("container_condition");
+  assert.deepEqual(
+    items.map((n) => [
+      n.childForFieldName("name")?.text,
+      n.childForFieldName("query")?.text,
+    ]),
+    [
+      ["card", undefined],
+      ["panel", "(width >= 10em) and StYle((--color: red) or (1 < --n <= 6))"],
+      [undefined, "not scroll-state((stuck: top) and (snapped: y))"],
+    ],
+  );
+  const features = root.descendantsOfType([
+    "size_feature",
+    "style_feature",
+    "scroll_state_feature",
+  ]);
+  assert.deepEqual(
+    features.map((n) => [
+      n.type,
+      n.childForFieldName("name")?.text,
+      n.childrenForFieldName("value").map((v) => v.text),
+      n.childrenForFieldName("operator").map((v) => v.text),
+    ]),
+    [
+      ["size_feature", "width", ["10em"], [">="]],
+      ["style_feature", "--color", ["red"], []],
+      ["style_feature", undefined, ["1", "--n", "6"], ["<", "<="]],
+      ["scroll_state_feature", "stuck", ["top"], []],
+      ["scroll_state_feature", "snapped", ["y"], []],
+    ],
+  );
+  assert.deepEqual(
+    root
+      .descendantsOfType(["style_query", "scroll_state_query"])
+      .flatMap((n) => n.childrenForFieldName("operator").map((op) => op.text)),
+    ["or", "and"],
+  );
+});
+
+test("custom media definitions keep extension names, literals and lists without resolving references", () => {
+  const root = createParser().parse(
+    "@custom-media --x true;@custom-media --y FaLsE;@custom-media --empty;@custom-media --a (--a), print;@media (--unknown){}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const preludes = root.descendantsOfType("at_rule_prelude");
+  assert.deepEqual(
+    preludes.map((n) => [
+      n.childForFieldName("name")?.text,
+      n.childForFieldName("value")?.text,
+      n.descendantsOfType("media_query").map((q) => q.text),
+    ]),
+    [
+      ["--x", "true", []],
+      ["--y", "FaLsE", []],
+      ["--empty", undefined, []],
+      ["--a", undefined, ["(--a)", "print"]],
+      [undefined, undefined, ["(--unknown)"]],
+    ],
+  );
+});
+
+test("malformed container and custom media conditions retain the next rule and exact issue ranges", () => {
+  const parser = createParser();
+  for (const [source, expected] of Object.entries({
+    "@container {}": [["at_rule", "missing_rule_prelude", 11, 11]],
+    "@container (x),, aside{}": [
+      ["at_rule_prelude", "missing_prelude_component", 15, 15],
+    ],
+    "@container none (x), aside{}": [
+      ["container_condition", "invalid_prelude_component", 11, 15],
+    ],
+    "@container style(1 < --n >= 4){}": [
+      ["style_feature", "invalid_prelude_component", 25, 27],
+    ],
+    "@container style(--x >){}": [["style_feature", "missing_operand", 22, 22]],
+    "@container scroll-state(a b){}": [
+      ["function", "invalid_value_component", 24, 27],
+    ],
+    "@custom-media not-dashed false;": [
+      ["at_rule_prelude", "invalid_prelude_component", 14, 24],
+    ],
+    "@custom-media --x true {}": [["at_rule", "unexpected_rule_block", 23, 25]],
+    "@media (--x: 1), (2 < --x < 3), print{}": [
+      ["media_feature", "invalid_prelude_component", 8, 11],
+      ["media_feature", "invalid_prelude_component", 22, 25],
+    ],
+  })) {
+    const root = parser.parse(`${source}q{}`).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), expected, source);
+    assert.ok(
+      root
+        .descendantsOfType("syntax_issue")
+        .every((n) => n.firstNamedChild?.type === "invalid_syntax"),
+    );
+    assert.equal(root.lastNamedChild?.text, "q{}");
+  }
+  const end = parser.parse("@container style(--x: red) and").rootNode;
+  assert.deepEqual(issueRanges(end), [
+    ["container_query", "missing_condition", 30, 30],
+    ["at_rule", "missing_rule_block", 30, 30],
+  ]);
+  assert.equal(end.descendantsOfType("incomplete_syntax").length, 2);
+});
+
+test("named support conditions preserve their mixed bodies independently of declaration and selector tests", () => {
+  const root = createParser().parse(
+    "@supports-condition --test {display:grid; &{} @container card{}} @supports (--unresolved) and (color:var(--x, red) !IMPORTANT) and SeL\\65 ctor(svg|a:hover > b::before) {p{}}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const [definition, rule] = root.namedChildren;
+  assert.equal(
+    definition.childForFieldName("prelude")?.childForFieldName("name")?.text,
+    "--test",
+  );
+  assert.deepEqual(
+    definition
+      .childForFieldName("body")
+      ?.namedChildren.map((n) => [n.type, n.text]),
+    [
+      ["declaration", "display:grid"],
+      ["style_rule", "&{}"],
+      ["at_rule", "@container card{}"],
+    ],
+  );
+  const [condition] = rule.descendantsOfType("supports_condition");
+  const [ref, decl, selector] = condition.childrenForFieldName("operand");
+  assert.equal(ref.childForFieldName("reference")?.text, "--unresolved");
+  assert.equal(decl.firstNamedChild?.type, "declaration");
+  assert.equal(
+    decl.firstNamedChild?.childForFieldName("value")?.text,
+    "var(--x, red)",
+  );
+  assert.equal(
+    decl.firstNamedChild?.childForFieldName("priority")?.text,
+    "!IMPORTANT",
+  );
+  assert.equal(
+    selector.childForFieldName("argument")?.type,
+    "complex_selector",
+  );
+  assert.equal(
+    selector.childForFieldName("argument")?.text,
+    "svg|a:hover > b::before",
+  );
+  assert.deepEqual(
+    rule.descendantsOfType("selector_list").map((n) => n.text),
+    ["p"],
+  );
+});
+
+test("support feature functions keep their argument types and leave future syntax enclosed", () => {
+  const root = createParser().parse(
+    "@supports font-tech(color-COLRv1) or font-format(WOFF2) or font-format('Future') or at-rule(@custom) or future(x) or (x:y z;) or (x: y !bad) or (x:y z!important a){}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const [condition] = root.descendantsOfType("supports_condition");
+  assert.deepEqual(
+    condition.childrenForFieldName("operand").map((n) => {
+      const arg = n.childForFieldName("argument");
+      return [n.type, arg?.type, arg?.text ?? n.text];
+    }),
+    [
+      ["function", "identifier", "color-COLRv1"],
+      ["function", "identifier", "WOFF2"],
+      ["function", "string", "'Future'"],
+      ["function", "at_keyword", "@custom"],
+      ["general_enclosed", undefined, "future(x)"],
+      ["general_enclosed", undefined, "(x:y z;)"],
+      ["general_enclosed", undefined, "(x: y !bad)"],
+      ["general_enclosed", undefined, "(x:y z!important a)"],
+    ],
+  );
+});
+
+test("supports errors distinguish missing conditions, extra selectors and incomplete input", () => {
+  const parser = createParser();
+  for (const [source, expected] of Object.entries({
+    "@supports {}": [["at_rule", "missing_rule_prelude", 10, 10]],
+    "@supports-condition xx {}": [
+      ["at_rule_prelude", "invalid_prelude_component", 20, 22],
+    ],
+    "@supports (display:grid) and {}": [
+      ["supports_condition", "missing_condition", 29, 29],
+    ],
+    "@supports selector(){}": [["function", "missing_selector", 19, 19]],
+    "@supports selector(a:hover, .b){}": [
+      ["function", "invalid_value_component", 26, 30],
+    ],
+    "@supports (x:y), (a:b){}": [
+      ["at_rule_prelude", "invalid_prelude_component", 15, 16],
+    ],
+    "@supports font-tech(variations, x){}": [
+      ["function", "invalid_value_component", 30, 33],
+    ],
+  })) {
+    const root = parser.parse(`${source}q{}`).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), expected, source);
+    assert.ok(
+      root
+        .descendantsOfType("syntax_issue")
+        .every((n) => n.firstNamedChild?.type === "invalid_syntax"),
+    );
+    assert.equal(root.lastNamedChild?.text, "q{}");
+  }
+  const end = parser.parse("@supports selector(a:").rootNode;
+  assert.deepEqual(issueRanges(end), [
+    ["pseudo_class_selector", "missing_identifier", 21, 21],
+    ["function", "missing_function_close", 21, 21],
+    ["at_rule", "missing_rule_block", 21, 21],
+  ]);
+  assert.equal(end.descendantsOfType("incomplete_syntax").length, 3);
+});
+
+test("conditional chains preserve each at-rule, comment, feature and declaration test", () => {
+  const root = createParser().parse(
+    "@WhEn media(1em < width <= 20em) and supports(display:grid) {a{}} /**/ @El\\73 e not media(color) {b{}} @else {c{}}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  assert.deepEqual(
+    root.namedChildren.map((n) => n.type),
+    ["at_rule", "comment", "at_rule", "at_rule"],
+  );
+  const [when, , alternative, last] = root.namedChildren;
+  const [condition] = when.descendantsOfType("when_condition");
+  assert.equal(condition.childForFieldName("operator")?.text, "and");
+  assert.deepEqual(
+    condition.childrenForFieldName("operand").map((fn) => {
+      const arg = fn.childForFieldName("argument");
+      return [arg?.type, arg?.text, arg?.childForFieldName("name")?.text];
+    }),
+    [
+      ["media_feature", "1em < width <= 20em", "width"],
+      ["declaration", "display:grid", "display"],
+    ],
+  );
+  assert.equal(
+    alternative.childForFieldName("prelude")?.text,
+    "not media(color)",
+  );
+  assert.equal(last.childForFieldName("prelude"), null);
+  assert.deepEqual(
+    root.descendantsOfType("selector_list").map((s) => s.text),
+    ["a", "b", "c"],
+  );
+});
+
+test("only consecutive conditional rules admit else and preserve the surrounding body grammar", () => {
+  const parser = createParser();
+  for (const input of [
+    "@media print{} /*a*/ @else{} @else media(color){}",
+    "@scope{@supports (x:y){} @else{>a{}}}",
+    "a{@container layout{}@else{x:y}}",
+    "@function --f(){@when media(color){}@else{result:2}}",
+    "@supports-condition --p{color:red} @else{}",
+  ]) {
+    const root = parser.parse(input).rootNode;
+    assert.equal(root.hasError, false, input);
+    assert.deepEqual(issueRanges(root), [], input);
+    assert.ok(
+      root
+        .descendantsOfType("at_rule")
+        .some((r) => r.childForFieldName("name")?.text === "@else"),
+      input,
+    );
+  }
+  for (const [source, expected] of Object.entries({
+    "@else{}": [["stylesheet", "disallowed_rule", 0, 7]],
+    "@media print{} x{} @else {b{}}": [
+      ["stylesheet", "disallowed_rule", 19, 30],
+    ],
+    "a{@media{};@else{x:y}}": [["block", "disallowed_rule", 11, 21]],
+    "a{@media{}x:y;@else{z:0}}": [["block", "disallowed_rule", 14, 24]],
+    "@when media(x); @else{}": [
+      ["at_rule", "missing_rule_block", 14, 14],
+      ["stylesheet", "disallowed_rule", 16, 23],
+    ],
+    "@when {}": [["at_rule", "missing_rule_prelude", 6, 6]],
+    "@when media((x)) {}": [["function", "invalid_value_component", 12, 15]],
+    "@when media(10px < width <= 20px) and {}": [
+      ["when_condition", "missing_condition", 38, 38],
+    ],
+  })) {
+    const root = parser.parse(`${source}q{}`).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), expected, source);
+    for (const issue of root.descendantsOfType("disallowed_rule")) {
+      assert.equal(issue.firstNamedChild?.type, "at_rule");
+      assert.equal(issue.firstNamedChild?.text, issue.text);
+    }
+    assert.equal(root.lastNamedChild?.text, "q{}");
+  }
+  const end = parser.parse("@when media(x){}@else supports(a:b) and").rootNode;
+  assert.deepEqual(issueRanges(end), [
+    ["when_condition", "missing_condition", 39, 39],
+    ["at_rule", "missing_rule_block", 39, 39],
+  ]);
+  assert.equal(end.descendantsOfType("incomplete_syntax").length, 2);
+});
+
+test("a feature prefix with a nonmatching suffix keeps the full extension and subsequent comparisons", () => {
+  const source =
+    "@media (width < = 2em), (1/2 < width > 3), (x: 16/foo), (x:calc(1px) extra), (1/2 < aspect-ratio <= 4/3), (width >= 10em) {p{}}";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  assert.deepEqual(
+    root.descendantsOfType("general_enclosed").map((n) => n.text),
+    [
+      "(width < = 2em)",
+      "(1/2 < width > 3)",
+      "(x: 16/foo)",
+      "(x:calc(1px) extra)",
+    ],
+  );
+  assert.deepEqual(
+    root
+      .descendantsOfType("media_feature")
+      .map((n) => n.childForFieldName("name")?.text),
+    ["aspect-ratio", "width"],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("ratio").map((n) => n.text),
+    ["1/2", "4/3"],
+  );
+});
+
+test("media condition errors keep their own location and the following query and rule", () => {
+  const parser = createParser();
+  for (const { query, owner, reason, part } of [
+    {
+      query: "(a) and (b) o\\72  (c)",
+      owner: "media_condition",
+      reason: "unexpected_logical_operator",
+      part: "o\\72 ",
+    },
+    {
+      query: "(a) or (b) and (c)",
+      owner: "media_condition",
+      reason: "unexpected_logical_operator",
+      part: "and",
+    },
+    {
+      query: "screen and (a) or (b)",
+      owner: "media_condition",
+      reason: "unexpected_logical_operator",
+      part: "or",
+    },
+    {
+      query: "screen or (b)",
+      owner: "media_query",
+      reason: "unexpected_logical_operator",
+      part: "or",
+    },
+    {
+      query: "(height > )",
+      owner: "media_feature",
+      reason: "missing_operand",
+      part: "",
+    },
+    {
+      query: "(hover) and",
+      owner: "media_condition",
+      reason: "missing_condition",
+      part: "",
+    },
+    {
+      query: "only",
+      owner: "media_query",
+      reason: "missing_prelude_component",
+      part: "",
+    },
+    {
+      query: "only]",
+      owner: "media_query",
+      reason: "unexpected_closing_delimiter",
+      part: "]",
+    },
+    {
+      query: "layer",
+      owner: "media_query",
+      reason: "invalid_prelude_component",
+      part: "layer",
+    },
+    {
+      query: "",
+      owner: "media_query_list",
+      reason: "missing_prelude_component",
+      part: "",
+    },
+  ]) {
+    const source = `@media ${query}, print {p{}} q{}`;
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const start = part
+      ? source.indexOf(part)
+      : source.indexOf(reason === "missing_operand" ? ")" : ",");
+    assert.deepEqual(
+      issueRanges(root),
+      [[owner, reason, start, start + part.length]],
+      source,
+    );
+    assert.equal(
+      root.descendantsOfType("syntax_issue")[0].firstNamedChild?.type,
+      "invalid_syntax",
+    );
+    assert.equal(root.descendantsOfType("media_query").at(-1)?.text, "print");
+    assert.deepEqual(
+      root.descendantsOfType("style_rule").map((n) => n.text),
+      ["p{}", "q{}"],
+    );
+  }
+  const end = parser.parse("@media (a) and").rootNode;
+  assert.deepEqual(issueRanges(end), [
+    ["media_condition", "missing_condition", 14, 14],
+    ["at_rule", "missing_rule_block", 14, 14],
+  ]);
+  assert.equal(end.descendantsOfType("invalid_syntax").length, 0);
+});
 
 test("scope bounds keep their fields, delimiters and issue ranges around invalid components", () => {
   const parser = createParser();
@@ -1421,9 +2075,10 @@ test("only a complete custom-property name in the first var argument owns the re
     },
     { source: "a{x:var(--gap", expected: ["--gap"] },
     {
-      source: "a{x:var(--);y:var(--x/**/y);z:var(,--fallback);w:f(--x)}",
+      source: "a{x:var(--);y:var(color --x);z:var(,--fallback);w:f(--x)}",
       expected: [],
     },
+    { source: "a{x:var(--x/**/y);y:var(--a --b)}", expected: ["--x", "--a"] },
     { source: ":var(--pseudo) {x:var([--inside], --fallback)}", expected: [] },
   ]) {
     const root = createParser().parse(source).rootNode;
@@ -1439,9 +2094,540 @@ test("only a complete custom-property name in the first var argument owns the re
   }
 });
 
+test("var keeps each reference and localizes missing and invalid first arguments across both languages", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const property of ["color", "--theme", "unicode-range"]) {
+      for (const { value, references, issues } of [
+        {
+          value: "var()",
+          references: [],
+          issues: [["missing_variable_reference", 4, 4]],
+        },
+        {
+          value: "var(,red)",
+          references: [],
+          issues: [["missing_variable_reference", 4, 4]],
+        },
+        {
+          value: "var(color)",
+          references: [],
+          issues: [["invalid_variable_reference", 4, 9]],
+        },
+        { value: "var(--a,)", references: ["--a"], issues: [] },
+        {
+          value: "var(--a --b, var(--c, blue, red))",
+          references: ["--a", "--c"],
+          issues: [["invalid_variable_reference", 8, 11]],
+        },
+        {
+          value: "var(--a/**/y)",
+          references: ["--a"],
+          issues: [["invalid_variable_reference", 11, 12]],
+        },
+        {
+          value: "var(--x(), --y)",
+          references: [],
+          issues: [["invalid_variable_reference", 4, 9]],
+        },
+        {
+          value: "var([a,b], var(--fallback))",
+          references: ["--fallback"],
+          issues: [["invalid_variable_reference", 4, 9]],
+        },
+      ]) {
+        const prefix = `${language === css ? "a{" : ""}${property}:`;
+        const source = `${prefix}${value};z:1${language === css ? "}" : ""}`;
+        const root = parser.parse(source).rootNode;
+        assert.equal(root.hasError, false, source);
+        assert.deepEqual(
+          root.descendantsOfType("declaration").map((node) => node.text),
+          [`${property}:${value}`, "z:1"],
+          source,
+        );
+        assert.deepEqual(
+          root
+            .descendantsOfType("function")
+            .flatMap((fn) =>
+              fn.childrenForFieldName("reference").map((node) => node.text),
+            ),
+          references,
+          source,
+        );
+        assert.deepEqual(
+          root.descendantsOfType("syntax_issue").map((issue) => {
+            assert.equal(issue.parent?.type, "function", source);
+            assert.equal(issue.firstNamedChild?.type, "invalid_syntax", source);
+            return [
+              issue.firstNamedChild.firstNamedChild?.type,
+              issue.startIndex - prefix.length,
+              issue.endIndex - prefix.length,
+            ];
+          }),
+          issues,
+          source,
+        );
+      }
+    }
+  }
+});
+
+test("attr keeps the written attribute, syntax and fallback without consulting a document", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const property of ["width", "--x", "unicode-range"]) {
+      const value = "attr(svg|x <length>+ | <percentage># | auto, var(--gap))";
+      const source = `${language === css ? "a{" : ""}${property}:${value};z:1${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(root.descendantsOfType("syntax_issue"), [], source);
+      const [attr, fallback] = root.descendantsOfType("function");
+      assert.equal(attr.text, value, source);
+      assert.equal(attr.descendantsOfType("namespace_prefix")[0].text, "svg|");
+      assert.equal(attr.childForFieldName("attribute")?.text, "x");
+      const type = attr.childForFieldName("type");
+      assert.equal(type?.type, "syntax_definition");
+      assert.equal(type.text, "<length>+ | <percentage># | auto");
+      assert.deepEqual(
+        type.childrenForFieldName("operator").map((n) => n.text),
+        ["|", "|"],
+      );
+      assert.deepEqual(
+        type.namedChildren.map((n) => [
+          n.type,
+          n.childForFieldName("name")?.text,
+          n.childForFieldName("keyword")?.text,
+          n.childForFieldName("multiplier")?.text,
+        ]),
+        [
+          ["syntax_component", "length", undefined, "+"],
+          ["syntax_component", "percentage", undefined, "#"],
+          ["syntax_component", undefined, "auto", undefined],
+        ],
+      );
+      assert.equal(fallback.childForFieldName("reference")?.text, "--gap");
+      assert.equal(root.descendantsOfType("declaration")[1].text, "z:1");
+    }
+  }
+});
+
+test("attr and random-item localize malformed arguments and retain options in source order", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const { value, options = [], issues = [] } of [
+      { value: "attr(x)" },
+      { value: "attr(x *,)" },
+      { value: "attr(x <l\\65 ngth>, auto)" },
+      { value: "attr(x <length>/**/#)" },
+      { value: "attr(x '<length>')" },
+      { value: "attr(, blue)", issues: [["missing_value_component", ""]] },
+      { value: "attr(svg|)", issues: [["missing_value_component", ""]] },
+      {
+        value: "attr(x <length> |)",
+        issues: [["missing_value_component", ""]],
+      },
+      {
+        value: "attr(x <length> | 2px)",
+        issues: [["invalid_value_component", "2px"]],
+      },
+      {
+        value: "attr(x <length> #)",
+        issues: [["invalid_value_component", "#"]],
+      },
+      {
+        value: "attr(x <length >)",
+        issues: [["invalid_value_component", "<length >"]],
+      },
+      {
+        value: "attr(x <transform-list>+)",
+        issues: [["invalid_value_component", "+"]],
+      },
+      {
+        value: "random-item(--x per-element,red,blue)",
+        options: ["--x", "per-element"],
+      },
+      {
+        value: "random-item(PER-ELEMENT --x,,)",
+        options: ["PER-ELEMENT", "--x"],
+      },
+      { value: "random-item(--x,)", options: ["--x"] },
+      { value: "random-item()", issues: [["missing_value_component", ""]] },
+      {
+        value: "random-item(--x)",
+        options: ["--x"],
+        issues: [["missing_value_component", ""]],
+      },
+      {
+        value: "random-item(--x --y,red)",
+        options: ["--x"],
+        issues: [["invalid_value_component", "--y"]],
+      },
+    ]) {
+      const source = `${language === css ? "a{" : ""}margin:${value}!important;z:1${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const [first, next] = root.descendantsOfType("declaration");
+      assert.equal(first.childForFieldName("priority")?.text, "!important");
+      assert.equal(next.text, "z:1");
+      const fn = first.descendantsOfType("function")[0];
+      assert.equal(fn.text, value, source);
+      assert.deepEqual(
+        fn.childrenForFieldName("option").map((n) => n.text),
+        options,
+        source,
+      );
+      assert.deepEqual(
+        root.descendantsOfType("syntax_issue").map((n) => {
+          assert.equal(n.firstNamedChild?.type, "invalid_syntax", source);
+          return [n.firstNamedChild.firstNamedChild?.type, n.text];
+        }),
+        issues,
+        source,
+      );
+    }
+  }
+});
+
+test("environment names, integer indices and inherited references stop at the first comma", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const property of ["margin", "unicode-range", "--x"]) {
+      for (const { value, ref, indices = [], issues = [] } of [
+        {
+          value: "env(viewport-segment-width 0 +1, var(--gap, red, blue))",
+          ref: "viewport-segment-width",
+          indices: ["0", "+1"],
+        },
+        { value: "E\\6e V(custom -1,)", ref: "custom", indices: ["-1"] },
+        {
+          value: "env(foo 1.5 2)",
+          ref: "foo",
+          indices: ["2"],
+          issues: [["invalid_value_component", "1.5"]],
+        },
+        {
+          value: "env(, 0)",
+          ref: undefined,
+          issues: [["missing_variable_reference", ""]],
+        },
+        {
+          value: "env(default)",
+          ref: undefined,
+          issues: [["invalid_variable_reference", "default"]],
+        },
+        {
+          value: "env(i\\6e herit)",
+          ref: undefined,
+          issues: [["invalid_variable_reference", "i\\6e herit"]],
+        },
+        { value: "inherit(--x,)", ref: "--x" },
+        {
+          value: "inherit(--x --y)",
+          ref: "--x",
+          issues: [["invalid_variable_reference", "--y"]],
+        },
+      ]) {
+        const source = `${language === css ? "a{" : ""}${property}:${value}!important;--empty:;z:1${language === css ? "}" : ""}`;
+        const root = parser.parse(source).rootNode;
+        assert.equal(root.hasError, false, source);
+        const [first, empty, next] = root.descendantsOfType("declaration");
+        assert.equal(
+          first.childForFieldName("priority")?.text,
+          "!important",
+          source,
+        );
+        assert.equal(empty.text, "--empty:", source);
+        assert.equal(empty.childForFieldName("value"), null, source);
+        assert.equal(next.text, "z:1", source);
+        const fn = first.descendantsOfType("function")[0];
+        assert.equal(fn.text, value, source);
+        assert.equal(fn.childForFieldName("reference")?.text, ref, source);
+        assert.deepEqual(
+          fn.childrenForFieldName("index").map((n) => [n.type, n.text]),
+          indices.map((n) => ["number", n]),
+          source,
+        );
+        assert.deepEqual(
+          root.descendantsOfType("syntax_issue").map((n) => {
+            assert.equal(n.parent?.type, "function", source);
+            assert.equal(n.firstNamedChild?.type, "invalid_syntax", source);
+            return [n.firstNamedChild.firstNamedChild?.type, n.text];
+          }),
+          issues,
+          source,
+        );
+      }
+    }
+  }
+});
+
+test("math functions preserve precedence, nested sums and operator fields without evaluating values", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const [value, sums, products] of [
+      ["calc(1px + -2% * 3 / +4 - 1em)", ["+", "-"], ["*", "/"]],
+      ["C\\61 LC((1px + 2%) * max(1, 2))", ["+"], ["*"]],
+      ["calc(1px /**/+/**/ 2s)", ["+"], []],
+      ["calc(1px / 0)", [], ["/"]],
+      ["calc(1e-4 * pi * -infinity)", [], ["*", "*"]],
+      ["min(1px, 2px, 3em + 2%)", ["+"], []],
+      ["clamp(none, 4px, none)", [], []],
+      ["round(to-zero, 1px, 2px)", [], []],
+      ["pow(2, 3)", [], []],
+      ["log(2)", [], []],
+    ]) {
+      const source = `${language === css ? "a{" : ""}width:${value}${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(root.descendantsOfType("syntax_issue"), [], source);
+      assert.equal(root.descendantsOfType("function")[0].text, value, source);
+      for (const [type, expected] of [
+        ["calc_sum", sums],
+        ["calc_product", products],
+      ]) {
+        const nodes = root.descendantsOfType(type);
+        assert.ok(nodes.length, source);
+        assert.deepEqual(
+          nodes.flatMap((node) =>
+            node.childrenForFieldName("operator").map((op) => op.text),
+          ),
+          expected,
+          source,
+        );
+      }
+    }
+    for (const declaration of [
+      "--x:calc(1px + )",
+      "unknown:calc(1px + )",
+      "width:calc(1px + var(--x))",
+      "width:var(--x, calc(1px + ))",
+    ]) {
+      const source = language === css ? `a{${declaration}}` : declaration;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(
+        root.descendantsOfType(["calc_sum", "calc_product", "syntax_issue"]),
+        [],
+        source,
+      );
+      assert.equal(
+        root.descendantsOfType("declaration")[0].text,
+        declaration,
+        source,
+      );
+    }
+  }
+});
+
+test("math diagnostics identify the absent operand, spacing or extra component and preserve the next declaration", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    const prefix = language === css ? "a{width:" : "width:";
+    for (const [value, issues] of [
+      ["calc(1px + )", [["calc_product", "missing_operand", 11, ""]]],
+      ["calc(1px /)", [["calc_product", "missing_operand", 10, ""]]],
+      ["calc(2 + + 2)", [["calc_sum", "missing_operand", 9, ""]]],
+      ["calc(1 * + 2)", [["calc_product", "missing_operand", 8, ""]]],
+      ["calc(1px+ 2%)", [["calc_sum", "missing_operator_whitespace", 8, ""]]],
+      [
+        "calc(1px +(2%))",
+        [["calc_sum", "missing_operator_whitespace", 10, ""]],
+      ],
+      [
+        "calc(1px/**/+/**/2px)",
+        [
+          ["calc_sum", "missing_operator_whitespace", 12, ""],
+          ["calc_sum", "missing_operator_whitespace", 13, ""],
+        ],
+      ],
+      [
+        "calc(1px +2%)",
+        [["calc_product", "invalid_value_component", 9, "+2%"]],
+      ],
+      ["calc(1px, 2px)", [["function", "invalid_value_component", 8, ", 2px"]]],
+      ["min(1px,)", [["calc_product", "missing_operand", 8, ""]]],
+      ["clamp(1px, 2px)", [["function", "missing_value_component", 14, ""]]],
+      ["round(up)", [["function", "missing_value_component", 8, ""]]],
+      ["pow(1px)", [["function", "missing_value_component", 7, ""]]],
+    ]) {
+      const source = `${prefix}${value};z:1${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(
+        root.descendantsOfType("declaration").map((n) => n.text),
+        [`width:${value}`, "z:1"],
+        source,
+      );
+      assert.deepEqual(
+        root.descendantsOfType("syntax_issue").map((node) => {
+          assert.equal(node.firstNamedChild?.type, "invalid_syntax", source);
+          return [
+            node.parent?.type,
+            node.firstNamedChild.firstNamedChild?.type,
+            node.startIndex - prefix.length,
+            node.text,
+          ];
+        }),
+        issues,
+        source,
+      );
+    }
+    const root = parser.parse(`${prefix}calc(1px + `).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(root.descendantsOfType("invalid_syntax"), []);
+    const operand = root.descendantsOfType("missing_operand")[0];
+    assert.equal(operand.startIndex, root.endIndex);
+    assert.equal(operand.endIndex, root.endIndex);
+  }
+});
+
+test("width validates one size component only in property declarations", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const { value, invalid = [] } of [
+      { value: "auto" },
+      { value: "stretc\\68" },
+      { value: "min-content" },
+      { value: "max-content" },
+      { value: "contain" },
+      { value: "FIT-CONTENT" },
+      { value: "initial" },
+      { value: "inherit" },
+      { value: "unset" },
+      { value: "revert" },
+      { value: "revert-layer" },
+      { value: "0" },
+      { value: "-0.00E+1" },
+      { value: "+.000" },
+      { value: "-.5%" },
+      { value: "1.2em" },
+      { value: "3e+2Q" },
+      { value: "4RcAp" },
+      { value: "2dVi" },
+      { value: "5cqmax" },
+      { value: "1p\\78" },
+      { value: "-2px" },
+      { value: "fit-content(3em)" },
+      { value: "3", invalid: ["3"] },
+      { value: "0.1", invalid: ["0.1"] },
+      { value: "2s", invalid: ["2s"] },
+      { value: "2p", invalid: ["2p"] },
+      { value: "red", invalid: ["red"] },
+      { value: "'auto'", invalid: ["'auto'"] },
+      { value: "1px 2%", invalid: ["2%"] },
+      { value: "initial/**/,auto", invalid: [",", "auto"] },
+      { value: "1px /*var(--a)*/ red", invalid: ["red"] },
+      { value: "1px 'var(--a)'", invalid: ["'var(--a)'"] },
+      { value: "1px f(--name)", invalid: ["f(--name)"] },
+      { value: "1px v\\61 r(--x)" },
+      { value: "1px f(var(--x))" },
+      { value: "1px env(x)" },
+      { value: "1px attr(x)" },
+      { value: "1px --f()" },
+      { value: "1px inherit(--x)" },
+      { value: "1px if(else:2px)" },
+      { value: "1px random-item(--x, 2px, 3px)" },
+    ]) {
+      const prefix = language === css ? "a{" : "";
+      const name = "W\\69 DTH";
+      const source = `${prefix}${name}:${value}!important;z:1${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const [width, next] = root.descendantsOfType("declaration");
+      assert.equal(next.text, "z:1", source);
+      assert.equal(width.childForFieldName("name")?.text, name, source);
+      assert.equal(width.childForFieldName("value")?.text, value, source);
+      assert.equal(
+        width.childForFieldName("priority")?.text,
+        "!important",
+        source,
+      );
+      assert.deepEqual(
+        root.descendantsOfType("syntax_issue").map((issue) => {
+          assert.equal(issue.parent?.type, "declaration_value", source);
+          assert.equal(issue.firstNamedChild?.type, "invalid_syntax", source);
+          assert.equal(
+            issue.firstNamedChild.firstNamedChild?.type,
+            "invalid_value_component",
+            source,
+          );
+          return issue.text;
+        }),
+        invalid,
+        source,
+      );
+    }
+    for (const end of [";", "!important;", ""]) {
+      const source = `${language === css ? "a{" : ""}width:${end}`;
+      const issue = parser
+        .parse(source)
+        .rootNode.descendantsOfType("missing_value_component")[0];
+      assert.equal(
+        issue.parent?.type,
+        end ? "invalid_syntax" : "incomplete_syntax",
+        source,
+      );
+      assert.equal(
+        issue.parent?.parent?.parent?.type,
+        "declaration_value",
+        source,
+      );
+      assert.equal(issue.startIndex, source.indexOf(":") + 1, source);
+      assert.equal(issue.endIndex, issue.startIndex, source);
+    }
+  }
+  const source =
+    "@font-face{width:red} @function --f(){width:red} a{width:hover{} --width:red; width:red}";
+  const tree = createParser().parse(source).rootNode;
+  assert.equal(tree.hasError, false);
+  assert.deepEqual(
+    tree.descendantsOfType("syntax_issue").map((n) => n.startIndex),
+    [source.lastIndexOf("red")],
+  );
+  assert.equal(
+    tree.descendantsOfType("relative_selector_list")[0].text,
+    "width:hover",
+  );
+});
+
+test("width retains substitution syntax independently of the variable definition", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    const value = "red var(--x, 2px)";
+    for (const definition of ["", "--x:10px;", "--x:red;", "--x:var(--x);"]) {
+      const source = `${language === css ? "a{" : ""}${definition}width:${value}${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(root.descendantsOfType("syntax_issue"), [], source);
+      const width = root
+        .descendantsOfType("declaration")
+        .at(-1)
+        ?.childForFieldName("value");
+      assert.equal(width?.text, value, source);
+      assert.deepEqual(
+        width.namedChildren.map((node) => [
+          node.type,
+          node.childForFieldName("reference")?.text,
+        ]),
+        [
+          ["identifier", undefined],
+          ["function", "--x"],
+        ],
+        source,
+      );
+    }
+  }
+});
+
 test("unfinished CSS spellings retain the written range until an EOF append completes them", () => {
   const parser = createParser();
   for (const [prefix, fragment, suffix, reason] of [
+    ["a{width:attr(data-size ", "<leng", "th>)}", "invalid_value_component"],
+    ["a{width:", "2p", "x}", "invalid_value_component"],
+    ["a{width:", "2", "%}", "invalid_value_component"],
+    ["a{width:", "au", "to}", "invalid_value_component"],
+    ["a{x:var(", "-", "-x)}", "invalid_variable_reference"],
+    ["a{x:var(", "--", "x)}", "invalid_variable_reference"],
     ["", "@-", "x;", "invalid_selector_token"],
     ["a{}", "<!-", "-", "invalid_selector_token"],
     ["a ", "#", "x{}", "invalid_selector_token"],

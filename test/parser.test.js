@@ -5,6 +5,36 @@ import { createParser } from "./support/parser.js";
 
 const nestingDepth = 2048;
 
+test("completing an escaped if name gives its semicolons branch syntax and keeps escaped operators", () => {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    for (const [name, count] of [
+      ["i\\65 ", 0],
+      ["i\\66 ", 2],
+    ]) {
+      const input = `x:${name}(MeDiA(print) \\61 nd supports(x:y):a;EL\\53 E:b;);z:0`;
+      const root = parser.parse(
+        language === css ? `p{${input}}` : input,
+      ).rootNode;
+      assert.equal(root.hasError, false, input);
+      assert.deepEqual(root.descendantsOfType("syntax_issue"), [], input);
+      const branches = root.descendantsOfType("if_branch");
+      assert.equal(branches.length, count, input);
+      assert.equal(
+        branches[0]
+          ?.childForFieldName("condition")
+          ?.childForFieldName("operator")?.text,
+        count ? "\\61 nd" : undefined,
+      );
+      assert.equal(
+        branches[1]?.childForFieldName("keyword")?.text,
+        count ? "EL\\53 E" : undefined,
+      );
+      assert.equal(root.descendantsOfType("declaration").at(-1)?.text, "z:0");
+    }
+  }
+});
+
 test("group rules inherit scope independently of permission to write declarations", () => {
   const parser = createParser();
   for (const group of [
@@ -34,6 +64,7 @@ test("group rules inherit scope independently of permission to write declaration
       assert.deepEqual(
         root
           .descendantsOfType(["declaration", "relative_selector_list"])
+          .filter((node) => node.parent?.type !== "simple_block")
           .map((node) => [node.type, node.text]),
         [
           ["declaration", "--x:1"],
@@ -61,6 +92,10 @@ test("nested conditions carry result declarations through a function and restore
     assert.deepEqual(
       root
         .descendantsOfType(["declaration", "style_rule", "syntax_issue"])
+        .filter(
+          (node) =>
+            node.type !== "declaration" || node.parent?.type !== "simple_block",
+        )
         .map((node) => [node.type, node.text]),
       [
         ["declaration", "result:2"],

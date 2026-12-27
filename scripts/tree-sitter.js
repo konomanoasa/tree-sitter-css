@@ -166,7 +166,14 @@ export function createTreeSitter() {
   };
 }
 
-export function tokenName({ name }) {
+export function tokenName({ name, value }) {
+  if (value)
+    return {
+      ";": "VALUE_SEMICOLON",
+      "}": "VALUE_RIGHT_BRACE",
+      "/": "VALUE_SLASH",
+      "!": "VALUE_BANG",
+    }[value];
   return name.replace(/^_/, "").toUpperCase();
 }
 

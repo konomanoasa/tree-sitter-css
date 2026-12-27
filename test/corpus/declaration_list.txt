@@ -35,6 +35,76 @@ Empty entries and final declaration without a semicolon keep the separators on t
 0:20 - 0:21           number_digits `0`
 
 ==================
+Style tests and empty fallback branches leave the next declaration outside the function
+:language(inline_css)
+==================
+x:if(style(--x):a;else:);y:0
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (function
+        name: (function_token
+          name: (identifier
+            (identifier_content)))
+        branch: (if_branch
+          condition: (if_condition
+            operand: (function
+              name: (function_token
+                name: (identifier
+                  (identifier_content)))
+              (style_query
+                (style_feature
+                  name: (identifier
+                    (identifier_content))))))
+          value: (declaration_value
+            (identifier
+              (identifier_content))))
+        branch: (if_branch
+          keyword: (identifier
+            (identifier_content))))))
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (number
+        (number_digits)))))
+
+==================
+Addition keeps products separate from signed operands
+:language(inline_css)
+==================
+width:calc(1px + -2% * 3)
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (function
+        name: (function_token
+          name: (identifier
+            (identifier_content)))
+        (calc_sum
+          (calc_product
+            (dimension
+              value: (number
+                (number_digits))
+              unit: (identifier
+                (identifier_content))))
+          (calc_product
+            (percentage
+              value: (number
+                (number_sign)
+                (number_digits)))
+            (number
+              (number_digits))))))))
+
+==================
 Custom property block keeps its internal semicolon and the next declaration owns its priority
 :language(inline_css)
 ==================

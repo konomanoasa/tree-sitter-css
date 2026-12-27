@@ -60,6 +60,14 @@ static unsigned expect_token(
   return expect_scan(NULL, source, length, valid, token, end);
 }
 
+static unsigned
+expect_range(const int32_t *source, unsigned length, enum Token token) {
+  Scanner scanner = {.bounds = {.remaining = 1}};
+  const bool valid[TOKEN_COUNT] =
+    {[RANGE_SINGLE] = true, [RANGE_INTERVAL] = true, [RANGE_WILDCARD] = true};
+  return expect_scan(&scanner, source, length, valid, token, 2);
+}
+
 static void restore(void *scanner, void *saved, unsigned expected_length) {
   char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
   unsigned length = serialize(saved, buffer);
@@ -81,25 +89,26 @@ static void restored_value_ends_at_its_terminator(void) {
   ts_free(saved);
 }
 
-#ifndef CSS_INLINE
 static void restored_pseudo_url_boundary_applies_once(void) {
-  void *saved = ts_calloc(1, sizeof(Scanner));
-  void *scanner = ts_calloc(1, sizeof(Scanner));
+  Scanner saved = {0};
+  Scanner scanner = {0};
   const int32_t url[] = {'u', 'r', 'l', '('};
   const bool name[TOKEN_COUNT] = {
     [NAME_BOUNDARY] = true,
     [PSEUDO_URL_NAME_BOUNDARY] = true
   };
   const bool after[TOKEN_COUNT] = {[AFTER_PSEUDO_URL_BOUNDARY] = true};
-  expect_scan(saved, url, 4, name, PSEUDO_URL_NAME_BOUNDARY, 0);
-  restore(scanner, saved, 1);
-  expect_scan(scanner, url, 4, after, AFTER_PSEUDO_URL_BOUNDARY, 0);
-  restore(saved, scanner, 0);
-  ts_free(scanner);
-  ts_free(saved);
+  for (unsigned bounded = 0; bounded <= 1; bounded++) {
+    saved.bounds.remaining = bounded;
+    unsigned size = bounded ? BOUNDS_SIZE : 0;
+    expect_scan(&saved, url, 4, name, PSEUDO_URL_NAME_BOUNDARY, 0);
+    restore(&scanner, &saved, size + 1);
+    expect_scan(&scanner, url, 4, after, AFTER_PSEUDO_URL_BOUNDARY, 0);
+    restore(&saved, &scanner, size);
+    assert(saved.bounds.remaining == bounded);
+  }
 }
 
-#endif
 static void value_tail_follows_a_complete_declaration(void) {
   const int32_t value[] = {'(', '"', ')', '/', '*', '"', ')', ';'};
   Scanner scanner = {0};
@@ -128,12 +137,10 @@ static void deep_value_keeps_inner_terminators(void) {
 }
 
 int main(void) {
-#ifndef CSS_INLINE
   const int32_t column[] = {'|', '|', 'a'};
   expect_token(column, 3, COLUMN_OPERATOR, 2);
   const int32_t split_column[] = {'|', '/', '*', '*', '/', '|'};
   assert(expect_token(split_column, 6, COLUMN_BAR, 1) == 5);
-#endif
   const int32_t escaped_url[] =
     {'\\', '7', '5', 'r', 'l', '(', ' ', ' ', '"', 'x', '"', ')'};
   expect_token(escaped_url, 12, LEX_QUOTED_URL_OPEN, 0);
@@ -144,27 +151,23 @@ int main(void) {
   expect_token(embedded_nul, 3, LAST_NAME_TEXT, 3);
   const int32_t bad_bytes[] = {-1, -1, 0xfffd};
   expect_token(bad_bytes, 3, DECODE_ERROR, 2);
-#ifndef CSS_INLINE
   const int32_t gap_behind_bad_bytes[] = {' ', 'a'};
   expect_token(gap_behind_bad_bytes, 2, NAMESPACE_GAP, 0);
-#endif
   const int32_t range_limit[] = {'U', '+', '1', '2', '3', '4', '5', '6', '7'};
-  assert(expect_token(range_limit, 9, RANGE_SINGLE, 2) == 8);
+  assert(expect_range(range_limit, 9, RANGE_SINGLE) == 8);
   const int32_t range_end_limit[] =
     {'U', '+', '0', '-', '0', '0', 'f', 'f', 'f', 'f', '1'};
-  assert(expect_token(range_end_limit, 11, RANGE_INTERVAL, 2) == 4);
+  assert(expect_range(range_end_limit, 11, RANGE_INTERVAL) == 4);
   const int32_t range_before_dash[] = {'U', '+', '0', '-', 'x'};
-  assert(expect_token(range_before_dash, 5, RANGE_SINGLE, 2) == 4);
+  assert(expect_range(range_before_dash, 5, RANGE_SINGLE) == 4);
   const int32_t wildcard[] = {'u', '+', '?', '?', '-', 'f'};
-  expect_token(wildcard, 6, RANGE_WILDCARD, 2);
+  expect_range(wildcard, 6, RANGE_WILDCARD);
   const int32_t dimension_eof[] = {'1', 'e', 'm', '\\'};
   expect_token(dimension_eof, 4, LEX_DIMENSION_EOF, 0);
   const int32_t hash_eof[] = {'#', '1', '\\'};
   expect_token(hash_eof, 3, LEX_HASH_EOF, 1);
-#ifndef CSS_INLINE
   const int32_t id_eof[] = {'#', 'a', '\\'};
   expect_token(id_eof, 3, LEX_ID_HASH_EOF, 1);
-#endif
   const int32_t at_keyword_eof[] = {'@', 'x', '\\'};
   expect_token(at_keyword_eof, 3, LEX_AT_KEYWORD_EOF, 1);
   const int32_t escape_eof[] = {'\\'};
@@ -175,11 +178,9 @@ int main(void) {
   const int32_t escaped_name_tail[] = {'a', '\\', 'a', '\\', 'a'};
   assert(expect_token(escaped_name_tail, 5, HEX_ESCAPE_DIGITS, 1) == 1);
   expect_token(NULL, 0, END, 0);
-#ifndef CSS_INLINE
   const int32_t modifier_before_numbers[] =
     {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};
   assert(expect_token(modifier_before_numbers, 11, LEX_MODIFIER, 0) == 8);
-#endif
   restored_value_ends_at_its_terminator();
 #ifdef CSS_INLINE
   const bool item[TOKEN_COUNT] =
@@ -190,9 +191,8 @@ int main(void) {
   expect_scan(NULL, custom, 7, item, ITEM_START, 0);
   const int32_t at_rule[] = {'@', 'x', ';'};
   expect_scan(NULL, at_rule, 3, item, AT_RULE_START, 0);
-#else
-  restored_pseudo_url_boundary_applies_once();
 #endif
+  restored_pseudo_url_boundary_applies_once();
   value_tail_follows_a_complete_declaration();
   deep_value_keeps_inner_terminators();
   return 0;

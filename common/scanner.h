@@ -257,8 +257,13 @@ static inline bool name_tail(TSLexer *l, Name *name) {
   }
 }
 
-static inline void digits(TSLexer *l) {
-  while (digit(l->lookahead)) advance(l);
+static inline bool digits(TSLexer *l) {
+  bool zero = true;
+  while (digit(l->lookahead)) {
+    if (l->lookahead != '0') zero = false;
+    advance(l);
+  }
+  return zero;
 }
 
 static inline bool read_exponent(TSLexer *l, Name *unit) {
@@ -355,7 +360,6 @@ static inline bool name_piece(TSLexer *l, const bool *v) {
     }
     if (hex_digit(l->lookahead) >= 0) return hex_escape_start(l, v);
     skip_escape(l);
-#ifndef CSS_INLINE
   } else if (v[NTH_DASH] && l->lookahead == '-') {
     part = NTH_DASH;
     last = LAST_NTH_DASH;
@@ -364,15 +368,10 @@ static inline bool name_piece(TSLexer *l, const bool *v) {
     part = NTH_DIGITS;
     last = LAST_NTH_DIGITS;
     digits(l);
-#endif
   } else {
     if (!name_code_point(input(l))) return emit(l, v, NAME_END);
     do advance(l);
-#ifndef CSS_INLINE
     while (!v[NTH_DASH] && name_code_point(input(l)));
-#else
-    while (name_code_point(input(l)));
-#endif
   }
   l->mark_end(l);
   int32_t next = input(l);
@@ -385,17 +384,160 @@ static inline bool name_piece(TSLexer *l, const bool *v) {
   return emit(l, v, more ? part : last);
 }
 
-#ifndef CSS_INLINE
 typedef struct {
   const char *name;
   enum Token token;
 } Keyword;
 
+static const Keyword value_keywords[] = {
+  {"inherit", LEX_WIDE_KEYWORD},
+  {"initial", LEX_WIDE_KEYWORD},
+  {"revert", LEX_WIDE_KEYWORD},
+  {"revert-layer", LEX_WIDE_KEYWORD},
+  {"unset", LEX_WIDE_KEYWORD},
+  {"auto", LEX_SIZE_KEYWORD},
+  {"contain", LEX_SIZE_KEYWORD},
+  {"fit-content", LEX_SIZE_KEYWORD},
+  {"max-content", LEX_SIZE_KEYWORD},
+  {"min-content", LEX_SIZE_KEYWORD},
+  {"stretch", LEX_SIZE_KEYWORD},
+  {"e", LEX_CALC_KEYWORD},
+  {"pi", LEX_CALC_KEYWORD},
+  {"infinity", LEX_CALC_KEYWORD},
+  {"-infinity", LEX_CALC_KEYWORD},
+  {"nan", LEX_CALC_KEYWORD},
+  {"none", LEX_NO_LIMIT},
+  {"nearest", LEX_ROUNDING_STRATEGY},
+  {"up", LEX_ROUNDING_STRATEGY},
+  {"down", LEX_ROUNDING_STRATEGY},
+  {"to-zero", LEX_ROUNDING_STRATEGY}
+};
+
+static const Keyword math_functions[] = {
+  {"calc", LEX_UNARY_MATH_OPEN},
+  {"sin", LEX_UNARY_MATH_OPEN},
+  {"cos", LEX_UNARY_MATH_OPEN},
+  {"tan", LEX_UNARY_MATH_OPEN},
+  {"asin", LEX_UNARY_MATH_OPEN},
+  {"acos", LEX_UNARY_MATH_OPEN},
+  {"atan", LEX_UNARY_MATH_OPEN},
+  {"sqrt", LEX_UNARY_MATH_OPEN},
+  {"exp", LEX_UNARY_MATH_OPEN},
+  {"abs", LEX_UNARY_MATH_OPEN},
+  {"sign", LEX_UNARY_MATH_OPEN},
+  {"atan2", LEX_BINARY_MATH_OPEN},
+  {"pow", LEX_BINARY_MATH_OPEN},
+  {"mod", LEX_BINARY_MATH_OPEN},
+  {"rem", LEX_BINARY_MATH_OPEN},
+  {"min", LEX_LIST_MATH_OPEN},
+  {"max", LEX_LIST_MATH_OPEN},
+  {"hypot", LEX_LIST_MATH_OPEN},
+  {"clamp", LEX_CLAMP_OPEN},
+  {"round", LEX_ROUND_OPEN},
+  {"log", LEX_LOG_OPEN}
+};
+
+static const char *const length_units[] = {
+  "px",
+  "cm",
+  "mm",
+  "q",
+  "in",
+  "pc",
+  "pt",
+  "em",
+  "ex",
+  "cap",
+  "ch",
+  "ic",
+  "lh",
+  "rem",
+  "rex",
+  "rcap",
+  "rch",
+  "ric",
+  "rlh",
+  "vw",
+  "vh",
+  "vi",
+  "vb",
+  "vmin",
+  "vmax",
+  "svw",
+  "svh",
+  "svi",
+  "svb",
+  "svmin",
+  "svmax",
+  "lvw",
+  "lvh",
+  "lvi",
+  "lvb",
+  "lvmin",
+  "lvmax",
+  "dvw",
+  "dvh",
+  "dvi",
+  "dvb",
+  "dvmin",
+  "dvmax",
+  "cqw",
+  "cqh",
+  "cqi",
+  "cqb",
+  "cqmin",
+  "cqmax"
+};
+
+static const char *const syntax_types[] = {
+  "angle",
+  "color",
+  "custom-ident",
+  "image",
+  "integer",
+  "length",
+  "length-percentage",
+  "number",
+  "percentage",
+  "resolution",
+  "string",
+  "time",
+  "url",
+  "transform-function"
+};
+
+static inline enum Token substitution(const Name *name) {
+  if (
+    strcmp(name->keyword, "var") == 0 || strcmp(name->keyword, "inherit") == 0
+  )
+    return LEX_VARIABLE_OPEN;
+  if (strcmp(name->keyword, "env") == 0) return LEX_ENV_OPEN;
+  if (strcmp(name->keyword, "attr") == 0) return LEX_ATTR_OPEN;
+  if (strcmp(name->keyword, "random-item") == 0) return LEX_RANDOM_ITEM_OPEN;
+  if (strcmp(name->keyword, "if") == 0) return LEX_IF_OPEN;
+  if (strncmp(name->keyword, "--", 2) == 0) return LEX_ORDINARY_OPEN;
+  return ERROR_SENTINEL;
+}
+
+static inline bool
+one_of(const Name *name, const char *const *words, size_t count) {
+  for (size_t i = 0; i < count; i++)
+    if (strcmp(name->keyword, words[i]) == 0) return true;
+  return false;
+}
+
 static const Keyword names[] = {
   {"i", LEX_MODIFIER},
   {"s", LEX_MODIFIER},
   {"of", LEX_OF},
+#ifndef CSS_INLINE
   {"to", LEX_SCOPE_TO},
+#endif
+  {"not", LEX_LOGIC_NOT},
+  {"else", LEX_BRANCH_ELSE},
+  {"only", LEX_ONLY},
+  {"and", LEX_LOGIC_AND},
+  {"or", LEX_LOGIC_OR},
   {"odd", LEX_ODD_EVEN},
   {"even", LEX_ODD_EVEN},
   {"n", LEX_N},
@@ -405,18 +547,32 @@ static const Keyword names[] = {
 };
 static const char *const legacy_pseudos[] =
   {"before", "after", "first-line", "first-letter"};
+#ifndef CSS_INLINE
 static const Keyword at_keywords[] = {
-  {"container", LEX_CONDITIONAL_KEYWORD},
-  {"else", LEX_CONDITIONAL_KEYWORD},
+  {"container", LEX_CONTAINER_KEYWORD},
+  {"custom-media", LEX_CUSTOM_MEDIA_KEYWORD},
+  {"else", LEX_ELSE_KEYWORD},
   {"function", LEX_FUNCTION_KEYWORD},
   {"layer", LEX_LAYER_KEYWORD},
-  {"media", LEX_CONDITIONAL_KEYWORD},
+  {"media", LEX_MEDIA_KEYWORD},
   {"scope", LEX_SCOPE_KEYWORD},
   {"starting-style", LEX_STARTING_STYLE_KEYWORD},
-  {"supports", LEX_CONDITIONAL_KEYWORD},
-  {"when", LEX_CONDITIONAL_KEYWORD}
+  {"supports", LEX_SUPPORTS_KEYWORD},
+  {"supports-condition", LEX_SUPPORTS_CONDITION_KEYWORD},
+  {"when", LEX_WHEN_KEYWORD}
 };
+#endif
 static const Keyword functions[] = {
+  {"media", LEX_MEDIA_OPEN},
+  {"supports", LEX_SUPPORTS_OPEN},
+  {"selector", LEX_SELECTOR_OPEN},
+  {"font-tech", LEX_FONT_TECH_OPEN},
+  {"font-format", LEX_FONT_FORMAT_OPEN},
+  {"at-rule", LEX_AT_RULE_OPEN},
+  {"style", LEX_STYLE_OPEN},
+#ifndef CSS_INLINE
+  {"scroll-state", LEX_SCROLL_STATE_OPEN},
+#endif
   {"is", LEX_FORGIVING_OPEN},
   {"where", LEX_FORGIVING_OPEN},
   {"not", LEX_NOT_OPEN},
@@ -450,7 +606,6 @@ static inline enum Token keyword(
       return table[i].token;
   return fallback;
 }
-#endif
 
 static inline enum Token final_delimiter(const bool *v, enum Token partial) {
   return v[partial] ? partial : DELIMITER;
@@ -461,26 +616,27 @@ static inline bool prefixed_name(TSLexer *l, const bool *v, int32_t prefix) {
   advance(l);
   l->mark_end(l);
   take_leading_dash(l, &name);
-#ifndef CSS_INLINE
   if (l->eof(l)) {
     enum Token partial = prefix == '@' ? AT_PREFIX
       : name.length                    ? HASH_DASH_PREFIX
                                        : final_delimiter(v, HASH_PREFIX);
     if (v[partial]) return emit(l, v, partial);
   }
-#endif
   bool starts_ident = name_start(l, &name);
   if (!starts_ident && prefix == '@') return false;
   name_tail(l, &name);
   if (!name.length) return false;
-#ifndef CSS_INLINE
   if (prefix == '@') {
     if (name.incomplete_escape) return emit(l, v, LEX_AT_KEYWORD_EOF);
+#ifndef CSS_INLINE
     return emit(
       l,
       v,
       keyword(v, &name, at_keywords, ARRAY_LENGTH(at_keywords), LEX_AT_KEYWORD)
     );
+#else
+    return emit(l, v, LEX_AT_KEYWORD);
+#endif
   }
   if (name.incomplete_escape)
     return emit(
@@ -489,18 +645,8 @@ static inline bool prefixed_name(TSLexer *l, const bool *v, int32_t prefix) {
       starts_ident && v[LEX_ID_HASH_EOF] ? LEX_ID_HASH_EOF : LEX_HASH_EOF
     );
   return emit(l, v, starts_ident && v[LEX_ID_HASH] ? LEX_ID_HASH : LEX_HASH);
-#else
-  if (prefix == '@')
-    return emit(
-      l,
-      v,
-      name.incomplete_escape ? LEX_AT_KEYWORD_EOF : LEX_AT_KEYWORD
-    );
-  return emit(l, v, name.incomplete_escape ? LEX_HASH_EOF : LEX_HASH);
-#endif
 }
 
-#ifndef CSS_INLINE
 static inline bool n_digits(const Name *name, unsigned start) {
   if (
     name->nondigit_tail ||
@@ -512,7 +658,6 @@ static inline bool n_digits(const Name *name, unsigned start) {
     if (!digit(name->keyword[i])) return false;
   return true;
 }
-#endif
 
 static inline bool scan_unicode_range(TSLexer *l, const bool *v) {
   if (hex_digit(l->lookahead) < 0 && l->lookahead != '?')
@@ -539,17 +684,23 @@ static inline bool skip_string(TSLexer *l, int32_t quote) {
 }
 
 static inline enum Token name_boundary_token(const bool *v) {
-#ifndef CSS_INLINE
   if (v[TYPE_NAME_BOUNDARY]) return TYPE_NAME_BOUNDARY;
   return v[TYPE_NAME_GAP_BOUNDARY] ? TYPE_NAME_GAP_BOUNDARY : NAME_BOUNDARY;
-#else
-  (void)v;
-  return ERROR_SENTINEL;
-#endif
 }
 
 static inline bool custom_name(const Name *name) {
   return strncmp(name->keyword, "--", 2) == 0;
+}
+
+static inline bool custom_ident(const Name *name) {
+  if (strcmp(name->keyword, "default") == 0) return false;
+  for (size_t i = 0; i < ARRAY_LENGTH(value_keywords); i++)
+    if (
+      value_keywords[i].token == LEX_WIDE_KEYWORD &&
+      strcmp(name->keyword, value_keywords[i].name) == 0
+    )
+      return false;
+  return true;
 }
 
 static inline bool custom_name_follows(TSLexer *l, Name *name) {
@@ -558,23 +709,24 @@ static inline bool custom_name_follows(TSLexer *l, Name *name) {
     custom_name(name);
 }
 
-static inline bool var_reference_follows(TSLexer *l) {
-  Name name = {0};
-  return skip_layout(l) &&
-    custom_name_follows(l, &name) &&
-    name.length > 2 &&
-    skip_layout(l) &&
-    (l->eof(l) || l->lookahead == ',' || l->lookahead == ')');
-}
-
 static inline enum Token
 function_start(TSLexer *l, const bool *v, const Name *name) {
   advance(l);
-  if (v[LEX_VAR_REFERENCE_OPEN] && strcmp(name->keyword, "var") == 0)
-    return var_reference_follows(l) ? LEX_VAR_REFERENCE_OPEN
-                                    : LEX_ORDINARY_OPEN;
+  if (v[LEX_VARIABLE_OPEN]) {
+    enum Token token = substitution(name);
+    if (token != ERROR_SENTINEL) return token;
+  }
+  if (v[LEX_UNARY_MATH_OPEN]) {
+    enum Token math = keyword(
+      v,
+      name,
+      math_functions,
+      ARRAY_LENGTH(math_functions),
+      LEX_ORDINARY_OPEN
+    );
+    if (math != LEX_ORDINARY_OPEN) return math;
+  }
   if (strcmp(name->keyword, "url") != 0) {
-#ifndef CSS_INLINE
     return keyword(
       v,
       name,
@@ -582,9 +734,6 @@ function_start(TSLexer *l, const bool *v, const Name *name) {
       ARRAY_LENGTH(functions),
       LEX_ORDINARY_OPEN
     );
-#else
-    return LEX_ORDINARY_OPEN;
-#endif
   }
   skip_spaces(l);
   return l->lookahead == '"' || l->lookahead == '\'' ? LEX_QUOTED_URL_OPEN
@@ -611,7 +760,6 @@ static inline bool word_prefix(const Name *name, const char *word) {
     (between((int32_t)c, 'a', 'z') && extend_escape(name, c - 'a' + 'A'));
 }
 
-#ifndef CSS_INLINE
 static inline bool nth_n_prefix(const Name *name, bool negative) {
   const char *base = negative ? "-n-" : "n-";
   if (word_prefix(name, base)) return true;
@@ -628,13 +776,12 @@ static inline bool nth_n_prefix(const Name *name, bool negative) {
     if (!digit(name->keyword[i])) return false;
   return extend_escape(name, '0');
 }
-#endif
 
-static inline bool ordinary_value_follows(TSLexer *l, bool block);
+enum ValueMode { NO_BLOCK, ALLOW_BLOCK, TYPED_PROPERTY };
+static inline bool ordinary_value_follows(TSLexer *l, enum ValueMode mode);
 
 static inline enum Token
 identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
-#ifndef CSS_INLINE
   if (l->eof(l)) {
     if (v[OF_PREFIX] && word_prefix(name, "of")) return OF_PREFIX;
     if (
@@ -658,20 +805,153 @@ identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
         return NTH_PREFIX;
     }
   }
-#endif
+  if (v[LEX_VARIABLE_NAME]) {
+    if (custom_name(name) && name->length > 2)
+      return name->incomplete_escape ? LEX_VARIABLE_NAME_EOF
+                                     : LEX_VARIABLE_NAME;
+    if (l->eof(l) && (custom_name(name) || word_prefix(name, "--")))
+      return REFERENCE_PREFIX;
+  }
   if (name->incomplete_escape) return LEX_IDENTIFIER_EOF;
-#ifndef CSS_INLINE
+  if (v[LEX_CACHE_NAME] && custom_name(name)) return LEX_CACHE_NAME;
+  if (v[LEX_PER_ELEMENT] && strcmp(name->keyword, "per-element") == 0)
+    return LEX_PER_ELEMENT;
+  if (v[LEX_ATTR_NAME]) {
+    if (v[LEX_ATTRIBUTE_PREFIX] && skip_layout(l) && l->lookahead == '|')
+      return LEX_ATTRIBUTE_PREFIX;
+    return LEX_ATTR_NAME;
+  }
+  if (v[LEX_SYNTAX_KEYWORD]) return LEX_SYNTAX_KEYWORD;
+  if (v[LEX_ENVIRONMENT_NAME] && custom_ident(name))
+    return LEX_ENVIRONMENT_NAME;
+  if (v[LEX_WIDE_KEYWORD] || v[LEX_SIZE_KEYWORD] || v[LEX_CALC_KEYWORD]) {
+    enum Token value = keyword(
+      v,
+      name,
+      value_keywords,
+      ARRAY_LENGTH(value_keywords),
+      LEX_IDENTIFIER
+    );
+    if (value == LEX_ROUNDING_STRATEGY || value == LEX_NO_LIMIT) {
+      if (
+        !skip_layout(l) ||
+        !(l->eof(l) || l->lookahead == ',' || l->lookahead == ')')
+      )
+        return LEX_IDENTIFIER;
+    }
+    if (value != LEX_IDENTIFIER) return value;
+    if (v[SIZE_PREFIX] && l->eof(l)) {
+      for (size_t i = 0; i < ARRAY_LENGTH(value_keywords); i++)
+        if (
+          v[value_keywords[i].token] &&
+          word_prefix(name, value_keywords[i].name)
+        )
+          return SIZE_PREFIX;
+      for (size_t i = 0; i < ARRAY_LENGTH(math_functions); i++)
+        if (
+          word_prefix(name, math_functions[i].name) ||
+          strcmp(name->keyword, math_functions[i].name) == 0
+        )
+          return SIZE_PREFIX;
+    }
+  }
   if (v[LEX_NTH_NAME] && strcmp(name->keyword, "of") == 0) return LEX_OF;
+  if (
+    v[BEFORE_LOGIC] &&
+    (strcmp(name->keyword, "and") == 0 || strcmp(name->keyword, "or") == 0)
+  )
+    return BEFORE_LOGIC;
+#ifndef CSS_INLINE
+  if (v[LEX_CONTAINER_NAME] && custom_ident(name)) {
+    static const char *const reserved[] = {"none", "not", "and", "or"};
+    if (!one_of(name, reserved, ARRAY_LENGTH(reserved)))
+      return LEX_CONTAINER_NAME;
+  }
 #endif
+  if (v[LEX_EXTENSION_NAME] && custom_name(name)) return LEX_EXTENSION_NAME;
+  if (
+    v[LEX_IMPORTANT_KEYWORD] &&
+    strcmp(name->keyword, "important") == 0 &&
+    skip_layout(l) &&
+    (l->lookahead == ')' || l->eof(l))
+  )
+    return LEX_IMPORTANT_KEYWORD;
+  if (
+    (v[LEX_CONDITION_NAME] || (v[LEX_SELECTOR_OPEN] && v[LEX_IDENTIFIER])) &&
+    (custom_name(name) || strcmp(name->keyword, "not") == 0) &&
+    skip_layout(l)
+  ) {
+    if (l->lookahead == ':') return LEX_IDENTIFIER;
+    if (
+      v[LEX_CONDITION_NAME] &&
+      custom_name(name) &&
+      (l->lookahead == ')' || l->eof(l))
+    )
+      return LEX_CONDITION_NAME;
+  }
+  if (v[LEX_FONT_TECH]) {
+    static const char *const tech[] = {
+      "features-opentype",
+      "features-aat",
+      "features-graphite",
+      "color-colrv0",
+      "color-colrv1",
+      "color-svg",
+      "color-sbix",
+      "color-cbdt",
+      "variations",
+      "palettes",
+      "incremental"
+    };
+    if (one_of(name, tech, ARRAY_LENGTH(tech))) return LEX_FONT_TECH;
+  }
+  if (v[LEX_FONT_FORMAT]) {
+    static const char *const formats[] = {
+      "collection",
+      "embedded-opentype",
+      "opentype",
+      "svg",
+      "truetype",
+      "woff",
+      "woff2"
+    };
+    if (one_of(name, formats, ARRAY_LENGTH(formats))) return LEX_FONT_FORMAT;
+  }
+  if (
+    v[LEX_STYLE_NAME] &&
+    skip_layout(l) &&
+    (l->lookahead == ':' || l->lookahead == ')' || l->eof(l))
+  )
+    return LEX_STYLE_NAME;
+#ifndef CSS_INLINE
+  if (
+    v[LEX_MEDIA_BOOLEAN] &&
+    (strcmp(name->keyword, "true") == 0 ||
+      strcmp(name->keyword, "false") == 0) &&
+    skip_layout(l) &&
+    (l->lookahead == ';' ||
+      l->lookahead == '}' ||
+      l->lookahead == '{' ||
+      l->eof(l))
+  )
+    return LEX_MEDIA_BOOLEAN;
+#endif
+  if (v[LEX_MEDIA_TYPE]) {
+    static const char *const reserved[] = {"only", "not", "and", "or", "layer"};
+    if (!one_of(name, reserved, ARRAY_LENGTH(reserved))) return LEX_MEDIA_TYPE;
+  }
   bool custom = v[LEX_CUSTOM_NAME] && custom_name(name);
   bool range =
     v[LEX_UNICODE_RANGE_NAME] && strcmp(name->keyword, "unicode-range") == 0;
-  if (complete && (custom || range) && skip_gap(l) && l->lookahead == ':') {
+  bool size = v[LEX_SIZE_NAME] && strcmp(name->keyword, "width") == 0;
+  if (
+    complete && (custom || range || size) && skip_gap(l) && l->lookahead == ':'
+  ) {
     if (custom) return LEX_CUSTOM_NAME;
     advance(l);
-    if (ordinary_value_follows(l, true)) return LEX_UNICODE_RANGE_NAME;
+    if (ordinary_value_follows(l, size ? TYPED_PROPERTY : ALLOW_BLOCK))
+      return size ? LEX_SIZE_NAME : LEX_UNICODE_RANGE_NAME;
   }
-#ifndef CSS_INLINE
   if (v[LEX_N_DIGITS] && n_digits(name, 0)) return LEX_N_DIGITS;
   if (v[LEX_NEGATIVE_N_DIGITS] && name->keyword[0] == '-' && n_digits(name, 1))
     return LEX_NEGATIVE_N_DIGITS;
@@ -683,16 +963,14 @@ identifier_token(TSLexer *l, const bool *v, const Name *name, bool complete) {
     ARRAY_LENGTH(names),
     v[LEX_NTH_NAME] ? LEX_NTH_NAME : LEX_IDENTIFIER
   );
-#else
-  enum Token token = LEX_IDENTIFIER;
-#endif
   if (
     token == LEX_IDENTIFIER &&
     v[PLAIN_IDENTIFIER] &&
     complete &&
     !name->needs_spelling &&
     !custom &&
-    !range
+    !range &&
+    !size
   ) {
     l->mark_end(l);
     return PLAIN_IDENTIFIER;
@@ -708,19 +986,23 @@ static inline enum Token function_or_boundary(
 ) {
   enum Token token = function_start(l, v, name);
   if (token == LEX_URL_START) {
-#ifndef CSS_INLINE
     if (v[PSEUDO_URL_NAME_BOUNDARY] && l->eof(l))
       return PSEUDO_URL_NAME_BOUNDARY;
-#endif
     skip_slashes(l);
   }
   return name_boundary && !v[token] ? name_boundary_token(v) : token;
 }
 
-static inline bool
-ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
+static inline bool ident_like(
+  TSLexer *l,
+  const bool *v,
+  Name *name,
+  bool name_boundary,
+  bool bounded
+) {
   bool raw_dash_pair = name->length == 1 && l->lookahead == '-';
-  bool range_prefix = !name->length &&
+  bool range_prefix = bounded &&
+    !name->length &&
     (v[RANGE_SINGLE] || v[RANGE_INTERVAL] || v[RANGE_WILDCARD]) &&
     (l->lookahead == 'u' || l->lookahead == 'U');
   bool plain_escape = !name->length && l->lookahead == '\\';
@@ -757,46 +1039,44 @@ ident_like(TSLexer *l, const bool *v, Name *name, bool name_boundary) {
 
 static inline enum Token
 number_token(const bool *v, bool integer, bool has_sign) {
-#ifndef CSS_INLINE
   enum Token token = has_sign ? LEX_SIGNED_INTEGER : LEX_SIGNLESS_INTEGER;
   return integer && v[token] ? token : LEX_NUMBER;
-#else
-  (void)v;
-  (void)integer;
-  (void)has_sign;
-  return LEX_NUMBER;
-#endif
+}
+
+static inline enum Token
+dimension_token(TSLexer *l, const bool *v, const Name *unit) {
+  if (unit->incomplete_escape) return LEX_DIMENSION_EOF;
+  if (v[LEX_LENGTH] && one_of(unit, length_units, ARRAY_LENGTH(length_units)))
+    return LEX_LENGTH;
+  if (v[SIZE_PREFIX] && l->eof(l)) {
+    for (size_t i = 0; i < ARRAY_LENGTH(length_units); i++)
+      if (word_prefix(unit, length_units[i])) return SIZE_PREFIX;
+  }
+  return LEX_DIMENSION;
 }
 
 static inline bool
 numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
   bool integer = !fraction;
-  digits(l);
+  bool zero = digits(l) && v[LEX_ZERO];
   if (!fraction && l->lookahead == '.') {
     advance(l);
     if (!digit(l->lookahead))
-      return emit(l, v, number_token(v, integer, has_sign));
+      return emit(l, v, zero ? LEX_ZERO : number_token(v, integer, has_sign));
     integer = false;
-    digits(l);
+    zero = digits(l) && zero;
   }
   Name unit = {0};
   if (read_exponent(l, &unit)) integer = false;
-  if (unit.length)
-    return emit(
-      l,
-      v,
-      unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION
-    );
+  if (unit.length) return emit(l, v, dimension_token(l, v, &unit));
   if (l->lookahead == '%') return emit(l, v, PERCENTAGE_NUMBER);
+  if (!zero && v[SIZE_PREFIX] && l->eof(l)) return emit(l, v, SIZE_PREFIX);
   take_leading_dash(l, &unit);
-#ifndef CSS_INLINE
   if (unit.length && l->eof(l) && v[LEX_DASHED_NUMBER])
     return emit(l, v, LEX_DASHED_NUMBER);
-#endif
   if (!name_start(l, &unit))
-    return emit(l, v, number_token(v, integer, has_sign));
+    return emit(l, v, zero ? LEX_ZERO : number_token(v, integer, has_sign));
   name_tail(l, &unit);
-#ifndef CSS_INLINE
   if (integer) {
     if (v[LEX_N_DIMENSION] && strcmp(unit.keyword, "n") == 0)
       return emit(l, v, LEX_N_DIMENSION);
@@ -807,8 +1087,7 @@ numeric(TSLexer *l, const bool *v, bool fraction, bool has_sign) {
     if (l->eof(l) && v[NTH_PREFIX] && nth_n_prefix(&unit, false))
       return emit(l, v, NTH_PREFIX);
   }
-#endif
-  return emit(l, v, unit.incomplete_escape ? LEX_DIMENSION_EOF : LEX_DIMENSION);
+  return emit(l, v, dimension_token(l, v, &unit));
 }
 
 static inline bool comment_part(TSLexer *l, const bool *v, bool bounded) {
@@ -904,7 +1183,6 @@ static inline bool url_part(TSLexer *l, const bool *v, bool bounded) {
   return consumed ? emit(l, v, URL_CONTENT) : skip_url_close(l);
 }
 
-#ifndef CSS_INLINE
 static inline bool name_ahead(TSLexer *l, Name *name) {
   if (!identifier_start(l, name)) return name->length == 1 && l->eof(l);
   name_tail(l, name);
@@ -1003,7 +1281,6 @@ static inline bool name_boundary_after_comments(TSLexer *l, const bool *v) {
   }
   return finish_lookahead(l, emit(l, v, token));
 }
-#endif
 
 static inline enum Token end_token(const bool *v) {
   return v[LAYOUT_END] ? LAYOUT_END : END;
@@ -1015,13 +1292,9 @@ before_component(TSLexer *l, const bool *v, enum Token token) {
   if (l->lookahead == '/') {
     advance(l);
     if (l->lookahead == '*')
-#ifndef CSS_INLINE
       return token == NAME_BOUNDARY &&
         v[SELECTOR_NAME_COMMENTS] &&
         name_boundary_after_comments(l, v);
-#else
-      return false;
-#endif
     if (l->eof(l)) {
       if (v[FINAL_SLASH]) {
         l->mark_end(l);
@@ -1033,11 +1306,9 @@ before_component(TSLexer *l, const bool *v, enum Token token) {
   return finish_lookahead(l, emit(l, v, token));
 }
 
-#ifndef CSS_INLINE
 static inline bool matcher_start(int32_t c) {
   return c == '=' || c == '~' || c == '|' || c == '^' || c == '$' || c == '*';
 }
-#endif
 
 static inline enum Token priority_name(TSLexer *l) {
   bool layout = skip_layout(l);
@@ -1073,7 +1344,6 @@ static inline enum Token priority_suffix(TSLexer *l) {
   return token;
 }
 
-#ifndef CSS_INLINE
 static inline bool nth_plus(TSLexer *l, const bool *v) {
   l->mark_end(l);
   do {
@@ -1084,20 +1354,45 @@ static inline bool nth_plus(TSLexer *l, const bool *v) {
   Name name = {0};
   return emit(l, v, name_ahead(l, &name) ? NTH_SIGN : NTH_PLUS);
 }
-#endif
 
-static inline bool
-token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
+static inline bool standalone_sign(TSLexer *l, int32_t sign) {
+  int32_t c = input(l);
+  if (c == '.') {
+    advance(l);
+    return !digit(l->lookahead);
+  }
+  return !digit(c) &&
+    (sign == '+' || (c != '-' && c != '\\' && !ident_start(c)));
+}
+
+static inline bool sum_follows(TSLexer *l) {
+  if (!skip_layout(l)) return false;
+  int32_t sign = l->lookahead;
+  if (sign != '+' && sign != '-') return false;
+  advance(l);
+  return standalone_sign(l, sign);
+}
+
+static inline bool token_start(
+  TSLexer *l,
+  const bool *v,
+  int32_t c,
+  bool name_boundary,
+  bool bounded
+) {
+  if (c == '*' && v[BEFORE_MATH_OPERATOR])
+    return emit(l, v, BEFORE_MATH_OPERATOR);
   if (c == '/') {
     advance(l);
-#ifndef CSS_INLINE
+    if (v[BEFORE_MATH_OPERATOR] && l->lookahead != '*')
+      return emit(l, v, BEFORE_MATH_OPERATOR);
+    if (v[NO_LEFT_SPACE]) return false;
     if (v[BEFORE_COMMENT] && l->lookahead == '*')
       return emit(l, v, BEFORE_COMMENT);
     if (v[REFERENCE_SLASH] && !l->eof(l)) {
       l->mark_end(l);
       return reference_follows(l) && emit(l, v, REFERENCE_SLASH);
     }
-#endif
     l->mark_end(l);
     return l->eof(l) && emit(l, v, final_delimiter(v, FINAL_SLASH));
   }
@@ -1118,16 +1413,24 @@ token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
   Name name = {0};
   if (c == '-' || c == '+' || c == '.') {
     advance(l);
-#ifndef CSS_INLINE
-    if (l->eof(l) && c != '.') {
-      enum Token partial =
-        final_delimiter(v, c == '-' ? FINAL_DASH : FINAL_PLUS);
-      if (v[partial]) {
-        l->mark_end(l);
-        return emit(l, v, partial);
+    if (c != '.' && (v[BEFORE_MATH_OPERATOR] || v[NO_LEFT_SPACE])) {
+      bool fraction = l->lookahead == '.';
+      if (standalone_sign(l, c)) {
+        if (v[BEFORE_MATH_SIGN]) return emit(l, v, BEFORE_MATH_SIGN);
+        return emit(
+          l,
+          v,
+          v[BEFORE_MATH_OPERATOR] ? BEFORE_MATH_OPERATOR : NO_LEFT_SPACE
+        );
       }
+      if (fraction) return numeric(l, v, true, true);
     }
-#endif
+    if (l->eof(l) && c != '.') {
+      enum Token partial = c == '-' ? FINAL_DASH : DELIMITER;
+      if (c == '+') partial = FINAL_PLUS;
+      l->mark_end(l);
+      return emit(l, v, final_delimiter(v, partial));
+    }
     if (name_boundary && (digit(l->lookahead) || l->lookahead == '.'))
       return emit(l, v, name_boundary_token(v));
     if (digit(l->lookahead)) return numeric(l, v, c == '.', c != '.');
@@ -1135,13 +1438,11 @@ token_start(TSLexer *l, const bool *v, int32_t c, bool name_boundary) {
       advance(l);
       return digit(l->lookahead) && numeric(l, v, true, true);
     }
-#ifndef CSS_INLINE
     if (c == '+' && v[NTH_PLUS]) return nth_plus(l, v);
-#endif
     if (c != '-') return false;
     append(&name, '-');
   }
-  return ident_like(l, v, &name, name_boundary);
+  return ident_like(l, v, &name, name_boundary, bounded);
 }
 
 static inline bool boundary_character(int32_t c) {
@@ -1202,7 +1503,8 @@ enum {
   VALUE_SPACE = -3,
   VALUE_COMMENT = -4,
   VALUE_ATOM = -5,
-  IMPORTANT_NAME = -6
+  IMPORTANT_NAME = -6,
+  SUBSTITUTION_NAME = -7
 };
 
 static inline int32_t ordinary_token(TSLexer *l, bool cdo_tail) {
@@ -1247,7 +1549,9 @@ static inline int32_t ordinary_token(TSLexer *l, bool cdo_tail) {
       ? IMPORTANT_NAME
       : VALUE_ATOM;
 
-  if (prefixed || strcmp(name.keyword, "url") != 0) return VALUE_ATOM;
+  if (prefixed) return VALUE_ATOM;
+  if (substitution(&name) != ERROR_SENTINEL) return SUBSTITUTION_NAME;
+  if (strcmp(name.keyword, "url") != 0) return VALUE_ATOM;
   advance(l);
   skip_spaces(l);
   if (l->lookahead == '"' || l->lookahead == '\'') return '(';
@@ -1265,16 +1569,14 @@ enum { BOUNDS_SIZE = offsetof(ValueBounds, at_eof) + sizeof(bool) };
 
 typedef struct {
   ValueBounds bounds;
-#ifndef CSS_INLINE
   bool after_pseudo_url_boundary;
-#endif
 } Scanner;
 
 static inline enum Token ordinary_value_end(
   TSLexer *l,
   const uint64_t *count,
   ValueBounds *bounds,
-  bool block
+  enum ValueMode mode
 ) {
   char local[32];
   char *stack = local;
@@ -1297,6 +1599,10 @@ static inline enum Token ordinary_value_end(
     }
     uint64_t position = *count;
     int32_t c = ordinary_token(l, after_less_bang);
+    if (mode == TYPED_PROPERTY && c == SUBSTITUTION_NAME) {
+      if (stack != local) ts_free(stack);
+      return ERROR_SENTINEL;
+    }
     after_less_bang = after_less && c == '!';
     after_less = c == '<';
     if (c == VALUE_COMMENT) continue;
@@ -1314,7 +1620,7 @@ static inline enum Token ordinary_value_end(
       }
       items++;
       if (c == '{') curly = true;
-      if (curly && (items > 1 || !block)) break;
+      if (curly && (items > 1 || mode == NO_BLOCK)) break;
     }
     if (c == '(' || c == '[' || c == '{') {
       if (depth == capacity) {
@@ -1335,7 +1641,7 @@ static inline enum Token ordinary_value_end(
   }
   if (stack != local) ts_free(stack);
   if (important) items = items_before_bang;
-  if (curly && (items != 1 || !block)) return ERROR_SENTINEL;
+  if (curly && (items != 1 || mode == NO_BLOCK)) return ERROR_SENTINEL;
   if (!items) return EMPTY_VALUE;
   if (depth) token_end = *count;
   bounds->remaining = token_end + 1;
@@ -1369,49 +1675,43 @@ value_boundary(ValueLexer *value, const ValueBounds *bounds, const bool *v) {
   return gap ? VALUE_GAP : ERROR_SENTINEL;
 }
 
-static inline bool ordinary_value_follows(TSLexer *l, bool block) {
+static inline bool ordinary_value_follows(TSLexer *l, enum ValueMode mode) {
   const uint64_t count = 0;
   ValueBounds bounds;
-  return ordinary_value_end(l, &count, &bounds, block) != ERROR_SENTINEL;
+  return ordinary_value_end(l, &count, &bounds, mode) != ERROR_SENTINEL;
 }
 
 static inline unsigned serialize(void *payload, char *buffer) {
   const Scanner *scanner = payload;
   if (!scanner) return 0;
-#ifndef CSS_INLINE
-  if (scanner->after_pseudo_url_boundary) {
-    buffer[0] = 1;
-    return 1;
+  unsigned length = 0;
+  if (scanner->bounds.remaining) {
+    memcpy(buffer, &scanner->bounds, BOUNDS_SIZE);
+    length = BOUNDS_SIZE;
   }
-#endif
-  if (!scanner->bounds.remaining) return 0;
-  memcpy(buffer, &scanner->bounds, BOUNDS_SIZE);
-  return BOUNDS_SIZE;
+  if (scanner->after_pseudo_url_boundary) buffer[length++] = 1;
+  return length;
 }
 static inline void
 deserialize(void *payload, const char *buffer, unsigned length) {
   Scanner *scanner = payload;
   if (!scanner) return;
-#ifndef CSS_INLINE
-  scanner->after_pseudo_url_boundary = length == 1;
-#endif
-  if (length == BOUNDS_SIZE) memcpy(&scanner->bounds, buffer, length);
+  scanner->after_pseudo_url_boundary = length == 1 || length == BOUNDS_SIZE + 1;
+  if (length >= BOUNDS_SIZE) memcpy(&scanner->bounds, buffer, BOUNDS_SIZE);
   else scanner->bounds = (ValueBounds){0};
 }
 
 static inline enum Token undecodable_token(TSLexer *l, const bool *v) {
-#ifndef CSS_INLINE
   if ((!v[UNDECODABLE_OPERAND] && !v[UNDECODABLE_PROPERTY]) || !skip_layout(l))
     return DECODE_ERROR;
-#else
-  if (!v[UNDECODABLE_PROPERTY] || !skip_layout(l)) return DECODE_ERROR;
-#endif
   int32_t c = l->lookahead;
   if (c == ':' && v[UNDECODABLE_PROPERTY]) {
     advance(l);
-    return ordinary_value_follows(l, true) ? UNDECODABLE_PROPERTY
-                                           : DECODE_ERROR;
+    return ordinary_value_follows(l, ALLOW_BLOCK) ? UNDECODABLE_PROPERTY
+                                                  : DECODE_ERROR;
   }
+  if (v[UNDECODABLE_OPERAND] && combinator_follows(l))
+    return UNDECODABLE_OPERAND;
 #ifndef CSS_INLINE
   bool selector = c == '{' || c == ',';
   if (c == '-' || c == '\\') {
@@ -1420,14 +1720,10 @@ static inline enum Token undecodable_token(TSLexer *l, const bool *v) {
       custom_name_follows(l, &name) &&
       skip_gap(l) &&
       l->lookahead == ':';
-  } else if (v[UNDECODABLE_OPERAND] && combinator_follows(l)) {
-    return UNDECODABLE_OPERAND;
   }
-  return selector && v[UNDECODABLE_SELECTOR] ? UNDECODABLE_SELECTOR
-                                             : DECODE_ERROR;
-#else
-  return DECODE_ERROR;
+  if (selector && v[UNDECODABLE_SELECTOR]) return UNDECODABLE_SELECTOR;
 #endif
+  return DECODE_ERROR;
 }
 
 #ifdef CSS_INLINE
@@ -1449,7 +1745,8 @@ static inline bool inline_item(TSLexer *l, const bool *v, int32_t c) {
     return emit(
       l,
       v,
-      ordinary_value_follows(l, true) ? MISSING_PROPERTY_NAME : NON_DECLARATION
+      ordinary_value_follows(l, ALLOW_BLOCK) ? MISSING_PROPERTY_NAME
+                                             : NON_DECLARATION
     );
   }
   Name name = {.prefixed = c == '@'};
@@ -1469,7 +1766,8 @@ static inline bool inline_item(TSLexer *l, const bool *v, int32_t c) {
   return emit(
     l,
     v,
-    ordinary_value_follows(l, colon) ? ITEM_START : NON_DECLARATION
+    ordinary_value_follows(l, colon ? ALLOW_BLOCK : NO_BLOCK) ? ITEM_START
+                                                              : NON_DECLARATION
   );
 }
 #endif
@@ -1486,7 +1784,6 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     take_space(l);
     return emit(l, v, ESCAPE_WHITESPACE);
   }
-#ifndef CSS_INLINE
   if (v[MATCHER_EQUALS_BOUNDARY]) {
     l->mark_end(l);
     bool gap = skip_gap(l);
@@ -1494,7 +1791,6 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (gap && l->lookahead == '=') return emit(l, v, MATCHER_GAP);
     return finish_lookahead(l, emit(l, v, MATCHER_EQUALS_BOUNDARY));
   }
-#endif
   if (c == -1) {
     if (v[ESCAPED_DECODE_ERROR]) {
       advance(l);
@@ -1558,34 +1854,100 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     skip_spaces(l);
     return emit(l, v, UNEXPECTED_SPACE);
   }
-  if (bounded) {
-    if (c == ';' || c == '}') {
-      advance(l);
-      return emit(l, v, c == ';' ? VALUE_SEMICOLON : VALUE_RIGHT_BRACE);
+  if (v[MULTIPLIER_BOUNDARY] && space(c))
+    return emit(l, v, MULTIPLIER_BOUNDARY);
+  if (v[BEFORE_COLON] && c == ':') return emit(l, v, BEFORE_COLON);
+  if (v[BEFORE_SEMICOLON] && c == ';') return emit(l, v, BEFORE_SEMICOLON);
+  if (
+    v[BEFORE_BRANCH_VALUE] && !space(c) && c != ':' && !(bounded && c == '/')
+  ) {
+    if (v[LEX_LOGIC_AND] && (ident_start(c) || c == '\\')) {
+      l->mark_end(l);
+      Name name = {0};
+      if (
+        name_ahead(l, &name) && l->lookahead != '(' && !name.incomplete_escape
+      )
+        return finish_lookahead(
+          l,
+          emit(
+            l,
+            v,
+            keyword(v, &name, names, ARRAY_LENGTH(names), BEFORE_BRANCH_VALUE)
+          )
+        );
+      return emit(l, v, BEFORE_BRANCH_VALUE);
     }
-    if (c == '/') {
-      advance(l);
-      if (l->lookahead != '*') return emit(l, v, DELIMITER);
-      advance(l);
-      return emit(l, v, COMMENT_OPEN);
-    }
-    if (c == '!') {
-      advance(l);
-      return emit(l, v, DELIMITER);
-    }
-    if (c == '<') {
-      for (const char *p = "<!--"; *p; p++) {
+    return before_component(l, v, BEFORE_BRANCH_VALUE);
+  }
+  if (v[SYNTAX_STRING] && (c == '"' || c == '\''))
+    return emit(l, v, SYNTAX_STRING);
+  if ((bounded || v[TYPE_OPEN]) && c == '<') {
+    advance(l);
+    if (bounded && l->lookahead == '!') {
+      for (const char *p = "!--"; *p; p++) {
         if (l->lookahead != *p) return false;
         advance(l);
       }
       return emit(l, v, CDO);
     }
+    if (!v[TYPE_OPEN]) return false;
+    l->mark_end(l);
+    Name type = {0};
+    if (!skip_comments(l)) return false;
+    if (l->eof(l)) return emit(l, v, PARTIAL_TYPE_OPEN);
+    if (!name_start(l, &type) || !name_tail(l, &type) || !skip_comments(l))
+      return false;
+    if (l->eof(l)) {
+      if (
+        word_prefix(&type, "transform-list") ||
+        strcmp(type.keyword, "transform-list") == 0
+      )
+        return emit(l, v, PARTIAL_TYPE_OPEN);
+      for (size_t i = 0; i < ARRAY_LENGTH(syntax_types); i++)
+        if (
+          word_prefix(&type, syntax_types[i]) ||
+          strcmp(type.keyword, syntax_types[i]) == 0
+        )
+          return emit(l, v, PARTIAL_TYPE_OPEN);
+      return false;
+    }
+    if (l->lookahead != '>') return false;
+    if (strcmp(type.keyword, "transform-list") == 0)
+      return emit(l, v, FIXED_TYPE_OPEN);
+    return one_of(&type, syntax_types, ARRAY_LENGTH(syntax_types)) &&
+      emit(l, v, TYPE_OPEN);
+  }
+  if (v[BEFORE_COMMA] && c == ',') return emit(l, v, BEFORE_COMMA);
+  if (space(c) && v[SUM_SPACE]) {
+    skip_spaces(l);
+    l->mark_end(l);
+    return sum_follows(l) ? emit(l, v, SUM_SPACE)
+                          : bounded && emit(l, v, SPACE);
+  }
+  if (!bounded && space(c) && v[BEFORE_MATH_OPERATOR] && !v[BEFORE_MATH_SIGN]) {
+    l->mark_end(l);
+    return sum_follows(l) && emit(l, v, BEFORE_MATH_OPERATOR);
+  }
+  if (v[OPERAND_SPACE] && !(bounded && c == '/')) {
     if (space(c)) {
       skip_spaces(l);
-      return emit(l, v, SPACE);
+      return emit(l, v, OPERAND_SPACE);
+    }
+    l->mark_end(l);
+    if (c == '/' && skip_comments(l) && (space(l->lookahead) || l->eof(l)))
+      return false;
+    return emit(l, v, NO_RIGHT_SPACE);
+  }
+  if (v[BEFORE_VALUE_END]) {
+    if (declaration_end(c)) return emit(l, v, BEFORE_VALUE_END);
+    if (c == '!') {
+      l->mark_end(l);
+      advance(l);
+      return priority_suffix(l) != ERROR_SENTINEL &&
+        emit(l, v, BEFORE_VALUE_END);
     }
   }
-#ifndef CSS_INLINE
+  if (v[AT_PARENTHESIS] && c == ')') return emit(l, v, AT_PARENTHESIS);
   if ((v[DESCENDANT_COMBINATOR] || v[SPACE_BEFORE_BRACE]) && space(c)) {
     skip_spaces(l);
     l->mark_end(l);
@@ -1594,7 +1956,42 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
         reference_follows(l) &&
         finish_lookahead(l, emit(l, v, SPACE_BEFORE_COMBINATOR));
     enum Token token = selector_space(l);
-    return finish_lookahead(l, token != SPACE && emit(l, v, token));
+    return finish_lookahead(
+      l,
+      (bounded || token != SPACE) && emit(l, v, token)
+    );
+  }
+  if (bounded) {
+    if (c == ';' || c == '}') {
+      advance(l);
+      return emit(l, v, c == ';' ? VALUE_SEMICOLON : VALUE_RIGHT_BRACE);
+    }
+    if (c == '/') {
+      l->mark_end(l);
+      advance(l);
+      if (l->lookahead != '*') {
+        if (v[BEFORE_BRANCH_VALUE]) return emit(l, v, BEFORE_BRANCH_VALUE);
+        if (v[OPERAND_SPACE]) return emit(l, v, NO_RIGHT_SPACE);
+        if (v[BEFORE_MATH_OPERATOR]) return emit(l, v, BEFORE_MATH_OPERATOR);
+        l->mark_end(l);
+        if (v[REFERENCE_SLASH]) {
+          return reference_follows(l) && emit(l, v, REFERENCE_SLASH);
+        }
+        return emit(l, v, v[VALUE_SLASH] ? VALUE_SLASH : DELIMITER);
+      }
+      if (v[BEFORE_COMMENT]) return emit(l, v, BEFORE_COMMENT);
+      advance(l);
+      l->mark_end(l);
+      return emit(l, v, COMMENT_OPEN);
+    }
+    if (c == '!') {
+      advance(l);
+      return emit(l, v, v[VALUE_BANG] ? VALUE_BANG : DELIMITER);
+    }
+    if (space(c)) {
+      skip_spaces(l);
+      return emit(l, v, SPACE);
+    }
   }
   if ((v[COLUMN_OPERATOR] || v[COLUMN_BAR]) && c == '|') {
     advance(l);
@@ -1607,7 +2004,6 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (l->eof(l)) return emit(l, v, FINAL_BAR);
     return comments && l->lookahead == '|' && emit(l, v, COLUMN_BAR);
   }
-  if (v[BEFORE_COMMA] && c == ',') return emit(l, v, BEFORE_COMMA);
   if (v[BEFORE_RULE_BODY] && c == '{') return emit(l, v, BEFORE_RULE_BODY);
   if (v[NAMESPACE_GAP] && !v[LEX_IDENTIFIER]) return emit(l, v, NAMESPACE_GAP);
   bool type_name = v[TYPE_NAME_BOUNDARY] || v[TYPE_NAME_GAP_BOUNDARY];
@@ -1632,7 +2028,6 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     c != '\\'
   )
     return before_component(l, v, name_boundary_token(v));
-  if (v[AT_PARENTHESIS] && c == ')') return emit(l, v, AT_PARENTHESIS);
   if (v[AT_BRACKET] && c == ']') return emit(l, v, AT_BRACKET);
   if (v[ATTRIBUTE_NAME_BOUNDARY]) {
     bool layout = v[LAYOUT_END] && (space(c) || c == '/');
@@ -1660,15 +2055,9 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
   }
   if (v[MISSING_MATCHER] && !space(c) && c != ']' && !matcher_start(c))
     return before_component(l, v, MISSING_MATCHER);
-#else
-  const bool name_boundary = false;
-#endif
   if (v[MISSING_COLON] && !space(c) && c != ':' && c != '{')
     return before_component(l, v, MISSING_COLON);
-#ifndef CSS_INLINE
-  if (v[BEFORE_SEMICOLON] && c == ';') return emit(l, v, BEFORE_SEMICOLON);
   if (v[BEFORE_RIGHT_BRACE] && c == '}') return emit(l, v, BEFORE_RIGHT_BRACE);
-#endif
   if (v[IMPORTANT_BANG] && c == '!') {
     advance(l);
     l->mark_end(l);
@@ -1677,17 +2066,14 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
   if (v[DECLARATION_COLON] && c == ':') {
     advance(l);
     l->mark_end(l);
-    return ordinary_value_follows(l, false) && emit(l, v, DECLARATION_COLON);
+    return ordinary_value_follows(l, NO_BLOCK) && emit(l, v, DECLARATION_COLON);
   }
-#ifndef CSS_INLINE
   if (v[ELEMENT_COLON] && c == ':')
     return finish_lookahead(l, element_colon(l, v));
-#endif
   if (space(c) || c == '"' || c == '\'' || (c == '(' && !v[LEX_NUMBER]))
     return false;
   l->mark_end(l);
-  bool matched = token_start(l, v, c, name_boundary);
-#ifndef CSS_INLINE
+  bool matched = token_start(l, v, c, name_boundary, bounded);
   if (
     matched &&
     (v[LEX_NTH_NAME] || v[LEX_N] || v[LEX_N_DIMENSION]) &&
@@ -1703,15 +2089,13 @@ static inline bool scan(TSLexer *l, const bool *v, bool bounded) {
     if (l->lookahead == '%') advance(l);
     skip_token_ahead(l);
   }
-#endif
   return finish_lookahead(l, matched);
 }
 
-static inline bool scanner_scan(void *payload, TSLexer *l, const bool *v) {
+static inline bool scan_token(void *payload, TSLexer *l, const bool *v) {
   if (v[ERROR_SENTINEL]) return false;
   Scanner *scanner = payload;
   ValueBounds *bounds = scanner ? &scanner->bounds : NULL;
-#ifndef CSS_INLINE
   if (
     scanner &&
     scanner->after_pseudo_url_boundary &&
@@ -1721,28 +2105,19 @@ static inline bool scanner_scan(void *payload, TSLexer *l, const bool *v) {
     scanner->after_pseudo_url_boundary = false;
     return emit(l, v, AFTER_PSEUDO_URL_BOUNDARY);
   }
-#endif
   if (v[BOUNDED_START]) {
     l->mark_end(l);
     ValueLexer probe = value_lexer(l, UINT64_MAX);
     ValueBounds next = {0};
     enum Token start =
-      ordinary_value_end(&probe.lexer, &probe.count, &next, true);
+      ordinary_value_end(&probe.lexer, &probe.count, &next, ALLOW_BLOCK);
     if (start == BOUNDED_START) {
       if (!bounds) return false;
       *bounds = next;
     }
     return emit(l, v, start);
   }
-  if (!bounds || !bounds->remaining) {
-    if (!scan(l, v, false)) return false;
-#ifndef CSS_INLINE
-    if (scanner && !v[COMMENT_CONTENT])
-      scanner->after_pseudo_url_boundary =
-        l->result_symbol == PSEUDO_URL_NAME_BOUNDARY;
-#endif
-    return true;
-  }
+  if (!bounds || !bounds->remaining) return scan(l, v, false);
   ValueLexer value = value_lexer(l, bounds->remaining - 1);
   if (v[BOUNDED_END] || v[VALUE_TAIL]) {
     enum Token token = value_boundary(&value, bounds, v);
@@ -1764,6 +2139,15 @@ static inline bool scanner_scan(void *payload, TSLexer *l, const bool *v) {
   if (!scan(&value.lexer, v, true)) return false;
   bounds->remaining -= value.has_mark ? value.marked : value.count;
   l->result_symbol = value.lexer.result_symbol;
+  return true;
+}
+
+static inline bool scanner_scan(void *payload, TSLexer *l, const bool *v) {
+  if (!scan_token(payload, l, v)) return false;
+  Scanner *scanner = payload;
+  if (scanner && !v[COMMENT_CONTENT])
+    scanner->after_pseudo_url_boundary =
+      l->result_symbol == PSEUDO_URL_NAME_BOUNDARY;
   return true;
 }
 

@@ -28,8 +28,20 @@
 ((unicode_range_wildcard) @character.special
   (#not-eq? @character.special ""))
 
-((unicode_range
-  operator: "-" @operator)
+([
+  (unicode_range
+    operator: "-" @operator)
+  (calc_sum
+    operator: [
+      "+"
+      "-"
+    ] @operator)
+  (calc_product
+    operator: [
+      "*"
+      "/"
+    ] @operator)
+]
   (#not-eq? @operator ""))
 
 ([
@@ -101,8 +113,47 @@
   (#not-eq? @punctuation.special ""))
 
 ((function
-  reference: (identifier
-    (identifier_content) @variable))
+  attribute: (identifier
+    (identifier_content) @tag.attribute))
+  (#not-eq? @tag.attribute ""))
+
+((syntax_component
+  name: (identifier
+    (identifier_content) @type))
+  (#not-eq? @type ""))
+
+([
+  (syntax_definition
+    operator: "|" @operator)
+  (syntax_component
+    multiplier: [
+      "+"
+      "#"
+    ] @operator)
+  (syntax_definition
+    "*" @operator)
+]
+  (#not-eq? @operator ""))
+
+([
+  (syntax_component
+    [
+      "<"
+      ">"
+    ] @punctuation.delimiter)
+  (invalid_value_component
+    "<" @punctuation.delimiter)
+]
+  (#not-eq? @punctuation.delimiter ""))
+
+([
+  (function
+    reference: (identifier
+      (identifier_content) @variable))
+  (simple_block
+    reference: (identifier
+      (identifier_content) @variable))
+]
   (#not-eq? @variable ""))
 
 ((declaration
@@ -129,15 +180,28 @@
 ] @punctuation.special
   (#not-eq? @punctuation.special ""))
 
-((at_rule
-  name: (at_keyword
-    [
-      "@"
-      (identifier_content)
-    ] @keyword.directive))
+([
+  (at_rule
+    name: (at_keyword
+      [
+        "@"
+        (identifier_content)
+      ] @keyword.directive))
+  (function
+    argument: (at_keyword
+      [
+        "@"
+        (identifier_content)
+      ] @keyword.directive))
+]
   (#not-eq? @keyword.directive ""))
 
 ((at_rule_prelude
+  keyword: (identifier
+    (identifier_content) @keyword))
+  (#not-eq? @keyword ""))
+
+((if_branch
   keyword: (identifier
     (identifier_content) @keyword))
   (#not-eq? @keyword ""))
@@ -233,6 +297,46 @@
   name: (identifier
     (identifier_content) @tag.attribute))
   (#not-eq? @tag.attribute ""))
+
+((_
+  operator: (identifier
+    (identifier_content) @keyword.operator))
+  (#not-eq? @keyword.operator ""))
+
+((media_query
+  modifier: (identifier
+    (identifier_content) @keyword.modifier))
+  (#not-eq? @keyword.modifier ""))
+
+([
+  (media_feature
+    name: (identifier
+      (identifier_content) @property))
+  (size_feature
+    name: (identifier
+      (identifier_content) @property))
+  (style_feature
+    name: (identifier
+      (identifier_content) @property))
+  (scroll_state_feature
+    name: (identifier
+      (identifier_content) @property))
+]
+  (#not-eq? @property ""))
+
+([
+  (_
+    operator: [
+      "<"
+      "<="
+      ">"
+      ">="
+      "="
+    ] @operator)
+  (ratio
+    "/" @operator)
+]
+  (#not-eq? @operator ""))
 
 ((attribute_selector
   modifier: (identifier

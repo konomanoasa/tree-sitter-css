@@ -39,6 +39,327 @@ const pseudoUrlReasons = [
 ];
 
 for (const { name, language = css, initial, edits } of [
+  ...[css, inline_css].map((language) => {
+    const input =
+      "unicode-range:if(media(print) and supports(selector(a b)):U+1;else:U+2);y:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const colon = initial.indexOf(":U");
+    const semi = initial.indexOf(";else");
+    const property = initial.indexOf("unicode-range");
+    return {
+      name: `${language === css ? "css" : "inline_css"} restores if branches after delimiter edits and changes range tokenization with the property`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex: colon,
+          remove: ":",
+          insert: "",
+          reasons: ["missing_colon"],
+          ranges: ["U+1", "U+2"],
+        },
+        { startIndex: colon, remove: "", insert: ":", reasons: [] },
+        {
+          startIndex: semi,
+          remove: "",
+          insert: ";",
+          reasons: ["missing_condition"],
+        },
+        { startIndex: semi, remove: ";", insert: "", reasons: [] },
+        {
+          startIndex: property,
+          remove: "unicode-range",
+          insert: "x",
+          reasons: [],
+          ranges: [],
+        },
+        {
+          startIndex: property,
+          remove: "x",
+          insert: "unicode-range",
+          reasons: [],
+          ranges: ["U+1", "U+2"],
+        },
+      ],
+    };
+  }),
+  {
+    name: "the end of a supports declaration decides whether important is a priority",
+    initial: "@supports (x:y z !important) {p{}}",
+    edits: [
+      { startIndex: 27, remove: "", insert: " extra", reasons: [] },
+      { startIndex: 27, remove: " extra", insert: "", reasons: [] },
+    ],
+  },
+  {
+    name: "changing the second comparator switches between an extension and a range",
+    initial: "@media (1/2 < aspect-ratio <= 4/3),print {p{}}",
+    edits: [
+      { startIndex: 27, remove: "<=", insert: ">", reasons: [] },
+      { startIndex: 27, remove: ">", insert: "<=", reasons: [] },
+    ],
+  },
+  {
+    name: "inserting an intervening rule detaches the following else chain until the rule is removed",
+    initial: "@when media(x){}/*a*/@else{}@else{p{}}q{}",
+    edits: [
+      {
+        startIndex: 16,
+        remove: "",
+        insert: "a{}",
+        reasons: ["disallowed_rule", "disallowed_rule"],
+      },
+      { startIndex: 16, remove: "a{}", insert: "", reasons: [] },
+      {
+        startIndex: 1,
+        remove: "when",
+        insert: "unknown",
+        reasons: ["disallowed_rule", "disallowed_rule"],
+      },
+      { startIndex: 1, remove: "unknown", insert: "when", reasons: [] },
+    ],
+  },
+  {
+    name: "changing a support reference to a declaration and editing a selector argument restores the same condition",
+    initial: "@supports (--a) and selector(a:hover){p{}}",
+    edits: [
+      { startIndex: 14, remove: "", insert: ":1", reasons: [] },
+      { startIndex: 14, remove: ":1", insert: "", reasons: [] },
+      {
+        startIndex: 36,
+        remove: "",
+        insert: ", b",
+        reasons: ["invalid_value_component"],
+      },
+      { startIndex: 36, remove: ", b", insert: "", reasons: [] },
+      {
+        startIndex: 20,
+        remove: "selector(a:hover)",
+        insert: "",
+        reasons: ["missing_condition"],
+      },
+      { startIndex: 20, remove: "", insert: "selector(a:hover)", reasons: [] },
+    ],
+  },
+  {
+    name: "editing a container name and a style range retains a following named condition",
+    initial: "@container card style(3 < --n <= 7),aside{p{}}",
+    edits: [
+      {
+        startIndex: 11,
+        remove: "card",
+        insert: "none",
+        reasons: ["invalid_prelude_component"],
+      },
+      { startIndex: 11, remove: "none", insert: "card", reasons: [] },
+      {
+        startIndex: 30,
+        remove: "<=",
+        insert: ">",
+        reasons: ["invalid_prelude_component"],
+      },
+      { startIndex: 30, remove: ">", insert: "<=", reasons: [] },
+    ],
+  },
+  {
+    name: "switching a custom media definition between a literal and a query preserves its reference",
+    initial: "@custom-media --x true;@media (--x){}",
+    edits: [
+      {
+        startIndex: 18,
+        remove: "true",
+        insert: "(width > )",
+        reasons: ["missing_operand"],
+      },
+      {
+        startIndex: 18,
+        remove: "(width > )",
+        insert: "(width > 1em)",
+        reasons: [],
+      },
+      { startIndex: 18, remove: "(width > 1em)", insert: "true", reasons: [] },
+    ],
+  },
+  {
+    name: "changing a media comparison and logical operator retains the second query",
+    initial: "@media (width>=1px) and (a) and (b),print {p{}}",
+    edits: [
+      { startIndex: 14, remove: "=", insert: "", reasons: [] },
+      { startIndex: 14, remove: "", insert: "=", reasons: [] },
+      {
+        startIndex: 28,
+        remove: "and",
+        insert: "or",
+        reasons: ["unexpected_logical_operator"],
+      },
+      { startIndex: 28, remove: "or", insert: "and", reasons: [] },
+      {
+        startIndex: 32,
+        remove: "(b)",
+        insert: "",
+        reasons: ["missing_condition"],
+      },
+      { startIndex: 32, remove: "", insert: "(b)", reasons: [] },
+    ],
+  },
+  ...[css, inline_css].map((language) => {
+    const startIndex = language === css ? 2 : 0;
+    return {
+      name: `${language === css ? "css" : "inline_css"} edits a type multiplier and changes the attribute function name`,
+      language,
+      initial: `${language === css ? "a{" : ""}x:attr(a <length>#);z:1${language === css ? "}" : ""}`,
+      edits: [
+        {
+          startIndex: startIndex + 17,
+          remove: "",
+          insert: " ",
+          reasons: ["invalid_value_component"],
+        },
+        {
+          startIndex: startIndex + 2,
+          remove: "attr",
+          insert: "f",
+          reasons: [],
+        },
+        {
+          startIndex: startIndex + 2,
+          remove: "f",
+          insert: "attr",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex: startIndex + 17, remove: " ", insert: "", reasons: [] },
+        {
+          startIndex: startIndex + 16,
+          remove: ">",
+          insert: "",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex: startIndex + 16, remove: "", insert: ">", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const startIndex = language === css ? 4 : 2;
+    return {
+      name: `${language === css ? "css" : "inline_css"} reclassifies an index when switching between env and inherit`,
+      language,
+      initial: `${language === css ? "a{" : ""}x:env(--x 2,0);z:1${language === css ? "}" : ""}`,
+      edits: [
+        {
+          startIndex: startIndex + 9,
+          remove: "",
+          insert: ".5",
+          reasons: ["invalid_value_component"],
+          references: ["--x"],
+        },
+        {
+          startIndex: startIndex + 9,
+          remove: ".5",
+          insert: "",
+          reasons: [],
+          references: ["--x"],
+        },
+        {
+          startIndex,
+          remove: "env",
+          insert: "inherit",
+          reasons: ["invalid_variable_reference"],
+          references: ["--x"],
+        },
+        {
+          startIndex,
+          remove: "inherit",
+          insert: "env",
+          reasons: [],
+          references: ["--x"],
+        },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const startIndex = language === css ? 2 : 0;
+    const term = startIndex + 17;
+    return {
+      name: `${language === css ? "css" : "inline_css"} switches between a calculation and an arbitrary component list`,
+      language,
+      initial: `${language === css ? "a{" : ""}width:calc(1px + 2%);z:1${language === css ? "}" : ""}`,
+      edits: [
+        {
+          startIndex: term,
+          remove: "2%",
+          insert: "",
+          reasons: ["missing_operand"],
+        },
+        { startIndex, remove: "width", insert: "--x", reasons: [] },
+        {
+          startIndex,
+          remove: "--x",
+          insert: "width",
+          reasons: ["missing_operand"],
+        },
+        {
+          startIndex: term,
+          remove: "",
+          insert: "var(--x)",
+          reasons: [],
+          references: ["--x"],
+        },
+        { startIndex: term, remove: "var(--x)", insert: "2%", reasons: [] },
+        {
+          startIndex: term - 1,
+          remove: " ",
+          insert: "",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex: term - 1, remove: "", insert: " ", reasons: [] },
+        {
+          startIndex: term - 3,
+          remove: " ",
+          insert: "",
+          reasons: ["missing_operator_whitespace"],
+        },
+        { startIndex: term - 3, remove: "", insert: " ", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const prefix = language === css ? "a{" : "";
+    const startIndex = prefix.length + 6;
+    return {
+      name: `${language === css ? "css" : "inline_css"} updates width diagnostics when a substitution enters or leaves the value`,
+      language,
+      initial: `${prefix}width:1s;z:1${language === css ? "}" : ""}`,
+      edits: [
+        {
+          startIndex: startIndex + 2,
+          remove: "",
+          insert: " var(--x)",
+          reasons: [],
+          references: ["--x"],
+        },
+        {
+          startIndex: startIndex + 3,
+          remove: "var",
+          insert: "fn",
+          reasons: ["invalid_value_component", "invalid_value_component"],
+          references: [],
+        },
+        {
+          startIndex: startIndex + 2,
+          remove: " fn(--x)",
+          insert: "",
+          reasons: ["invalid_value_component"],
+        },
+        {
+          startIndex,
+          remove: "1s",
+          insert: "",
+          reasons: ["missing_value_component"],
+        },
+        { startIndex, remove: "", insert: "1px", reasons: [] },
+      ],
+    };
+  }),
   {
     name: "inline_css repairs a stray brace and reclassifies a rule when its body is removed",
     language: inline_css,
@@ -501,6 +822,55 @@ for (const { name, language = css, initial, edits } of [
     ],
   },
   {
+    name: "inline_css grows a var reference and moves a nested function into its fallback",
+    language: inline_css,
+    initial: "x:var(",
+    edits: [
+      {
+        startIndex: 6,
+        remove: "",
+        insert: "--",
+        reasons: ["invalid_variable_reference", "missing_function_close"],
+        references: [],
+      },
+      {
+        startIndex: 8,
+        remove: "",
+        insert: "a)",
+        reasons: [],
+        references: ["--a"],
+      },
+      {
+        startIndex: 9,
+        remove: "",
+        insert: " var(--b)",
+        reasons: ["invalid_variable_reference"],
+        references: ["--a", "--b"],
+      },
+      {
+        startIndex: 9,
+        remove: "",
+        insert: ",",
+        reasons: [],
+        references: ["--a", "--b"],
+      },
+      {
+        startIndex: 6,
+        remove: "--a",
+        insert: "",
+        reasons: ["missing_variable_reference"],
+        references: ["--b"],
+      },
+      {
+        startIndex: 6,
+        remove: "",
+        insert: "--a",
+        reasons: [],
+        references: ["--a", "--b"],
+      },
+    ],
+  },
+  {
     name: "renaming var and editing its first argument reclassifies the reference",
     initial: "a{x:var(--gap, --other)}",
     edits: [
@@ -518,7 +888,13 @@ for (const { name, language = css, initial, edits } of [
         reasons: [],
         references: ["--gap"],
       },
-      { startIndex: 13, remove: ",", insert: "", reasons: [], references: [] },
+      {
+        startIndex: 13,
+        remove: ",",
+        insert: "",
+        reasons: ["invalid_variable_reference"],
+        references: ["--gap"],
+      },
       {
         startIndex: 13,
         remove: "",
@@ -1710,6 +2086,11 @@ for (const { language, kind, item } of [
     language: css,
     kind: "stylesheet",
     item: ".card > p { width: calc(1px + 2%); &:hover { color: red } }\n",
+  },
+  {
+    language: css,
+    kind: "stylesheet of range queries",
+    item: "@media (20em < width <= 50em) { .x { width: 1px; } }\n",
   },
   {
     language: inline_css,

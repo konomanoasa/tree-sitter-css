@@ -393,8 +393,8 @@ A rules-only group retains each disallowed custom property through the next semi
     name: (at_keyword
       (identifier_content))
     prelude: (at_rule_prelude
-      (identifier
-        (identifier_content)))
+      (media_query_list
+        (media_query type: (identifier (identifier_content)))))
     body: (block
       issue: (syntax_issue
         (invalid_syntax

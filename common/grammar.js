@@ -13,6 +13,7 @@ const closingDelimiters = {
   "]": "strayBracket",
   "}": "strayBrace",
 };
+const ruleContexts = ["stylesheet", "group", "scope", "style", "function"];
 const issues = {
   common: {
     invalidEscape: ["_invalid_escape_delimiter", "invalid_escape"],
@@ -44,9 +45,29 @@ const issues = {
     urlSpace: ["_unexpected_space", "unexpected_url_whitespace"],
     functionEnd: ["_end", "missing_function_close"],
     functionEndSegment: ["_segment_end", "missing_function_close"],
+    referenceBoundary: ["_argument_boundary", "missing_variable_reference"],
+    referenceEnd: ["_end", "missing_variable_reference"],
+    referenceEndSegment: ["_segment_end", "missing_variable_reference"],
+    badReference: ["invalid_reference", "invalid_variable_reference"],
+    missingValue: ["_before_value_end", "missing_value_component"],
+    valueEnd: ["_end", "missing_value_component"],
+    badSize: ["invalid_size", "invalid_value_component"],
+    extraValue: ["extra_value", "invalid_value_component"],
+    operandBoundary: ["_argument_boundary", "missing_operand"],
+    operandEnd: ["_end", "missing_operand"],
+    operandBeforeOperator: ["_before_math_operator", "missing_operand"],
+    operandBeforeSign: ["_before_math_sign", "missing_operand"],
+    badOperand: ["invalid_operand", "invalid_value_component"],
+    extraOperand: ["extra_operand", "invalid_value_component"],
+    extraArgument: ["extra_argument", "invalid_value_component"],
+    badArgumentValue: ["invalid_reference", "invalid_value_component"],
+    missingArgumentValue: ["_argument_boundary", "missing_value_component"],
+    valueEndSegment: ["_segment_end", "missing_value_component"],
+    argumentClose: ["_at_parenthesis", "missing_value_component"],
+    operatorLeft: ["_no_left_space", "missing_operator_whitespace"],
+    operatorRight: ["_no_right_space", "missing_operator_whitespace"],
+    operatorEnd: ["_end", "missing_operator_whitespace"],
     disallowedRule: ["_disallowed_rule", "disallowed_rule"],
-  },
-  css: {
     attributeName: ["_attribute_name_boundary", "missing_identifier"],
     badAttributeName: ["bad_attribute_name", "invalid_attribute_name"],
     attributeValue: ["_at_bracket", "missing_attribute_value"],
@@ -84,21 +105,55 @@ const issues = {
     compoundComma: ["_compound_comma_tail", "invalid_pseudo_argument"],
     badLevel: ["invalid_heading_level", "invalid_pseudo_argument"],
     badSelector: ["bad_selector_tokens", "invalid_selector_token"],
-    initialBadSelector: [
-      "initial_bad_selector_tokens",
-      "invalid_selector_token",
-    ],
     selectorHtmlMarker: ["_html_comment_marker", "invalid_selector_token"],
     selectorSemicolon: ["_semicolon", "invalid_selector_token"],
     selectorBraceBlock: ["_curly_block", "invalid_selector_token"],
     misplacedType: ["_misplaced_type", "invalid_selector_token"],
     misplacedSubclass: ["_post_pseudo_subclass", "invalid_selector_token"],
-    argumentSelectorBoundary: [
-      "_argument_selector_boundary",
-      "missing_selector",
-    ],
+    argumentSelectorBoundary: ["_argument_boundary", "missing_selector"],
     emptySelectorArgument: ["_at_parenthesis", "missing_selector"],
     pseudoInReal: ["_disallowed_pseudo", "disallowed_pseudo_element"],
+    badQuery: ["bad_query_component", "invalid_prelude_component"],
+    badExtension: ["_bad_extension", "invalid_prelude_component"],
+    extraComparison: ["_extra_comparison", "invalid_prelude_component"],
+    badTest: ["_extension_contents", "invalid_value_component"],
+    argumentTail: ["_compound_comma_tail", "invalid_value_component"],
+    testTail: ["_test_tail", "invalid_value_component"],
+    extraCondition: ["extra_condition", "invalid_prelude_component"],
+    conditionOperator: ["_before_logic", "missing_condition"],
+    conditionBoundary: ["_condition_limit", "missing_condition"],
+    branchStart: ["_before_colon", "missing_condition"],
+    branchGap: ["_before_semicolon", "missing_condition"],
+    branchClose: ["_at_parenthesis", "missing_condition"],
+    branchColon: ["_before_branch_value", "missing_colon"],
+    branchTest: ["bad_query_component", "invalid_value_component"],
+    branchBang: ["_branch_bang", "invalid_value_component"],
+    mediaComponent: ["_invalid_media_part", "invalid_value_component"],
+    conditionEnd: ["_end", "missing_condition"],
+    badAnd: ["unexpected_and", "unexpected_logical_operator"],
+    badOr: ["unexpected_or", "unexpected_logical_operator"],
+    rangeOperand: ["_at_parenthesis", "missing_operand"],
+    leadingCombinator: ["_unexpected_combinator", "unexpected_combinator"],
+    idHash: ["unrestricted_hash", "invalid_id_hash"],
+    listStart: ["_before_comma", "missing_selector"],
+    selectorEnd: ["_end", "missing_selector"],
+    nameBoundary: ["_name_boundary", "missing_identifier"],
+    typeName: ["_type_name_boundary", "missing_identifier"],
+    localNameEnd: ["_layout_end", "missing_identifier"],
+    nameEnd: ["_end", "missing_identifier"],
+    undecodableOperand: ["_undecodable_operand", "invalid_encoding"],
+  },
+  css: {
+    ...Object.fromEntries(
+      ruleContexts.map((context) => [
+        `${context}Else`,
+        [`_misplaced_${context}_else`, "disallowed_rule"],
+      ]),
+    ),
+    initialBadSelector: [
+      "initial_bad_selector_tokens",
+      "invalid_selector_token",
+    ],
     customRule: ["custom_property_prefix", "custom_property_rule_prefix"],
     disallowedDeclaration: [
       "_disallowed_declaration",
@@ -107,7 +162,15 @@ const issues = {
     ruleSemicolon: ["_before_semicolon", "missing_rule_block"],
     ruleClose: ["_before_right_brace", "missing_rule_block"],
     ruleEnd: ["_end", "missing_rule_block"],
+    unexpectedBlock: ["_unexpected_block", "unexpected_rule_block"],
+    missingPrelude: ["_prelude_limit", "missing_rule_prelude"],
+    missingPreludeEnd: ["_end", "missing_rule_prelude"],
+    queryBoundary: ["_query_limit", "missing_prelude_component"],
     preludeEnd: ["_end", "missing_prelude_component"],
+    queryComma: ["_before_comma", "missing_prelude_component"],
+    badFeature: ["_feature_contents", "invalid_value_component"],
+    badTestStart: ["_nested_test_argument", "invalid_value_component"],
+    badQueryComma: ["_query_comma", "invalid_prelude_component"],
     preludeBoundary: ["_prelude_boundary", "missing_prelude_component"],
     preludeClose: ["_before_right_brace", "missing_prelude_component"],
     badPrelude: ["_invalid_prelude_component", "invalid_prelude_component"],
@@ -119,18 +182,9 @@ const issues = {
       "unexpected_rule_prelude",
     ],
     ruleSelector: ["_before_rule_body", "missing_selector"],
-    leadingCombinator: ["_unexpected_combinator", "unexpected_combinator"],
-    idHash: ["unrestricted_hash", "invalid_id_hash"],
     selectorBoundary: ["_rule_selector_boundary", "missing_selector"],
     stylesheetBoundary: ["_stylesheet_selector_boundary", "missing_selector"],
-    listStart: ["_before_comma", "missing_selector"],
-    selectorEnd: ["_end", "missing_selector"],
-    nameBoundary: ["_name_boundary", "missing_identifier"],
-    typeName: ["_type_name_boundary", "missing_identifier"],
-    localNameEnd: ["_layout_end", "missing_identifier"],
-    nameEnd: ["_end", "missing_identifier"],
     undecodableSelector: ["_undecodable_selector", "invalid_encoding"],
-    undecodableOperand: ["_undecodable_operand", "invalid_encoding"],
     blockEnd: ["_end", "missing_block_close"],
   },
   inline_css: {
@@ -141,12 +195,11 @@ const issues = {
 const unfinishedIssues = {
   common: {
     priority: ["partial_priority", "incomplete_priority"],
-  },
-  css: {
+    partialReference: ["partial_reference", "invalid_variable_reference"],
+    partialSize: ["partial_size", "invalid_value_component"],
+    partialSyntaxType: ["partial_type", "invalid_value_component"],
     pseudoUrlName: ["_pseudo_url_name_boundary", "missing_identifier"],
     pseudoUrlToken: ["_partial_selector_url", "invalid_selector_token"],
-    partialAt: ["_partial_at", "invalid_selector_token"],
-    partialCdo: ["_partial_cdo", "invalid_selector_token"],
     partialId: ["_partial_id", "invalid_selector_token"],
     partialIdHash: ["_partial_id_hash", "invalid_id_hash"],
     partialType: ["_partial_name", "invalid_selector_token"],
@@ -165,6 +218,10 @@ const unfinishedIssues = {
     partialAttributeComment: ["_partial_comment", "invalid_attribute_modifier"],
     partialOf: ["partial_of_word", "invalid_pseudo_argument"],
     partialPseudo: ["_partial_pseudo", "disallowed_pseudo_element"],
+  },
+  css: {
+    partialAt: ["_partial_at", "invalid_selector_token"],
+    partialCdo: ["_partial_cdo", "invalid_selector_token"],
   },
   inline_css: {
     partialDeclaration: ["_partial_declaration", "invalid_declaration"],
@@ -260,8 +317,37 @@ const spellingForms = {
     identifier_eof: nameForm,
     custom_name: nameForm,
     unicode_range_name: nameForm,
+    size_name: nameForm,
+    size_keyword: nameForm,
+    wide_keyword: nameForm,
+    calc_keyword: nameForm,
+    rounding_strategy: nameForm,
+    no_limit: nameForm,
+    unary_math_open: functionForm,
+    binary_math_open: functionForm,
+    list_math_open: functionForm,
+    log_open: functionForm,
+    round_open: functionForm,
+    clamp_open: functionForm,
+    length: dimensionForm("name_spelling"),
+    zero: numberForm,
     _ordinary_open: functionForm,
-    var_reference_open: functionForm,
+    variable_open: functionForm,
+    env_open: functionForm,
+    attr_open: functionForm,
+    random_item_open: functionForm,
+    if_open: functionForm,
+    branch_else: nameForm,
+    cache_name: nameForm,
+    per_element: nameForm,
+    attribute_prefix: nameForm,
+    attr_name: nameForm,
+    syntax_keyword: nameForm,
+    environment_name: nameForm,
+    _signed_integer: numberForm,
+    _signless_integer: numberForm,
+    variable_name: nameForm,
+    variable_name_eof: nameForm,
     url_start: urlForm,
     _quoted_url_open: urlForm,
     dimension: dimensionForm("name_spelling"),
@@ -270,10 +356,6 @@ const spellingForms = {
     hash_eof: prefixedForm("#"),
     at_keyword: prefixedForm("@"),
     at_keyword_eof: prefixedForm("@"),
-  },
-  css: {
-    _signed_integer: numberForm,
-    _signless_integer: numberForm,
     _dashed_number: numberForm,
     modifier: nameForm,
     element_name_eof: nameForm,
@@ -303,7 +385,36 @@ const spellingForms = {
     n_digits_dimension: dimensionForm("nth_spelling"),
     id_hash: prefixedForm("#"),
     id_hash_eof: prefixedForm("#"),
-    conditional_keyword: prefixedForm("@"),
+    media_open: functionForm,
+    supports_open: functionForm,
+    selector_open: functionForm,
+    at_rule_open: functionForm,
+    font_tech_open: functionForm,
+    font_format_open: functionForm,
+    font_tech: nameForm,
+    font_format: nameForm,
+    condition_name: nameForm,
+    important_keyword: nameForm,
+    extension_name: nameForm,
+    style_name: nameForm,
+    style_open: functionForm,
+    logic_not: nameForm,
+    logic_and: nameForm,
+    logic_or: nameForm,
+    only: nameForm,
+    media_type: nameForm,
+  },
+  css: {
+    when_keyword: prefixedForm("@"),
+    else_keyword: prefixedForm("@"),
+    media_keyword: prefixedForm("@"),
+    custom_media_keyword: prefixedForm("@"),
+    container_keyword: prefixedForm("@"),
+    supports_keyword: prefixedForm("@"),
+    supports_condition_keyword: prefixedForm("@"),
+    media_boolean: nameForm,
+    container_name: nameForm,
+    scroll_state_open: functionForm,
     function_keyword: prefixedForm("@"),
     layer_keyword: prefixedForm("@"),
     scope_keyword: prefixedForm("@"),
@@ -417,8 +528,11 @@ function anyDeclaration($) {
   return choice($.declaration, $._unicode_declaration_with_comment);
 }
 
-function mixedBlock($, item, atRule) {
-  const declaration = anyDeclaration($);
+function propertyDeclaration($) {
+  return choice(anyDeclaration($), alias($.size_declaration, $.declaration));
+}
+
+function mixedBlock($, item, atRule, declaration) {
   return block(
     $,
     choice(atRule, seq(optional($._item_start), item), seq(declaration, ";")),
@@ -464,14 +578,32 @@ function atRuleForms($, context) {
   const rule = (name, body, end, head = field("prelude", prelude)) =>
     seq(field("name", name), optional(head), choice(field("body", body), end));
   const functionBody = alias($.function_block, $.block);
-  const conditional = rule(
-    alias($.conditional_keyword, $.at_keyword),
+  const conditionBody = field(
+    "body",
     context === "function" ? functionBody : groupBody,
+  );
+  const conditionHead = stylesheet ? $._top_condition_head : $._condition_head;
+  const definitionHead = stylesheet
+    ? $._top_definition_head
+    : $._definition_head;
+  const elseHead = stylesheet ? $._top_else_head : $._else_head;
+  const conditional = choice(
+    seq(conditionHead, conditionBody),
+    seq(definitionHead, field("body", $.block)),
+  );
+  const otherwise = seq(elseHead, conditionBody);
+  const missingConditionBody = seq(
+    choice(conditionHead, definitionHead),
     missingBody,
   );
+  const missingElseBody = seq(elseHead, missingBody);
   const other = choice(
     rule($.at_keyword, alias($.generic_block, $.block), statementEnd),
     seq(field("name", escapedAtKeyword($)), $._end),
+    seq(
+      typedHead($, stylesheet, $.custom_media_keyword, "custom_media"),
+      choice(statementEnd, issue($, "unexpectedBlock")),
+    ),
     rule(alias($.layer_keyword, $.at_keyword), groupBody, statementEnd),
     rule(alias($.function_keyword, $.at_keyword), functionBody, missingBody),
     rule(
@@ -493,12 +625,709 @@ function atRuleForms($, context) {
       issue($, stylesheet ? "unexpectedTopPrelude" : "unexpectedPrelude"),
     ),
   );
-  return { conditional, other };
+  return {
+    conditional,
+    otherwise,
+    other,
+    missingConditionBody,
+    missingElseBody,
+  };
 }
 
-function atRules($, context) {
-  const { conditional, other } = atRuleForms($, context);
-  return choice(conditional, other);
+function atRuleList(context) {
+  const conditional = `${context}_condition`;
+  const otherwise = `${context}_else`;
+  const other = `${context}_other`;
+  const missingElse = ($) =>
+    alias(
+      context === "stylesheet" ? $.top_unclosed_else : $.unclosed_else,
+      $.at_rule,
+    );
+  return {
+    [`_${context}_at_rules`]: ($) =>
+      choice(
+        prec.right(
+          seq(
+            alias($[conditional], $.at_rule),
+            repeat(alias($[otherwise], $.at_rule)),
+            optional(missingElse($)),
+          ),
+        ),
+        alias(
+          context === "stylesheet"
+            ? $.top_unclosed_condition
+            : $.unclosed_condition,
+          $.at_rule,
+        ),
+        issue($, `${context}Else`),
+        ...(context === "function" ? [] : [alias($[other], $.at_rule)]),
+      ),
+    [conditional]: ($) => atRuleForms($, context).conditional,
+    [otherwise]: ($) => atRuleForms($, context).otherwise,
+    [`_misplaced_${context}_else`]: ($) =>
+      choice(alias($[otherwise], $.at_rule), missingElse($)),
+    [other]: ($) => atRuleForms($, context).other,
+  };
+}
+
+const identifierAlias = ($, node) => alias(node, $.identifier);
+
+function typedHead($, stylesheet, name, kind, required = true) {
+  const prelude = field(
+    "prelude",
+    alias($[`${stylesheet ? "top_" : ""}${kind}_prelude`], $.at_rule_prelude),
+  );
+  return seq(
+    field("name", alias(name, $.at_keyword)),
+    required
+      ? choice(
+          prelude,
+          issue($, "missingPrelude"),
+          issue($, "missingPreludeEnd"),
+        )
+      : optional(prelude),
+  );
+}
+
+function conditionHead($, stylesheet) {
+  return choice(
+    typedHead($, stylesheet, $.when_keyword, "when"),
+    typedHead($, stylesheet, $.media_keyword, "media", false),
+    typedHead($, stylesheet, $.container_keyword, "container"),
+    typedHead($, stylesheet, $.supports_keyword, "supports"),
+  );
+}
+
+function definitionHead($, stylesheet) {
+  return typedHead($, stylesheet, $.supports_condition_keyword, "definition");
+}
+
+function elseHead($, stylesheet) {
+  return typedHead($, stylesheet, $.else_keyword, "when", false);
+}
+
+const logicalOperator = ($, node) =>
+  field("operator", identifierAlias($, node));
+
+function requiredCondition($, node) {
+  return choice(
+    node,
+    issue($, "conditionBoundary"),
+    issue($, "conditionEnd"),
+    issue($, "conditionOperator"),
+    issue($, "badQuery"),
+  );
+}
+
+function logicalCondition($, atom, { allowOr = true, branch = false } = {}) {
+  const required = requiredCondition($, field("operand", atom));
+  const next = branch ? choice(required, issue($, "branchStart")) : required;
+  const and = logicalOperator($, $.logic_and);
+  const or = logicalOperator($, $.logic_or);
+  const mixed = choice(issue($, "badAnd"), issue($, "badOr"));
+  const sequence = (first, other) =>
+    seq(first, next, repeat(seq(choice(first, other), next)));
+  return choice(
+    seq(logicalOperator($, $.logic_not), next, repeat(seq(mixed, next))),
+    seq(
+      field("operand", atom),
+      optional(
+        choice(
+          sequence(and, issue($, "badOr")),
+          allowOr
+            ? sequence(or, issue($, "badAnd"))
+            : sequence(issue($, "badOr"), and),
+        ),
+      ),
+    ),
+  );
+}
+
+function mediaQuery($, problem, missing) {
+  const type = field("type", identifierAlias($, $.media_type));
+  const only = field("modifier", identifierAlias($, $.only));
+  const modifier = choice(
+    only,
+    field("modifier", identifierAlias($, $.logic_not)),
+  );
+  const condition = field(
+    "condition",
+    alias($.media_without_or, $.media_condition),
+  );
+  return choice(
+    seq(
+      optional(modifier),
+      type,
+      optional(
+        seq(
+          choice(logicalOperator($, $.logic_and), issue($, "badOr")),
+          requiredCondition($, condition),
+        ),
+      ),
+    ),
+    seq(only, choice(missing, problem, issue($, "extraCondition"))),
+    field("condition", $.media_condition),
+  );
+}
+
+function queryList($, query) {
+  const item = choice(query, issue($, "queryComma"));
+  return seq(
+    item,
+    repeat(
+      seq(
+        ",",
+        choice(query, issue($, "queryBoundary"), issue($, "preludeEnd")),
+      ),
+    ),
+  );
+}
+
+function rangeTest($, start, middle, value) {
+  const missing = choice(issue($, "rangeOperand"), issue($, "operandEnd"));
+  const directed = (op) =>
+    seq(
+      op,
+      choice(missing, seq(middle, optional(seq(op, choice(value, missing))))),
+    );
+  return seq(
+    start,
+    choice(
+      directed(field("operator", choice("<", "<="))),
+      directed(field("operator", choice(">", ">="))),
+      seq(field("operator", "="), choice(middle, missing)),
+    ),
+  );
+}
+
+function featureTest($, media = false) {
+  const name = field("name", $.identifier);
+  const numeric = choice(
+    $.number,
+    $.dimension,
+    $.ratio,
+    alias($.math_function, $.function),
+  );
+  const value = field("value", choice(numeric, $.identifier));
+  const missing = choice(issue($, "rangeOperand"), issue($, "operandEnd"));
+  const testedName = media ? choice(name, issue($, "badExtension")) : name;
+  return choice(
+    name,
+    ...(media ? [field("name", identifierAlias($, $.extension_name))] : []),
+    seq(
+      testedName,
+      choice(":", field("operator", choice("<", "<=", ">", ">=", "="))),
+      choice(value, missing),
+    ),
+    rangeTest($, field("value", numeric), testedName, value),
+  );
+}
+
+function conditionFunction($, open, body, fallback = "badTest") {
+  return seq(
+    field("name", alias(open, $.function_token)),
+    choice(
+      body,
+      issue($, fallback),
+      issue($, "argumentClose"),
+      issue($, "valueEnd"),
+    ),
+    $._function_close,
+  );
+}
+
+function queryWithRecovery($, valid) {
+  return seq(choice(valid, $._query_problem), optional($._query_tail));
+}
+
+function singleCondition($, condition) {
+  const item = queryWithRecovery($, condition);
+  const tail = seq(issue($, "badQueryComma"), optional(item));
+  return choice(seq(item, repeat(tail)), repeat1(tail));
+}
+
+const testedSelector = ($) =>
+  field("argument", alias($.has_complex, $.complex_selector));
+
+function supportsFunction($, open, argument) {
+  return prec(
+    1,
+    conditionFunction(
+      $,
+      open,
+      seq(field("argument", argument), optional(issue($, "testTail"))),
+    ),
+  );
+}
+
+function extensionContents($, tail, math = false) {
+  return prec(
+    -1,
+    seq(
+      choice(
+        $.identifier,
+        $._non_ident_atom,
+        $.at_keyword,
+        alias($.square, $.simple_block),
+        $._curly_block,
+        ";",
+        componentWithIssue($, ")"),
+        ...(math ? [alias($.math_function, $.function)] : []),
+      ),
+      optional(tail),
+    ),
+  );
+}
+
+function ifBranches($) {
+  const branch = choice(field("branch", $.if_branch), issue($, "branchGap"));
+  return seq(
+    field("name", alias($.if_open, $.function_token)),
+    choice(
+      seq(branch, repeat(seq(";", branch)), optional(";")),
+      issue($, "branchClose"),
+      issue($, "conditionEnd"),
+    ),
+  );
+}
+
+const conditionRules = {
+  if_branch: ($) =>
+    seq(
+      choice(
+        field("condition", $.if_condition),
+        field("keyword", identifierAlias($, $.branch_else)),
+        issue($, "branchStart"),
+        issue($, "branchTest"),
+      ),
+      choice(":", issue($, "branchColon"), issue($, "colonEnd")),
+      optional(field("value", alias($.branch_value, $.declaration_value))),
+    ),
+  branch_value: ($) => repeat1(choice($._test_part, issue($, "branchBang"))),
+  _branch_bang: () => "!",
+  if_condition: ($) => logicalCondition($, $._if_atom, { branch: true }),
+  _if_atom: ($) =>
+    choice(
+      alias($.if_group, $.simple_block),
+      alias($.if_media, $.function),
+      alias($.if_supports, $.function),
+      alias($.style_test, $.function),
+      $.general_enclosed,
+    ),
+  if_group: ($) => seq("(", $.if_condition, $._round_close),
+  if_media: ($) =>
+    conditionFunction(
+      $,
+      $.media_open,
+      seq(
+        field("argument", alias($.media_argument, $.media_query)),
+        optional(issue($, "argumentTail")),
+      ),
+      "argumentTail",
+    ),
+  if_supports: ($) =>
+    conditionFunction(
+      $,
+      $.supports_open,
+      choice(
+        seq(
+          field("argument", $.supports_condition),
+          optional(issue($, "argumentTail")),
+        ),
+        field("argument", alias($.if_declaration, $.declaration)),
+      ),
+    ),
+  if_declaration: ($) =>
+    prec.dynamic(
+      1,
+      seq(
+        field("name", $.identifier),
+        ":",
+        choice(
+          field("value", alias($._test_value, $.declaration_value)),
+          issue($, "argumentClose"),
+          issue($, "valueEnd"),
+        ),
+      ),
+    ),
+  _invalid_media_part: ($) => choice($._curly_block, ";"),
+  _media_problem: ($) =>
+    choice(
+      issue($, "badQuery"),
+      componentWithIssue($, ")"),
+      issue($, "mediaComponent"),
+    ),
+  media_argument: ($) =>
+    seq(
+      choice(
+        mediaQuery(
+          $,
+          $._media_problem,
+          choice(issue($, "missingArgumentValue"), unclosed($, "valueEnd")),
+        ),
+        $._media_problem,
+      ),
+      repeat(choice($._media_problem, issue($, "extraCondition"))),
+    ),
+  _prelude_boundary: ($) => choice($._before_rule_body, $._before_semicolon),
+  _prelude_limit: ($) => choice($._prelude_boundary, $._before_right_brace),
+  _query_limit: ($) => choice($._prelude_limit, $._before_comma),
+  _condition_limit: ($) => choice($._query_limit, $._at_parenthesis),
+  unexpected_and: ($) => logicalOperator($, $.logic_and),
+  unexpected_or: ($) => logicalOperator($, $.logic_or),
+  supports_condition: ($) => logicalCondition($, $._supports_atom),
+  _supports_atom: ($) =>
+    choice(
+      alias($.supports_group, $.simple_block),
+      alias($.selector_test, $.function),
+      alias($.font_test, $.function),
+      alias($.at_rule_test, $.function),
+      $.general_enclosed,
+    ),
+  supports_group: ($) =>
+    seq(
+      "(",
+      choice(
+        $.supports_condition,
+        alias($.test_declaration, $.declaration),
+        field("reference", identifierAlias($, $.condition_name)),
+      ),
+      $._round_close,
+    ),
+  test_declaration: ($) =>
+    prec.dynamic(
+      1,
+      seq(
+        field("name", $.identifier),
+        ":",
+        optional(field("value", alias($._test_value, $.declaration_value))),
+        optional(field("priority", alias($.test_important, $.important))),
+      ),
+    ),
+  test_important: ($) =>
+    seq("!", field("name", identifierAlias($, $.important_keyword))),
+  selector_test: ($) =>
+    seq(
+      field("name", alias($.selector_open, $.function_token)),
+      $._tested_selector,
+      $._function_close,
+    ),
+  _tested_selector: ($) => {
+    const extra = issue($, "argumentTail");
+    return choice(
+      seq(
+        choice(testedSelector($), $._tested_selector_with_issue),
+        optional($._space),
+        optional(extra),
+      ),
+      extra,
+      issue($, "emptySelectorArgument"),
+      issue($, "selectorEnd"),
+    );
+  },
+  _tested_selector_with_issue: ($) =>
+    selectorWithIssue($, testedSelector($), argumentSelectors),
+  _test_tail: ($) => {
+    const next = seq(
+      choice(
+        ";",
+        alias(choice("<", ">", "<=", ">=", "=", "/", "!"), $.delimiter),
+      ),
+      optional($._test_value),
+    );
+    return prec.right(
+      -1,
+      seq(
+        optional(":"),
+        choice(seq($._test_value, repeat(next)), repeat1(next)),
+      ),
+    );
+  },
+  // Reducing the first comparison too early prevents subtree reuse after edits.
+  _feature_tail: ($) => {
+    const comparator = alias(choice("<", ">", "<=", ">=", "="), $.delimiter);
+    const rest = repeat($._feature_part);
+    return choice(
+      prec.right(
+        -1,
+        choice(
+          seq(comparator, $.identifier, comparator, rest),
+          seq(optional(choice(":", comparator)), repeat1($._feature_part)),
+        ),
+      ),
+      seq(alias("/", $.delimiter), $.number, rest),
+    );
+  },
+  _feature_part: ($) =>
+    prec.right(
+      -1,
+      choice(
+        $._extension_part,
+        alias($.math_function, $.function),
+        seq($.number, alias("/", $.delimiter), optional($.number)),
+      ),
+    ),
+  _extension_part: ($) =>
+    prec(
+      -2,
+      choice(
+        $._inner_component,
+        componentWithIssue($, ")"),
+        alias(choice("<", ">", "<=", ">=", "=", "/", "!"), $.delimiter),
+      ),
+    ),
+  font_test: ($) =>
+    choice(
+      supportsFunction($, $.font_tech_open, identifierAlias($, $.font_tech)),
+      supportsFunction(
+        $,
+        $.font_format_open,
+        choice(identifierAlias($, $.font_format), $.string),
+      ),
+    ),
+  at_rule_test: ($) => supportsFunction($, $.at_rule_open, $.at_keyword),
+  style_test: ($) => conditionFunction($, $.style_open, $.style_query),
+  style_query: ($) =>
+    choice(
+      $.style_feature,
+      logicalCondition(
+        $,
+        choice(alias($.style_group, $.simple_block), $.general_enclosed),
+      ),
+    ),
+  style_group: ($) => seq("(", $.style_query, $._round_close),
+  _extra_comparison: () =>
+    prec(-1, field("operator", choice("<", "<=", ">", ">=", "="))),
+  style_feature: ($) => {
+    const value = field("value", alias($._test_value, $.declaration_value));
+    return prec.dynamic(
+      1,
+      seq(
+        choice(
+          seq(
+            field("name", identifierAlias($, $.style_name)),
+            optional(seq(":", optional(value))),
+          ),
+          rangeTest(
+            $,
+            field("value", alias($.style_start, $.declaration_value)),
+            value,
+            value,
+          ),
+        ),
+        repeat(seq(issue($, "extraComparison"), optional(value))),
+      ),
+    );
+  },
+  _test_value: ($) => repeat1($._test_part),
+  style_start: ($) =>
+    seq(
+      choice(
+        $.unicode_range,
+        $.identifier,
+        $._non_ident_atom,
+        $.at_keyword,
+        $.function,
+        alias($.square, $.simple_block),
+        $._curly_block,
+        componentWithIssue($, ")"),
+        alias($.extension_block, $.simple_block),
+      ),
+      optional($._test_value),
+    ),
+  _test_part: ($) =>
+    prec(
+      -2,
+      choice(
+        $.unicode_range,
+        $._component,
+        $._curly_block,
+        componentWithIssue($, ")"),
+      ),
+    ),
+  extra_condition: ($) => choice($.function, alias($.round, $.simple_block)),
+  bad_query_component: ($) =>
+    choice(
+      $.identifier,
+      $.at_keyword,
+      $._non_range_atom,
+      $.string,
+      alias($.square, $.simple_block),
+    ),
+  media_condition: ($) => logicalCondition($, $._media_atom),
+  media_without_or: ($) =>
+    logicalCondition($, $._media_atom, { allowOr: false }),
+  _media_atom: ($) =>
+    choice(
+      $.media_feature,
+      alias($.media_group, $.simple_block),
+      alias($.feature_extension, $.general_enclosed),
+    ),
+  media_group: ($) => seq("(", $.media_condition, $._round_close),
+  media_feature: ($) =>
+    prec.dynamic(1, seq("(", $._media_test, $._round_close)),
+  _bad_extension: ($) => field("name", identifierAlias($, $.extension_name)),
+  _media_test: ($) => featureTest($, true),
+  ratio: ($) =>
+    seq(field("numerator", $.number), "/", field("denominator", $.number)),
+  general_enclosed: ($) =>
+    choice($.function, alias($.extension_block, $.simple_block)),
+  extension_block: ($) =>
+    prec.dynamic(-1, seq("(", optional($._extension_contents), $._round_close)),
+  feature_extension: ($) =>
+    choice($.function, alias($.feature_extension_block, $.simple_block)),
+  feature_extension_block: ($) =>
+    prec.dynamic(-1, seq("(", optional($._feature_contents), $._round_close)),
+  _extension_contents: ($) => extensionContents($, $._test_tail),
+  _feature_contents: ($) => extensionContents($, $._feature_tail, true),
+};
+
+const conditionalAtRules = {
+  _query_problem: ($) =>
+    choice(issue($, "badQuery"), componentWithIssue($, "}")),
+  _query_tail: ($) =>
+    repeat1(choice($._query_problem, issue($, "extraCondition"))),
+  media_query: ($) =>
+    queryWithRecovery(
+      $,
+      mediaQuery(
+        $,
+        $._query_problem,
+        choice(issue($, "queryBoundary"), issue($, "preludeEnd")),
+      ),
+    ),
+  _query_comma: () => ",",
+  _top_condition_head: ($) => conditionHead($, true),
+  _condition_head: ($) => conditionHead($, false),
+  _top_definition_head: ($) => definitionHead($, true),
+  _definition_head: ($) => definitionHead($, false),
+  _top_else_head: ($) => elseHead($, true),
+  _else_head: ($) => elseHead($, false),
+  top_unclosed_else: ($) => atRuleForms($, "stylesheet").missingElseBody,
+  unclosed_else: ($) => atRuleForms($, "group").missingElseBody,
+  top_unclosed_condition: ($) =>
+    atRuleForms($, "stylesheet").missingConditionBody,
+  unclosed_condition: ($) => atRuleForms($, "group").missingConditionBody,
+  _unexpected_block: ($) => field("body", alias($.generic_block, $.block)),
+  top_when_prelude: ($) => topPrelude($, $._when_query),
+  when_prelude: ($) => $._when_query,
+  _when_query: ($) => singleCondition($, $.when_condition),
+  when_condition: ($) => logicalCondition($, $._when_atom),
+  _when_atom: ($) =>
+    choice(
+      alias($.when_group, $.simple_block),
+      alias($.when_media, $.function),
+      alias($.when_supports, $.function),
+      $.general_enclosed,
+    ),
+  when_group: ($) => seq("(", $.when_condition, $._round_close),
+  _nested_test_argument: ($) =>
+    seq(
+      choice(alias($.round, $.simple_block), $.function),
+      optional($._test_tail),
+    ),
+  when_media: ($) =>
+    conditionFunction(
+      $,
+      $.media_open,
+      choice(
+        field("argument", alias($.when_feature, $.media_feature)),
+        issue($, "badTestStart"),
+      ),
+      "badFeature",
+    ),
+  when_feature: ($) => prec.dynamic(1, $._media_test),
+  when_supports: ($) =>
+    conditionFunction(
+      $,
+      $.supports_open,
+      choice(
+        field("argument", alias($.test_declaration, $.declaration)),
+        issue($, "badTestStart"),
+      ),
+    ),
+  top_definition_prelude: ($) => topPrelude($, $._definition_name),
+  definition_prelude: ($) => $._definition_name,
+  _definition_name: ($) => seq($._extension_name, optional($._query_tail)),
+  _extension_name: ($) =>
+    choice(
+      field("name", identifierAlias($, $.extension_name)),
+      issue($, "badPrelude"),
+      componentWithIssue($, "}"),
+    ),
+  top_supports_prelude: ($) => topPrelude($, $._supports_query),
+  supports_prelude: ($) => $._supports_query,
+  _supports_query: ($) => singleCondition($, $.supports_condition),
+  top_custom_media_prelude: ($) => topPrelude($, $._custom_media_definition),
+  custom_media_prelude: ($) => $._custom_media_definition,
+  _custom_media_definition: ($) =>
+    seq(
+      $._extension_name,
+      optional(
+        choice(
+          field("value", identifierAlias($, $.media_boolean)),
+          $.media_query_list,
+        ),
+      ),
+    ),
+  top_container_prelude: ($) => topPrelude($, $._container_conditions),
+  container_prelude: ($) => $._container_conditions,
+  _container_conditions: ($) => queryList($, $.container_condition),
+  container_condition: ($) => {
+    const query = field("query", $.container_query);
+    const name = choice(
+      field("name", identifierAlias($, $.container_name)),
+      $._query_problem,
+    );
+    return choice(
+      seq(name, optional(queryWithRecovery($, query))),
+      seq(query, optional($._query_tail)),
+    );
+  },
+  container_query: ($) => logicalCondition($, $._container_atom),
+  _container_atom: ($) =>
+    choice(
+      $.size_feature,
+      alias($.container_group, $.simple_block),
+      alias($.style_test, $.function),
+      alias($.scroll_state_test, $.function),
+      alias($.feature_extension, $.general_enclosed),
+    ),
+  container_group: ($) => seq("(", $.container_query, $._round_close),
+  size_feature: ($) =>
+    prec.dynamic(1, seq("(", $._feature_test, $._round_close)),
+  scroll_state_test: ($) =>
+    conditionFunction(
+      $,
+      $.scroll_state_open,
+      $.scroll_state_query,
+      "badFeature",
+    ),
+  scroll_state_query: ($) =>
+    choice(
+      $.scroll_state_feature,
+      logicalCondition(
+        $,
+        choice(
+          alias($.scroll_state_group, $.simple_block),
+          alias($.feature_extension, $.general_enclosed),
+        ),
+      ),
+    ),
+  scroll_state_group: ($) => seq("(", $.scroll_state_query, $._round_close),
+  scroll_state_feature: ($) => prec.dynamic(1, $._feature_test),
+  top_media_prelude: ($) => topPrelude($, $.media_query_list),
+  media_prelude: ($) => $.media_query_list,
+  media_query_list: ($) => queryList($, $.media_query),
+  _feature_test: featureTest,
+};
+
+function topPrelude($, node) {
+  const brace = issue($, "badTopBrace");
+  return choice(
+    repeat1(brace),
+    seq(repeat(brace), node, repeat(seq(brace, optional(node)))),
+  );
 }
 
 function scopePrelude($, stylesheet) {
@@ -565,6 +1394,127 @@ function qualifiedRuleWithEnd($, prelude, end, ...gap) {
 
 function openBlock($, open, inner, closing) {
   return seq(open, nodesAndIssues(inner, componentWithIssue($, closing)));
+}
+
+function mathFunction($) {
+  const open = (token) => field("name", alias(token, $.function_token));
+  const sum = $.calc_sum;
+  const limit = choice(sum, alias($.no_limit, $.identifier));
+  const missing = choice(issue($, "argumentClose"), issue($, "valueEnd"));
+  const more = seq(",", sum);
+  const rest = repeat(issue($, "extraArgument"));
+  const pair = seq(sum, optional(seq(more, rest)));
+  return seq(
+    choice(
+      seq(open($.list_math_open), sum, repeat(more)),
+      seq(open($.unary_math_open), sum, rest),
+      seq(open($.binary_math_open), sum, choice(seq(more, rest), missing)),
+      seq(
+        open($.clamp_open),
+        limit,
+        choice(seq(more, choice(seq(",", limit, rest), missing)), missing),
+      ),
+      seq(open($.log_open), pair),
+      seq(
+        open($.round_open),
+        choice(
+          pair,
+          seq(
+            alias($.rounding_strategy, $.identifier),
+            choice(seq(",", pair), missing),
+          ),
+        ),
+      ),
+    ),
+    $._function_close,
+  );
+}
+
+function openFunction($) {
+  const ref = field(
+    "reference",
+    choice(
+      alias($.variable_name, $.identifier),
+      trailingEscape($, $.variable_name_eof, $.identifier),
+    ),
+  );
+  const invalid = issue($, "badReference");
+  const index = choice(
+    field("index", $._integer),
+    issue($, "extraOperand"),
+    componentWithIssue($, ")"),
+  );
+  const absent = choice(
+    issue($, "referenceBoundary"),
+    unclosed($, "referenceEnd"),
+  );
+  const invalidValue = issue($, "badArgumentValue");
+  const end = unclosed($, "valueEnd");
+  const missing = choice(issue($, "missingArgumentValue"), end);
+  const attribute = choice(
+    seq(
+      field("attribute", alias($.attr_name, $.identifier)),
+      optional(field("type", $.syntax_definition)),
+      optional(invalidValue),
+    ),
+    invalidValue,
+    missing,
+  );
+  const cache = field("option", alias($.cache_name, $.identifier));
+  const perElement = field("option", alias($.per_element, $.identifier));
+  const contents = optional($._function_contents);
+  const fallback = optional(seq(",", contents));
+  return choice(
+    seq(field("name", $.function_token), contents),
+    ifBranches($),
+    seq(
+      field("name", alias($.variable_open, $.function_token)),
+      choice(
+        seq(ref, optional(invalid)),
+        invalid,
+        issue($, "partialReference"),
+        absent,
+      ),
+      fallback,
+    ),
+    seq(
+      field("name", alias($.env_open, $.function_token)),
+      choice(
+        seq(
+          field("reference", alias($.environment_name, $.identifier)),
+          repeat(index),
+        ),
+        invalid,
+        absent,
+      ),
+      fallback,
+    ),
+    seq(
+      field("name", alias($.attr_open, $.function_token)),
+      optional(alias($.attr_namespace, $.namespace_prefix)),
+      attribute,
+      fallback,
+    ),
+    seq(
+      field("name", alias($.random_item_open, $.function_token)),
+      choice(
+        seq(
+          choice(
+            seq(
+              choice(
+                seq(cache, optional(perElement)),
+                seq(perElement, optional(cache)),
+              ),
+              optional(invalidValue),
+            ),
+            invalidValue,
+          ),
+          choice(seq(",", contents), issue($, "argumentClose"), end),
+        ),
+        seq(missing, fallback),
+      ),
+    ),
+  );
 }
 
 const ruleSelectors = {
@@ -775,7 +1725,7 @@ function attributeOperand($, operand, missing, end, ...boundaries) {
     seq(
       issue($, "encoding"),
       repeat($._gap),
-      choice(operand, $[issues.css[missing][0]], $._end, ...boundaries),
+      choice(operand, $[issues.common[missing][0]], $._end, ...boundaries),
     ),
   );
 }
@@ -817,11 +1767,11 @@ function badAttributeValues($) {
 }
 
 function roundBlock($) {
-  return seq($._open_round, choice(")", issue($, "parenthesis")));
+  return seq($._open_round, $._round_close);
 }
 
 function squareBlock($) {
-  return seq($._open_square, choice("]", issue($, "bracket")));
+  return seq($._open_square, $._square_close);
 }
 
 function invalidComponents($, node, ...valid) {
@@ -926,111 +1876,8 @@ function misplacedTypes($, unit) {
   );
 }
 
-const stylesheetRules = {
-  stylesheet: ($) =>
-    nodesAndIssues(
-      choice(
-        $.style_rule,
-        alias($.stylesheet_qualified_rule, $.qualified_rule),
-        alias($.stylesheet_at_rule, $.at_rule),
-        $._html_comment_marker,
-      ),
-      issue($, "encoding"),
-    ),
-  style_rule: ($) =>
-    styleRule(
-      $,
-      alias($.stylesheet_selector_list, $.selector_list),
-      issue($, "ruleEnd"),
-    ),
-  stylesheet_selector_list: ($) => {
-    const complex = alias($.stylesheet_complex, $.complex_selector);
-    return selectorList(
-      $,
-      choice(
-        complex,
-        selectorWithIssue(
-          $,
-          complex,
-          stylesheetSelectors,
-          choice($._initial_selector_problem, issue($, "partialCdo")),
-        ),
-      ),
-      $._next_stylesheet_selector,
-    );
-  },
-  _next_stylesheet_selector: ($) =>
-    nextSelector(
-      $,
-      choice(
-        alias($.stylesheet_complex, $.complex_selector),
-        $._stylesheet_selector_with_issue,
-      ),
-      stylesheetSelectors,
-    ),
-  _stylesheet_selector_with_issue: ($) =>
-    selectorWithIssue(
-      $,
-      alias($.stylesheet_complex, $.complex_selector),
-      stylesheetSelectors,
-    ),
-  stylesheet_complex: ($) => complexSelector($, $._combined_stylesheet_operand),
-  _combined_stylesheet_operand: ($) => combinedOperand($, stylesheetSelectors),
-  group_style_rule: ($) => styleRule($, $.selector_list, nestedRuleEnd($)),
-  scoped_style_rule: ($) =>
-    styleRule(
-      $,
-      alias($.scoped_selector_list, $.relative_selector_list),
-      nestedRuleEnd($),
-    ),
-  scoped_selector_list: ($) =>
-    relativeRuleSelectors(
-      $,
-      choice($._initial_selector_problem, issue($, "selectorHtmlMarker")),
-    ),
-  nested_style_rule: ($) =>
-    styleRule(
-      $,
-      alias($.nested_selector_list, $.relative_selector_list),
-      nestedRuleEnd($),
-    ),
-  nested_selector_list: ($) =>
-    blockRulePrelude(relativeRuleSelectors($, issue($, "undecodableSelector"))),
-  _next_nested_selector: ($) =>
-    nextSelector(
-      $,
-      choice(
-        alias($.nested_relative_selector, $.relative_selector),
-        $._nested_selector_with_issue,
-      ),
-    ),
-  _nested_selector_with_issue: ($) =>
-    relativeWithIssue(
-      $,
-      alias($.nested_relative_selector, $.relative_selector),
-      ruleSelectors,
-    ),
-  nested_relative_selector: ($) =>
-    relativeSelector($, $.complex_selector, $.problem_complex),
-  problem_complex: ($) => invalidComplexSelector($, $._combined_operand),
+const selectorRules = {
   nesting_selector: () => "&",
-  selector_list: ($) =>
-    selectorList(
-      $,
-      choice(
-        $.complex_selector,
-        selectorWithIssue(
-          $,
-          $.complex_selector,
-          ruleSelectors,
-          choice($._initial_selector_problem, issue($, "selectorHtmlMarker")),
-        ),
-      ),
-      $._next_selector,
-    ),
-  _next_selector: ($) =>
-    nextSelector($, choice($.complex_selector, $._group_selector_with_issue)),
-  _group_selector_with_issue: ($) => selectorWithIssue($, $.complex_selector),
   real_selector_list: ($) =>
     selectorList($, $._real_selector_item, $._next_real_selector),
   _next_real_selector: ($) =>
@@ -1063,8 +1910,6 @@ const stylesheetRules = {
     ),
   has_problem_complex: ($) =>
     invalidComplexSelector($, $._combined_argument_operand, argumentSelectors),
-  complex_selector: ($) => complexSelector($, $._combined_operand),
-  _combined_operand: ($) => combinedOperand($),
   real_complex: ($) =>
     complexSelector($, $._combined_real_operand, realUnit($)),
   _combined_real_operand: ($) =>
@@ -1094,24 +1939,6 @@ const stylesheetRules = {
       alias($._element_colon, ":"),
       field("name", alias($.element_name_eof, $.identifier)),
     ),
-  _argument_selector_boundary: ($) =>
-    choice($._before_comma, $._at_parenthesis),
-  _stylesheet_selector_boundary: ($) =>
-    choice($._before_comma, $._before_rule_body),
-  _rule_selector_boundary: ($) =>
-    choice(
-      $._stylesheet_selector_boundary,
-      $._before_semicolon,
-      $._before_right_brace,
-    ),
-  _initial_selector_problem: ($) =>
-    choice(
-      issue($, "initialBadSelector"),
-      issue($, "partialSelectorComment"),
-      issue($, "partialAt"),
-      issue($, "invalidEscape"),
-      issue($, "undecodableSelector"),
-    ),
   _selector_problem: ($) =>
     choice(
       issue($, "pseudoUrlToken"),
@@ -1120,14 +1947,6 @@ const stylesheetRules = {
       issue($, "encoding"),
       issue($, "invalidEscape"),
       issue($, "selectorHtmlMarker"),
-    ),
-  _rule_selector_problem: ($) =>
-    choice($._selector_problem, ...unexpectedClosers($, "}")),
-  _stylesheet_selector_problem: ($) =>
-    choice(
-      $._selector_problem,
-      issue($, "selectorSemicolon"),
-      ...unexpectedClosers($),
     ),
   _argument_selector_problem: ($) =>
     choice(
@@ -1142,18 +1961,6 @@ const stylesheetRules = {
       seq(
         alias($._at_prefix, $.delimiter),
         optional(alias($._final_dash, $.delimiter)),
-      ),
-    ),
-  _partial_cdo: ($) =>
-    prec.right(
-      seq(
-        alias($._cdo_prefix, $.delimiter),
-        optional(
-          seq(
-            alias("!", $.delimiter),
-            optional(alias($._final_dash, $.delimiter)),
-          ),
-        ),
       ),
     ),
   _partial_id: ($) => alias($._hash_prefix, $.delimiter),
@@ -1202,12 +2009,6 @@ const stylesheetRules = {
       $,
       choice($.string, $._non_range_component, ","),
       $.identifier,
-    ),
-  initial_bad_selector_tokens: ($) =>
-    badSelectorTokens(
-      $,
-      seq($._bad_selector_token, repeat($._later_bad_selector_token)),
-      escapedDimension($),
     ),
   bad_selector_tokens: ($) =>
     badSelectorTokens($, repeat1($._later_bad_selector_token)),
@@ -1342,7 +2143,7 @@ const stylesheetRules = {
             attributeIssue($, "partialValueComment"),
           ),
         ),
-        choice("]", issue($, "bracket")),
+        $._square_close,
       ),
     ),
   _gap: ($) => choice($._space, issue($, "encoding")),
@@ -1493,7 +2294,7 @@ const stylesheetRules = {
       choice(
         pseudoName($),
         alias($.pseudo_function, $.function),
-        seq($._open_pseudo, choice(")", issue($, "functionEnd"))),
+        seq($._open_pseudo, $._function_close),
       ),
     ),
   _open_pseudo: ($) => {
@@ -1550,7 +2351,7 @@ const stylesheetRules = {
         choice(
           pseudoName($),
           alias($.pseudo_function, $.function),
-          seq($._open_pseudo_element, choice(")", issue($, "functionEnd"))),
+          seq($._open_pseudo_element, $._function_close),
         ),
       ),
     ),
@@ -1638,8 +2439,7 @@ const stylesheetRules = {
     ),
   extra_type_argument: ($) =>
     componentList($, $._non_comma_component, ")", $.type_selector),
-  pseudo_function: ($) =>
-    seq($._open_pseudo_function, choice(")", issue($, "functionEnd"))),
+  pseudo_function: ($) => seq($._open_pseudo_function, $._function_close),
   _open_pseudo_function: ($) =>
     seq(
       field("name", $.function_token),
@@ -1656,21 +2456,14 @@ const stylesheetRules = {
     ),
   heading_level_list: ($) => {
     const item = choice(
-      $._integer_level,
+      $._integer,
       issue($, "badLevel"),
       issue($, "argumentComma"),
     );
     return seq(item, repeat(seq(",", requiredArgument($, item))));
   },
-  _integer_level: ($) =>
-    choice(
-      alias($._signed_integer, $.number),
-      alias($._signless_integer, $.number),
-    ),
   invalid_heading_level: ($) =>
-    invalidComponents($, $._non_comma_component, $._integer_level),
-  _non_comma_component: ($) =>
-    choice($.identifier, $.string, $._non_range_component),
+    invalidComponents($, $._non_comma_component, $._integer),
   _identifier_argument: ($) =>
     requiredArgument(
       $,
@@ -1722,15 +2515,6 @@ const stylesheetRules = {
   _identifier_or_string: ($) => choice($.identifier, $.string),
   invalid_language_range: ($) =>
     invalidComponents($, $._non_range_component, $._identifier_or_string),
-  _non_range_component: ($) =>
-    choice(
-      $._non_range_atom,
-      $.at_keyword,
-      $.function,
-      $.simple_block,
-      $._curly_block,
-      ";",
-    ),
   _argument_with_issue: ($) =>
     choice(
       $._atom_with_issue,
@@ -1812,6 +2596,157 @@ const stylesheetRules = {
       ),
     ),
   nth_spelling: ($) => $._nth_spelling,
+};
+
+const stylesheetRules = {
+  stylesheet: ($) =>
+    nodesAndIssues(
+      choice(
+        $.style_rule,
+        alias($.stylesheet_qualified_rule, $.qualified_rule),
+        $._stylesheet_at_rules,
+        $._html_comment_marker,
+      ),
+      issue($, "encoding"),
+    ),
+  ...conditionalAtRules,
+  style_rule: ($) =>
+    styleRule(
+      $,
+      alias($.stylesheet_selector_list, $.selector_list),
+      issue($, "ruleEnd"),
+    ),
+  stylesheet_selector_list: ($) => {
+    const complex = alias($.stylesheet_complex, $.complex_selector);
+    return selectorList(
+      $,
+      choice(
+        complex,
+        selectorWithIssue(
+          $,
+          complex,
+          stylesheetSelectors,
+          choice($._initial_selector_problem, issue($, "partialCdo")),
+        ),
+      ),
+      $._next_stylesheet_selector,
+    );
+  },
+  _next_stylesheet_selector: ($) =>
+    nextSelector(
+      $,
+      choice(
+        alias($.stylesheet_complex, $.complex_selector),
+        $._stylesheet_selector_with_issue,
+      ),
+      stylesheetSelectors,
+    ),
+  _stylesheet_selector_with_issue: ($) =>
+    selectorWithIssue(
+      $,
+      alias($.stylesheet_complex, $.complex_selector),
+      stylesheetSelectors,
+    ),
+  stylesheet_complex: ($) => complexSelector($, $._combined_stylesheet_operand),
+  _combined_stylesheet_operand: ($) => combinedOperand($, stylesheetSelectors),
+  group_style_rule: ($) => styleRule($, $.selector_list, nestedRuleEnd($)),
+  scoped_style_rule: ($) =>
+    styleRule(
+      $,
+      alias($.scoped_selector_list, $.relative_selector_list),
+      nestedRuleEnd($),
+    ),
+  scoped_selector_list: ($) =>
+    relativeRuleSelectors(
+      $,
+      choice($._initial_selector_problem, issue($, "selectorHtmlMarker")),
+    ),
+  nested_style_rule: ($) =>
+    styleRule(
+      $,
+      alias($.nested_selector_list, $.relative_selector_list),
+      nestedRuleEnd($),
+    ),
+  nested_selector_list: ($) =>
+    blockRulePrelude(relativeRuleSelectors($, issue($, "undecodableSelector"))),
+  _next_nested_selector: ($) =>
+    nextSelector(
+      $,
+      choice(
+        alias($.nested_relative_selector, $.relative_selector),
+        $._nested_selector_with_issue,
+      ),
+    ),
+  _nested_selector_with_issue: ($) =>
+    relativeWithIssue(
+      $,
+      alias($.nested_relative_selector, $.relative_selector),
+      ruleSelectors,
+    ),
+  nested_relative_selector: ($) =>
+    relativeSelector($, $.complex_selector, $.problem_complex),
+  problem_complex: ($) => invalidComplexSelector($, $._combined_operand),
+  selector_list: ($) =>
+    selectorList(
+      $,
+      choice(
+        $.complex_selector,
+        selectorWithIssue(
+          $,
+          $.complex_selector,
+          ruleSelectors,
+          choice($._initial_selector_problem, issue($, "selectorHtmlMarker")),
+        ),
+      ),
+      $._next_selector,
+    ),
+  _next_selector: ($) =>
+    nextSelector($, choice($.complex_selector, $._group_selector_with_issue)),
+  _group_selector_with_issue: ($) => selectorWithIssue($, $.complex_selector),
+  complex_selector: ($) => complexSelector($, $._combined_operand),
+  _combined_operand: ($) => combinedOperand($),
+  _stylesheet_selector_boundary: ($) =>
+    choice($._before_comma, $._before_rule_body),
+  _rule_selector_boundary: ($) =>
+    choice(
+      $._stylesheet_selector_boundary,
+      $._before_semicolon,
+      $._before_right_brace,
+    ),
+  _initial_selector_problem: ($) =>
+    choice(
+      issue($, "initialBadSelector"),
+      issue($, "partialSelectorComment"),
+      issue($, "partialAt"),
+      issue($, "invalidEscape"),
+      issue($, "undecodableSelector"),
+    ),
+  _rule_selector_problem: ($) =>
+    choice($._selector_problem, ...unexpectedClosers($, "}")),
+  _stylesheet_selector_problem: ($) =>
+    choice(
+      $._selector_problem,
+      issue($, "selectorSemicolon"),
+      ...unexpectedClosers($),
+    ),
+  _partial_cdo: ($) =>
+    prec.right(
+      seq(
+        alias($._cdo_prefix, $.delimiter),
+        optional(
+          seq(
+            alias("!", $.delimiter),
+            optional(alias($._final_dash, $.delimiter)),
+          ),
+        ),
+      ),
+    ),
+  initial_bad_selector_tokens: ($) =>
+    badSelectorTokens(
+      $,
+      seq($._bad_selector_token, repeat($._later_bad_selector_token)),
+      escapedDimension($),
+    ),
   block: ($) => closeBlock($, $._open_block),
   _open_block: ($) =>
     mixedBlock(
@@ -1820,32 +2755,33 @@ const stylesheetRules = {
         alias($.nested_style_rule, $.style_rule),
         alias($.nested_qualified_rule, $.qualified_rule),
       ),
-      alias($.nested_at_rule, $.at_rule),
+      $._style_at_rules,
+      propertyDeclaration($),
     ),
   generic_block: ($) => closeBlock($, $._open_generic_block),
-  _open_generic_block: ($) => mixedBlock($, $.qualified_rule, $.at_rule),
+  _open_generic_block: ($) =>
+    mixedBlock($, $.qualified_rule, $._group_at_rules, anyDeclaration($)),
   function_block: ($) => closeBlock($, $._open_function_block),
   _open_function_block: ($) => {
     const declaration = anyDeclaration($);
     return block(
       $,
-      choice(alias($.function_condition, $.at_rule), seq(declaration, ";")),
+      choice($._function_at_rules, seq(declaration, ";")),
       declaration,
       issue($, "disallowedRule"),
     );
   },
-  function_condition: ($) => atRuleForms($, "function").conditional,
   _disallowed_rule: ($) =>
     choice(
-      alias($.nonconditional_at_rule, $.at_rule),
+      alias($.function_other, $.at_rule),
       seq(optional($._item_start), $.qualified_rule),
     ),
-  nonconditional_at_rule: ($) => atRuleForms($, "function").other,
   group_block: ($) => closeBlock($, $._open_group_block),
-  _open_group_block: ($) => groupBlock($, $.group_style_rule, $.at_rule),
+  _open_group_block: ($) =>
+    groupBlock($, $.group_style_rule, $._group_at_rules),
   scoped_block: ($) => closeBlock($, $._open_scoped_block),
   _open_scoped_block: ($) =>
-    groupBlock($, $.scoped_style_rule, alias($.scoped_at_rule, $.at_rule)),
+    groupBlock($, $.scoped_style_rule, $._scope_at_rules),
   _disallowed_declaration: ($) => alias($.custom_declaration, $.declaration),
   custom_declaration: ($) => $._custom_declaration,
   custom_property_prefix: ($) => $._custom_property_prefix,
@@ -1918,12 +2854,9 @@ const stylesheetRules = {
         ),
       ),
     ),
-  stylesheet_at_rule: ($) => atRules($, "stylesheet"),
+  ...Object.assign({}, ...ruleContexts.map(atRuleList)),
   stylesheet_at_prelude: ($) =>
     componentList($, choice($._component, "}"), "}"),
-  at_rule: ($) => atRules($, "group"),
-  scoped_at_rule: ($) => atRules($, "scope"),
-  nested_at_rule: ($) => atRules($, "style"),
   at_rule_prelude: ($) => componentList($, $._component, "}"),
   stylesheet_scope_prelude: ($) => scopePrelude($, true),
   scope_prelude: ($) => scopePrelude($, false),
@@ -1934,11 +2867,10 @@ const stylesheetRules = {
         seq(alias($.real_selector_list, $.selector_list), optional($._space)),
         alias($.empty_scope_selector_list, $.selector_list),
       ),
-      choice(")", issue($, "parenthesis")),
+      $._round_close,
     ),
   empty_scope_selector_list: ($) =>
     choice(issue($, "emptySelectorArgument"), issue($, "selectorEnd")),
-  _prelude_boundary: ($) => choice($._before_rule_body, $._before_semicolon),
   _scope_problem: ($) =>
     choice(issue($, "badPrelude"), componentWithIssue($, "}")),
   _extra_scope_bound: ($) => alias($.scope_bound, $.simple_block),
@@ -1963,7 +2895,7 @@ const inlineRules = {
       repeat($._item),
       optional(
         choice(
-          anyDeclaration($),
+          propertyDeclaration($),
           issue($, "badDeclaration"),
           issue($, "partialDeclaration"),
         ),
@@ -1979,7 +2911,7 @@ const inlineRules = {
         seq(issue($, "badDeclaration"), ";"),
       ),
     ),
-  _item: ($) => seq(optional(anyDeclaration($)), ";"),
+  _item: ($) => seq(optional(propertyDeclaration($)), ";"),
   _disallowed_rule: ($) => choice($.at_rule, $.qualified_rule),
   at_rule: ($) =>
     seq(
@@ -2005,71 +2937,9 @@ const inlineRules = {
 
 const variants = {
   css: {
-    externals: ($) => [
-      $._nth_dash,
-      $._nth_digits,
-      $._last_nth_dash,
-      $._last_nth_digits,
-      $._undecodable_selector,
-      $._undecodable_operand,
-      $._nth_prefix,
-      $._nth_n_prefix,
-      $._of_prefix,
-      $._modifier_prefix,
-      $._at_prefix,
-      $._cdo_prefix,
-      $._hash_prefix,
-      $._hash_dash_prefix,
-      $._final_plus,
-      $._nth_sign,
-      $._nth_plus,
-      $._final_star,
-      $._partial_matcher,
-      $.descendant_combinator,
-      $._space_before_brace,
-      $._space_before_combinator,
-      $._column_operator,
-      $._reference_slash,
-      $._column_bar,
-      $._final_bar,
-      $._before_comma,
-      $._before_comment,
-      $._element_colon,
-      $._name_boundary,
-      $._selector_name_comments,
-      $._pseudo_url_name_boundary,
-      $._after_pseudo_url_boundary,
-      $._type_name_boundary,
-      $._type_name_gap_boundary,
-      $._namespace_gap,
-      $._attribute_name_boundary,
-      $._at_bracket,
-      $._at_parenthesis,
-      $._missing_matcher,
-      $._matcher_gap,
-      $._matcher_equals_boundary,
-      $._before_semicolon,
-      $._before_right_brace,
-      $._before_rule_body,
-    ],
-    inline: ($) => [
-      $._bad_selector_token,
-      $._later_bad_selector_token,
-      $._pseudo_colon,
-      $._real_selector_item,
-      $._relative_selector_item,
-      $._initial_selector_problem,
-      $._selector_problem,
-      $._gap,
-      $._language_range_item,
-    ],
-    precedences: ($) => [[$.namespace_prefix, $.type_selector]],
+    externals: ($) => [$._undecodable_selector, $._cdo_prefix],
+    inline: ($) => [$._initial_selector_problem],
     conflicts: ($) => [
-      [$.partial_nth],
-      [$.an_plus_b, $.partial_nth],
-      [$._nth_offset, $._partial_nth_offset],
-      [$._nth_non_of_component, $.partial_nth],
-      [$._nth_non_of_component, $.an_plus_b, $.partial_nth],
       [$._open_block, $._declaration_start],
       [$._open_generic_block, $._declaration_start],
       [$._disallowed_rule, $._declaration_start],
@@ -2077,26 +2947,10 @@ const variants = {
       [$.type_selector, $.declaration],
       [$.declaration, $.qualified_rule_prelude],
       [$._separator_with_issue, $._component_with_issue],
-      [$.namespace_prefix, $._attribute_name_token],
-      [$.namespace_prefix, $.bad_attribute_name],
-      [$._attribute_name, $._attributeName_reason],
-      [$._attribute_name],
-      [$.invalid_nth_argument],
-      [$.invalid_nth_child_argument],
-      [$._nth_non_of_component, $.an_plus_b],
       [$.nested_rule_prelude, $.nested_bad_prelude],
-      [$._identifier_argument, $._atom_with_issue],
-      [$.invalid_argument],
-      [$.invalid_language_range],
-      [$._language_range_with_issue, $._atom_with_issue],
-      [$.has_complex],
       [$.nested_selector_list],
       [$.scoped_selector_list],
       [$.problem_complex],
-      [$.relative_selector_list],
-      [$.has_problem_complex],
-      [$.real_selector_list],
-      [$.real_complex],
       [$.complex_selector],
       [$.stylesheet_complex],
       [$.stylesheet_selector_list],
@@ -2104,8 +2958,6 @@ const variants = {
       [$._stylesheet_selector_with_issue],
       [$._group_selector_with_issue],
       [$._nested_selector_with_issue],
-      [$._real_selector_with_issue],
-      [$._relative_selector_with_issue],
     ],
     rules: stylesheetRules,
   },
@@ -2116,7 +2968,6 @@ const variants = {
       $._missing_property_name,
     ],
     inline: () => [],
-    precedences: () => [],
     conflicts: () => [],
     rules: inlineRules,
   },
@@ -2182,8 +3033,10 @@ export default function defineGrammar(name) {
       $._comment_open,
       $._comment_close,
       $._cdo,
-      $._value_semicolon,
-      $._value_right_brace,
+      ";",
+      "}",
+      "/",
+      "!",
       $._important_bang,
       $._partial_bang,
       $._item_start,
@@ -2192,6 +3045,66 @@ export default function defineGrammar(name) {
       $._cdc,
       $._url_escape_eof,
       $._invalid_escape_token,
+      $._reference_prefix,
+      $._before_value_end,
+      $._size_prefix,
+      $._type_open,
+      $._fixed_type_open,
+      $._partial_type_open,
+      $._multiplier_boundary,
+      $._syntax_string,
+      $._before_math_operator,
+      $._before_math_sign,
+      $._sum_space,
+      $._no_left_space,
+      $._operand_space,
+      $._no_right_space,
+      $._before_comma,
+      $._at_parenthesis,
+      $._nth_dash,
+      $._nth_digits,
+      $._last_nth_dash,
+      $._last_nth_digits,
+      $._undecodable_operand,
+      $._nth_prefix,
+      $._nth_n_prefix,
+      $._of_prefix,
+      $._modifier_prefix,
+      $._at_prefix,
+      $._hash_prefix,
+      $._hash_dash_prefix,
+      $._final_plus,
+      $._nth_sign,
+      $._nth_plus,
+      $._final_star,
+      $._partial_matcher,
+      $.descendant_combinator,
+      $._space_before_brace,
+      $._space_before_combinator,
+      $._column_operator,
+      $._reference_slash,
+      $._column_bar,
+      $._final_bar,
+      $._before_comment,
+      $._element_colon,
+      $._name_boundary,
+      $._selector_name_comments,
+      $._pseudo_url_name_boundary,
+      $._after_pseudo_url_boundary,
+      $._type_name_boundary,
+      $._type_name_gap_boundary,
+      $._namespace_gap,
+      $._attribute_name_boundary,
+      $._at_bracket,
+      $._missing_matcher,
+      $._matcher_gap,
+      $._matcher_equals_boundary,
+      $._before_semicolon,
+      $._before_right_brace,
+      $._before_rule_body,
+      $._before_logic,
+      $._before_colon,
+      $._before_branch_value,
       ...variant.externals($),
       $._error_sentinel,
     ],
@@ -2200,19 +3113,55 @@ export default function defineGrammar(name) {
       $._component,
       $._non_at_component,
       $._inner_component,
-      $._unicode_component,
       $._non_range_atom,
+      $._non_percentage_atom,
       $._non_ident_atom,
-      $._function_start,
       $._ordinary_open,
       $._quoted_url_open,
       $._function_spelling,
+      $._bad_selector_token,
+      $._later_bad_selector_token,
+      $._pseudo_colon,
+      $._real_selector_item,
+      $._relative_selector_item,
+      $._selector_problem,
+      $._gap,
+      $._language_range_item,
       ...variant.inline($),
     ],
-    precedences: variant.precedences,
-    conflicts: variant.conflicts,
+    precedences: ($) => [[$.namespace_prefix, $.type_selector]],
+    conflicts: ($) => [
+      [$._tested_selector_with_issue],
+      [$.ratio, $._feature_tail],
+      [$.partial_nth],
+      [$.an_plus_b, $.partial_nth],
+      [$._nth_offset, $._partial_nth_offset],
+      [$._nth_non_of_component, $.partial_nth],
+      [$._nth_non_of_component, $.an_plus_b, $.partial_nth],
+      [$.namespace_prefix, $._attribute_name_token],
+      [$.namespace_prefix, $.bad_attribute_name],
+      [$._attribute_name, $._attributeName_reason],
+      [$._attribute_name],
+      [$.invalid_nth_argument],
+      [$.invalid_nth_child_argument],
+      [$._nth_non_of_component, $.an_plus_b],
+      [$._identifier_argument, $._atom_with_issue],
+      [$.invalid_argument],
+      [$.invalid_language_range],
+      [$._language_range_with_issue, $._atom_with_issue],
+      [$.has_complex],
+      [$.relative_selector_list],
+      [$.has_problem_complex],
+      [$.real_selector_list],
+      [$.real_complex],
+      [$._real_selector_with_issue],
+      [$._relative_selector_with_issue],
+      ...variant.conflicts($),
+    ],
     rules: {
       ...variant.rules,
+      ...selectorRules,
+      ...conditionRules,
       declaration: ($) =>
         choice(
           seq(
@@ -2286,6 +3235,123 @@ export default function defineGrammar(name) {
         ),
       _decode_errors: ($) => repeat1(issue($, "encoding")),
       _declaration_start: ($) => $._item_start,
+      size_declaration: ($) =>
+        seq(
+          optional($._declaration_start),
+          field("name", alias($.size_name, $.identifier)),
+          declarationSeparator($),
+          field("value", alias($.size_value, $.declaration_value)),
+          optional(priorityOrIssue($)),
+        ),
+      size_value: ($) => {
+        const problem = componentWithIssue($, closing);
+        return choice(
+          issue($, "missingValue"),
+          issue($, "valueEnd"),
+          seq(
+            choice(
+              alias($.wide_keyword, $.identifier),
+              alias($.size_keyword, $.identifier),
+              $._length_percentage,
+              alias($.math_function, $.function),
+              $.function,
+              issue($, "badSize"),
+              issue($, "partialSize"),
+              problem,
+            ),
+            repeat(choice(issue($, "extraValue"), problem)),
+          ),
+        );
+      },
+      _length_percentage: ($) =>
+        choice(
+          alias($.length, $.dimension),
+          alias($.zero, $.number),
+          $.percentage,
+        ),
+      partial_size: ($) =>
+        seq($._size_prefix, choice($.identifier, $.number, $.dimension)),
+      invalid_size: ($) =>
+        choice(
+          $.at_keyword,
+          $.identifier,
+          $._non_percentage_atom,
+          $.simple_block,
+          $._curly_block,
+          $.string,
+          ",",
+        ),
+      extra_value: ($) => $._component,
+      math_function: mathFunction,
+      extra_argument: ($) => seq(",", $.calc_sum),
+      calc_sum: ($) => {
+        const operator = seq(
+          field("operator", choice("+", "-")),
+          choice(
+            $._operand_space,
+            issue($, "operatorRight"),
+            issue($, "operatorEnd"),
+          ),
+        );
+        const product = seq(
+          repeat(seq(issue($, "operandBeforeSign"), operator)),
+          $.calc_product,
+        );
+        return seq(
+          product,
+          repeat(
+            seq(
+              choice($._sum_space, issue($, "operatorLeft")),
+              operator,
+              product,
+            ),
+          ),
+        );
+      },
+      calc_product: ($) =>
+        seq(
+          $._calc_value,
+          repeat(
+            choice(
+              seq(field("operator", choice("*", "/")), $._calc_value),
+              issue($, "extraOperand"),
+              componentWithIssue($, ")"),
+            ),
+          ),
+        ),
+      _calc_value: ($) =>
+        choice(
+          $.number,
+          $.dimension,
+          $.percentage,
+          alias($.calc_keyword, $.identifier),
+          alias($.calculation, $.simple_block),
+          alias($.math_function, $.function),
+          $.function,
+          issue($, "badOperand"),
+          issue($, "operandBoundary"),
+          issue($, "operandBeforeOperator"),
+          issue($, "operandEnd"),
+          componentWithIssue($, ")"),
+        ),
+      calculation: ($) =>
+        seq("(", $.calc_sum, repeat(issue($, "extraArgument")), $._round_close),
+      invalid_operand: ($) =>
+        choice(
+          $.at_keyword,
+          $.identifier,
+          $.hash,
+          $.string,
+          $.url,
+          $.delimiter,
+          $._html_comment_marker,
+          $._curly_block,
+          alias($.calc_square, $.simple_block),
+          ":",
+          ";",
+        ),
+      calc_square: squareBlock,
+      extra_operand: ($) => $._non_comma_component,
       declaration_value: ($) => componentList($, $._component, closing),
       partial_priority: ($) => {
         const slash = alias($._final_slash, $.delimiter);
@@ -2304,11 +3370,8 @@ export default function defineGrammar(name) {
         const gap = optional($._value_gap);
         const withIssue = componentWithIssue($);
         return seq(
-          choice($._unicode_component, withIssue),
-          nodesBeforeIssues(
-            seq(gap, $._unicode_component),
-            seq(gap, withIssue),
-          ),
+          choice($._inner_component, withIssue),
+          nodesBeforeIssues(seq(gap, $._inner_component), seq(gap, withIssue)),
         );
       },
       custom_value: ($) =>
@@ -2319,13 +3382,13 @@ export default function defineGrammar(name) {
       _non_at_component: ($) =>
         choice($.identifier, $._non_ident_atom, $.function, $.simple_block),
       _non_ident_atom: ($) => choice($._non_range_atom, $.string, ","),
-      _non_range_atom: ($) =>
+      _non_range_atom: ($) => choice($.percentage, $._non_percentage_atom),
+      _non_percentage_atom: ($) =>
         choice(
           $.dimension,
           $.hash,
           $.url,
           $.number,
-          $.percentage,
           $._html_comment_marker,
           $.delimiter,
           ":",
@@ -2339,34 +3402,88 @@ export default function defineGrammar(name) {
           escapedHash($),
           issue($, "invalidEscape"),
         ),
-      _inner_component: ($) => choice($._component, $._curly_block, ";"),
+      _inner_component: ($) =>
+        choice($.unicode_range, $._component, $._curly_block, ";"),
       simple_block: ($) => choice(roundBlock($), squareBlock($)),
-      curly: ($) => seq($._open_curly, choice("}", issue($, "brace"))),
+      curly: ($) => seq($._open_curly, choice("}", unclosed($, "brace"))),
       _curly_block: ($) => alias($.curly, $.simple_block),
-      function: ($) =>
-        seq($._open_function, choice(")", issue($, "functionEnd"))),
+      function: ($) => seq($._open_function, $._function_close),
       _open_round: ($) => openBlock($, "(", $._inner_component, ")"),
       _open_square: ($) => openBlock($, "[", $._inner_component, "]"),
       _open_curly: ($) => openBlock($, "{", $._inner_component, "}"),
-      _open_function: ($) =>
-        openBlock($, $._function_start, $._inner_component, ")"),
-      _function_start: ($) =>
+      _function_close: ($) => choice(")", unclosed($, "functionEnd")),
+      _round_close: ($) => choice(")", unclosed($, "parenthesis")),
+      _square_close: ($) => choice("]", unclosed($, "bracket")),
+      _open_function: openFunction,
+      _function_contents: ($) =>
+        nodesAndIssues1($._inner_component, componentWithIssue($, ")")),
+      _argument_boundary: ($) => choice($._before_comma, $._at_parenthesis),
+      attr_namespace: ($) => seq(alias($.attribute_prefix, $.identifier), "|"),
+      syntax_definition: ($) =>
         choice(
-          field("name", $.function_token),
+          "*",
+          seq($._syntax_string, $.string),
           seq(
-            field("name", alias($.var_reference_open, $.function_token)),
-            field("reference", identifierToken($)),
+            choice($.syntax_component, issue($, "partialSyntaxType")),
+            repeat(
+              seq(
+                field("operator", "|"),
+                choice(
+                  $.syntax_component,
+                  issue($, "partialSyntaxType"),
+                  issue($, "missingArgumentValue"),
+                  unclosed($, "valueEnd"),
+                  issue($, "extraOperand"),
+                  componentWithIssue($, ")"),
+                ),
+              ),
+            ),
           ),
         ),
-      _unicode_component: ($) =>
+      syntax_component: ($) => {
+        const type = (open) =>
+          seq(alias(open, "<"), field("name", $.identifier), ">");
+        return choice(
+          type($._fixed_type_open),
+          seq(
+            choice(
+              type($._type_open),
+              field("keyword", alias($.syntax_keyword, $.identifier)),
+            ),
+            optional(
+              choice(
+                $._multiplier_boundary,
+                field("multiplier", choice("#", "+")),
+              ),
+            ),
+          ),
+        );
+      },
+      partial_type: ($) =>
+        prec.right(
+          seq(alias($._partial_type_open, "<"), optional(identifierToken($))),
+        ),
+      _integer: ($) =>
         choice(
+          alias($._signed_integer, $.number),
+          alias($._signless_integer, $.number),
+        ),
+      partial_reference: ($) =>
+        choice(
+          alias($._final_dash, $.delimiter),
+          seq($._reference_prefix, identifierToken($)),
+        ),
+      invalid_reference: ($) => componentList($, $._non_comma_component, ")"),
+      _non_comma_component: ($) =>
+        choice($.identifier, $.string, $.unicode_range, $._non_range_component),
+      _non_range_component: ($) =>
+        choice(
+          $._non_range_atom,
           $.at_keyword,
-          $.identifier,
-          $._non_ident_atom,
-          $.unicode_range,
-          alias($._value_semicolon, ";"),
-          alias($.unicode_function, $.function),
-          alias($.unicode_block, $.simple_block),
+          $.function,
+          $.simple_block,
+          $._curly_block,
+          ";",
         ),
       unicode_range: ($) => {
         const prefix = (token) =>
@@ -2396,22 +3513,6 @@ export default function defineGrammar(name) {
         );
       },
       hex_digits: () => token.immediate(/[0-9a-fA-F]{1,6}/),
-      unicode_block: ($) =>
-        choice(
-          seq($._open_unicode_round, choice(")", unclosed($, "parenthesis"))),
-          seq($._open_unicode_square, choice("]", unclosed($, "bracket"))),
-          seq(
-            $._open_unicode_curly,
-            choice(alias($._value_right_brace, "}"), unclosed($, "brace")),
-          ),
-        ),
-      unicode_function: ($) =>
-        seq($._open_unicode_function, choice(")", unclosed($, "functionEnd"))),
-      _open_unicode_round: ($) => openBlock($, "(", $._unicode_component, ")"),
-      _open_unicode_square: ($) => openBlock($, "[", $._unicode_component, "]"),
-      _open_unicode_curly: ($) => openBlock($, "{", $._unicode_component, "}"),
-      _open_unicode_function: ($) =>
-        openBlock($, $._function_start, $._unicode_component, ")"),
       string: ($) =>
         choice(
           closeString($, $._open_single_string, alias($._single_close, "'")),
@@ -2464,11 +3565,9 @@ export default function defineGrammar(name) {
       _cdo: () => /<!--/,
       _right_paren: () => ")",
       _right_bracket: () => "]",
-      _right_brace: ($) => alias($._value_right_brace, "}"),
+      _right_brace: () => "}",
       _html_comment_marker: ($) =>
         choice(alias($._cdo, "<!--"), alias($._cdc, "-->")),
-      _value_semicolon: () => /;/,
-      _value_right_brace: () => /[}]/,
       _name_spelling: ($) =>
         seq(choice(nameParts($), $._name_with_issue), $._last_name_part),
       _last_name_part: ($) => lastNamePart($),

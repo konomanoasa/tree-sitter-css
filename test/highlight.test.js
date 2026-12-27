@@ -26,6 +26,172 @@ function captures(source, language = css) {
   return [...capturesByStart.values()];
 }
 
+test("if conditions use the same selector, comparison and keyword captures inside either declaration list", () => {
+  const input =
+    "x:if(media((width>=20em)) and supports(selector(a:hover)):ok;else:no)";
+  for (const language of [css, inline_css]) {
+    const source = language === css ? `p{${input}}` : input;
+    assert.deepEqual(
+      captures(source, language).filter(([text]) =>
+        ["if", "width", ">=", "and", "selector", "a", "hover", "else"].includes(
+          text,
+        ),
+      ),
+      [
+        ["if", "function.call"],
+        ["width", "property"],
+        [">=", "operator"],
+        ["and", "keyword.operator"],
+        ["selector", "function.call"],
+        ["a", "tag"],
+        ["hover", "attribute"],
+        ["else", "keyword"],
+      ],
+    );
+  }
+});
+
+test("attribute references and type choices distinguish a namespace bar from an operator", () => {
+  for (const language of [css, inline_css]) {
+    const declaration = "x:attr(svg|size <length># | auto)";
+    const source = language === css ? `a{${declaration}}` : declaration;
+    assert.deepEqual(
+      captures(source, language).filter(([text]) =>
+        ["svg", "|", "size", "<", "length", ">", "#", "auto"].includes(text),
+      ),
+      [
+        ["svg", "module"],
+        ["|", "punctuation.delimiter"],
+        ["size", "tag.attribute"],
+        ["<", "punctuation.delimiter"],
+        ["length", "type"],
+        [">", "punctuation.delimiter"],
+        ["#", "operator"],
+        ["|", "operator"],
+        ["auto", "string.special.symbol"],
+      ],
+    );
+  }
+});
+
+test("environment and inherited references retain their variable and index captures", () => {
+  for (const language of [css, inline_css]) {
+    const declaration = "x:env(viewport-segment-width 1 0,inherit(--x))";
+    const source = language === css ? `a{${declaration}}` : declaration;
+    assert.deepEqual(
+      captures(source, language).filter(
+        ([, name]) => name === "variable" || name === "number",
+      ),
+      [
+        ["viewport-segment-width", "variable"],
+        ["1", "number"],
+        ["0", "number"],
+        ["--x", "variable"],
+      ],
+    );
+  }
+});
+
+test("math operators and signs have distinct captures in both languages", () => {
+  for (const language of [css, inline_css]) {
+    const declaration = "width:calc(1px + -2% * 3 / +4 - 1em)";
+    const source = language === css ? `a{${declaration}}` : declaration;
+    assert.deepEqual(
+      captures(source, language).filter(([text]) =>
+        ["+", "-", "*", "/"].includes(text),
+      ),
+      [
+        ["+", "operator"],
+        ["-", "number"],
+        ["*", "operator"],
+        ["/", "operator"],
+        ["+", "number"],
+        ["-", "operator"],
+      ],
+    );
+  }
+});
+
+test("media feature operators are distinct from query modifiers and logical operators", () => {
+  assert.deepEqual(
+    captures(
+      "@media only screen and (10em <= width < 20em) or (color){}",
+    ).filter(([text]) =>
+      ["only", "and", "<=", "width", "<", "or", "color"].includes(text),
+    ),
+    [
+      ["only", "keyword.modifier"],
+      ["and", "keyword.operator"],
+      ["<=", "operator"],
+      ["width", "property"],
+      ["<", "operator"],
+      ["or", "keyword.operator"],
+      ["color", "property"],
+    ],
+  );
+});
+
+test("container features retain name, comparison and logical operator captures", () => {
+  assert.deepEqual(
+    captures(
+      "@container card (width >= 1em) and style((--a: red) or (2 < --n)) and scroll-state(not (stuck: top)){}",
+    ).filter(([text]) =>
+      ["width", ">=", "and", "--a", "or", "<", "not", "stuck"].includes(text),
+    ),
+    [
+      ["width", "property"],
+      [">=", "operator"],
+      ["and", "keyword.operator"],
+      ["--a", "property"],
+      ["or", "keyword.operator"],
+      ["<", "operator"],
+      ["and", "keyword.operator"],
+      ["not", "keyword.operator"],
+      ["stuck", "property"],
+    ],
+  );
+});
+
+test("supports conditions capture references, selectors and tested at-keywords", () => {
+  assert.deepEqual(
+    captures(
+      "@supports (--test) and selector(a:hover) and at-rule(@media) and (display:grid){}",
+    ).filter(([text]) =>
+      ["--test", "and", "selector", "a", "hover", "media", "display"].includes(
+        text,
+      ),
+    ),
+    [
+      ["--test", "variable"],
+      ["and", "keyword.operator"],
+      ["selector", "function.call"],
+      ["a", "tag"],
+      ["hover", "attribute"],
+      ["and", "keyword.operator"],
+      ["media", "keyword.directive"],
+      ["and", "keyword.operator"],
+      ["display", "property"],
+    ],
+  );
+});
+
+test("when tests use feature names and declaration names inside condition functions", () => {
+  assert.deepEqual(
+    captures(
+      "@when media(width >= 20em) and supports(display:grid) {} @else {}",
+    ).filter(([text]) =>
+      ["width", ">=", "and", "display", "else"].includes(text),
+    ),
+    [
+      ["width", "property"],
+      [">=", "operator"],
+      ["and", "keyword.operator"],
+      ["display", "property"],
+      ["else", "keyword.directive"],
+    ],
+  );
+});
+
 test("selector and declaration owners override the default identifier capture", () => {
   assert.deepEqual(captures("a:hover { color: red }"), [
     ["a", "tag"],
@@ -92,6 +258,21 @@ test("reference combinator slashes and attribute names have separate captures", 
     ["{", "punctuation.bracket"],
     ["}", "punctuation.bracket"],
   ]);
+});
+
+test("only the reference in a malformed var first argument receives a variable capture", () => {
+  for (const language of [css, inline_css]) {
+    const declaration = "color:var(--x --y,var(--z))";
+    const source = language === css ? `a{${declaration}}` : declaration;
+    assert.deepEqual(
+      captures(source, language).filter(([text]) => text.startsWith("--")),
+      [
+        ["--x", "variable"],
+        ["--y", "string.special.symbol"],
+        ["--z", "variable"],
+      ],
+    );
+  }
 });
 
 test("an open comment keeps its written delimiters and content highlighted", () => {
