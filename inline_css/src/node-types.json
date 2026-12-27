@@ -393,11 +393,6 @@
     }
   },
   {
-    "type": "exponent_sign",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "function",
     "named": true,
     "fields": {
@@ -595,7 +590,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -619,6 +614,10 @@
       "types": [
         {
           "type": "incomplete_priority",
+          "named": true
+        },
+        {
+          "type": "invalid_declaration",
           "named": true
         },
         {
@@ -850,11 +849,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "number_sign",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "percentage",
@@ -1319,6 +1313,10 @@
     "named": true
   },
   {
+    "type": "exponent_sign",
+    "named": true
+  },
+  {
     "type": "hex_digits",
     "named": true
   },
@@ -1376,6 +1374,10 @@
   },
   {
     "type": "number_digits",
+    "named": true
+  },
+  {
+    "type": "number_sign",
     "named": true
   },
   {

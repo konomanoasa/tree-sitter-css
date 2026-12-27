@@ -1,4 +1,195 @@
 ==================
+Scope boundaries carry separate selector lists
+:language(css)
+==================
+@scope (.card) to (.limit) {}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      start: (simple_block
+        (selector_list
+          (complex_selector
+            (compound_selector
+              (class_selector name: (identifier (identifier_content)))))))
+      keyword: (identifier (identifier_content))
+      end: (simple_block
+        (selector_list
+          (complex_selector
+            (compound_selector
+              (class_selector name: (identifier (identifier_content))))))))
+    body: (block)))
+
+==================
+Empty scope roots and pseudo-element limits retain their own diagnostics
+:language(css)
+==================
+@scope () to (::after) {}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      start: (simple_block
+        (selector_list
+          issue: (syntax_issue (invalid_syntax (missing_selector)))))
+      keyword: (identifier (identifier_content))
+      end: (simple_block
+        (selector_list
+          (complex_selector
+            issue: (syntax_issue
+              (invalid_syntax
+                (disallowed_pseudo_element
+                  (pseudo_compound_selector
+                    (pseudo_element_selector name: (identifier (identifier_content)))))))))))
+    body: (block)))
+
+==================
+Only scoped group rules allow leading combinators outside style rules
+:language(css)
+==================
+@scope{>a{}} @media print{>a{}}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    body: (block
+      (style_rule
+        selector: (relative_selector_list
+          (relative_selector
+            (combinator)
+            (complex_selector
+              (compound_selector
+                (type_selector name: (identifier (identifier_content)))))))
+        body: (block))))
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude (identifier (identifier_content)))
+    body: (block
+      (style_rule
+        selector: (selector_list
+          issue: (syntax_issue
+            (invalid_syntax
+              (unexpected_combinator (combinator))))
+          (complex_selector
+            (compound_selector
+              (type_selector name: (identifier (identifier_content))))))
+        body: (block)))))
+
+==================
+Starting style preserves selectors in a top-level group
+:language(css)
+==================
+@starting-style{.card:hover{opacity:0}}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    body: (block
+      (style_rule
+        selector: (selector_list
+          (complex_selector
+            (compound_selector
+              (class_selector name: (identifier (identifier_content)))
+              (pseudo_class_selector name: (identifier (identifier_content))))))
+        body: (block
+          (declaration
+            name: (identifier (identifier_content))
+            value: (declaration_value (number (number_digits)))))))))
+
+==================
+Starting style diagnoses a prelude separately from a missing block
+:language(css)
+==================
+@starting-style x{@starting-style;}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    issue: (syntax_issue
+      (invalid_syntax
+        (unexpected_rule_prelude
+          prelude: (at_rule_prelude (identifier (identifier_content))))))
+    body: (block
+      (at_rule
+        name: (at_keyword (identifier_content))
+        issue: (syntax_issue (invalid_syntax (missing_rule_block)))))))
+
+==================
+Conditional rules in a function contain declarations including local variables
+:language(css)
+==================
+@function --gap(){@media print{--x:2px;result:var(--x)}}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      (function
+        name: (function_token name: (identifier (identifier_content)))))
+    body: (block
+      (at_rule
+        name: (at_keyword (identifier_content))
+        prelude: (at_rule_prelude (identifier (identifier_content)))
+        body: (block
+          (declaration
+            name: (identifier (identifier_content))
+            value: (declaration_value
+              (dimension
+                value: (number (number_digits))
+                unit: (identifier (identifier_content)))))
+          (declaration
+            name: (identifier (identifier_content))
+            value: (declaration_value
+              (function
+                name: (function_token name: (identifier (identifier_content)))
+                reference: (identifier (identifier_content))))))))))
+
+==================
+Disallowed rules in a function leave subsequent declarations in its body
+:language(css)
+==================
+@function --f(){a{}@layer x;result:0}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      (function
+        name: (function_token name: (identifier (identifier_content)))))
+    body: (block
+      issue: (syntax_issue
+        (invalid_syntax
+          (disallowed_rule
+            (qualified_rule
+              prelude: (qualified_rule_prelude (identifier (identifier_content)))
+              body: (block)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (disallowed_rule
+            (at_rule
+              name: (at_keyword (identifier_content))
+              prelude: (at_rule_prelude (identifier (identifier_content)))))))
+      (declaration
+        name: (identifier (identifier_content))
+        value: (declaration_value (number (number_digits)))))))
+
+==================
 Top-level group rules contain full style selectors
 :language(css)
 ==================

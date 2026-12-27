@@ -5,6 +5,133 @@ import { createParser } from "./support/parser.js";
 
 const nestingDepth = 2048;
 
+test("group rules inherit scope independently of permission to write declarations", () => {
+  const parser = createParser();
+  for (const group of [
+    "@media print",
+    "@supports (display:grid)",
+    "@container (width > 0px)",
+    "@layer theme",
+    "@scope",
+    "@starting-style",
+  ]) {
+    for (const { source, reasons } of [
+      {
+        source: `@SCOPE{${group}{--x:1;>b{}}}`,
+        reasons: ["disallowed_declaration"],
+      },
+      { source: `a{@s\\63 ope{${group}{--x:1;>b{}}}}`, reasons: [] },
+    ]) {
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      assert.deepEqual(
+        root
+          .descendantsOfType("syntax_issue")
+          .map((node) => node.firstNamedChild?.firstNamedChild?.type),
+        reasons,
+        source,
+      );
+      assert.deepEqual(
+        root
+          .descendantsOfType(["declaration", "relative_selector_list"])
+          .map((node) => [node.type, node.text]),
+        [
+          ["declaration", "--x:1"],
+          ["relative_selector_list", ">b"],
+        ],
+        source,
+      );
+    }
+  }
+});
+
+test("nested conditions carry result declarations through a function and restore normal groups afterwards", () => {
+  const parser = createParser();
+  for (const condition of [
+    "@media print",
+    "@supports (display:grid)",
+    "@container (width > 0px)",
+    "@when media(print)",
+    "@when media(screen){}@else",
+  ]) {
+    const root = parser.parse(
+      `@f\\75 nction --f(){${condition}{@media all{result:2}}}@media all{a{}}`,
+    ).rootNode;
+    assert.equal(root.hasError, false, condition);
+    assert.deepEqual(
+      root
+        .descendantsOfType(["declaration", "style_rule", "syntax_issue"])
+        .map((node) => [node.type, node.text]),
+      [
+        ["declaration", "result:2"],
+        ["style_rule", "a{}"],
+      ],
+      condition,
+    );
+  }
+});
+
+test("shadow pseudo arguments preserve the first compound and isolate the invalid suffix", () => {
+  const parser = createParser();
+  for (const pseudo of [":host", ":HOST-context", "::slo\\74 ted"]) {
+    for (const [input, argument, problem] of [
+      ["a > b", "a", "> b"],
+      ["a .b", "a", ".b"],
+      [".a, .b", ".a", ", .b"],
+      ["x/**/y", "x", "y"],
+      [".a::before", ".a", "::before"],
+      ["svg|a:is(.a,.b)", "svg|a:is(.a,.b)", ""],
+      [".a/**/.b", ".a/**/.b", ""],
+    ]) {
+      const source = `${pseudo}(${input}){}p{}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const [owner] = root.descendantsOfType([
+        "pseudo_element_selector",
+        "pseudo_class_selector",
+      ]);
+      const node = owner.childForFieldName("argument");
+      assert.equal(node?.type, "compound_selector", source);
+      assert.equal(node.text, argument, source);
+      assert.deepEqual(
+        root
+          .descendantsOfType("syntax_issue")
+          .map((issue) => [
+            issue.parent?.id,
+            issue.firstNamedChild?.firstNamedChild?.type,
+            issue.text,
+          ]),
+        problem ? [[owner.id, "invalid_pseudo_argument", problem]] : [],
+        source,
+      );
+      assert.equal(root.lastNamedChild?.text, "p{}", source);
+    }
+  }
+});
+
+test("column positions share An+B with type positions and exclude the child selector clause", () => {
+  const parser = createParser();
+  for (const name of [
+    "nth-col",
+    "nth-last-col",
+    "nth-of-type",
+    "nth-last-of-type",
+  ]) {
+    const root = parser.parse(`:${name}(2n+1):${name}(odd of a){}`).rootNode;
+    assert.equal(root.hasError, false, name);
+    assert.deepEqual(
+      root
+        .descendantsOfType(["an_plus_b", "invalid_pseudo_argument"])
+        .map((node) => [node.type, node.text]),
+      [
+        ["an_plus_b", "2n+1"],
+        ["invalid_pseudo_argument", "odd of a"],
+      ],
+      name,
+    );
+  }
+});
+
 test("only top-level commas separate language ranges and their diagnostics", () => {
   const parser = createParser();
   for (const [spelling, type] of [

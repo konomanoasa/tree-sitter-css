@@ -10,6 +10,7 @@
   (#not-eq? @string.special.symbol ""))
 
 ([
+  (number_sign)
   (number_digits)
   (decimal_point)
   (exponent_marker)
@@ -128,9 +129,6 @@
 ] @punctuation.special
   (#not-eq? @punctuation.special ""))
 
-((number_sign) @operator
-  (#not-eq? @operator ""))
-
 ((at_rule
   name: (at_keyword
     [
@@ -138,6 +136,11 @@
       (identifier_content)
     ] @keyword.directive))
   (#not-eq? @keyword.directive ""))
+
+((at_rule_prelude
+  keyword: (identifier
+    (identifier_content) @keyword))
+  (#not-eq? @keyword ""))
 
 ("::" @punctuation.delimiter
   (#not-eq? @punctuation.delimiter ""))
@@ -198,8 +201,13 @@
   (#not-eq? @attribute ""))
 
 ((pseudo_element_selector
-  name: (identifier
-    (identifier_content) @attribute))
+  name: [
+    (identifier
+      (identifier_content) @attribute)
+    (function_token
+      name: (identifier
+        (identifier_content) @attribute))
+  ])
   (#not-eq? @attribute ""))
 
 ([
@@ -221,6 +229,11 @@
     (identifier_content) @tag.attribute))
   (#not-eq? @tag.attribute ""))
 
+((combinator
+  name: (identifier
+    (identifier_content) @tag.attribute))
+  (#not-eq? @tag.attribute ""))
+
 ((attribute_selector
   modifier: (identifier
     (identifier_content) @keyword.modifier))
@@ -233,6 +246,7 @@
     "~"
     "|"
     "||"
+    "/"
   ] @operator)
   (#not-eq? @operator ""))
 

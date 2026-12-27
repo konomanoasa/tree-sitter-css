@@ -10,6 +10,7 @@
   (#not-eq? @string.special.symbol ""))
 
 ([
+  (number_sign)
   (number_digits)
   (decimal_point)
   (exponent_marker)
@@ -127,9 +128,6 @@
   "-->"
 ] @punctuation.special
   (#not-eq? @punctuation.special ""))
-
-((number_sign) @operator
-  (#not-eq? @operator ""))
 
 ((at_rule
   name: (at_keyword

@@ -78,7 +78,7 @@
         ]
       },
       "issue": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -113,12 +113,42 @@
     "type": "at_rule_prelude",
     "named": true,
     "fields": {
+      "end": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "simple_block",
+            "named": true
+          }
+        ]
+      },
       "issue": {
         "multiple": true,
         "required": false,
         "types": [
           {
             "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
+      "keyword": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "start": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "simple_block",
             "named": true
           }
         ]
@@ -328,7 +358,28 @@
   {
     "type": "combinator",
     "named": true,
-    "fields": {}
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "namespace_prefix",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "comment",
@@ -436,6 +487,32 @@
         },
         {
           "type": "type_selector",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compound_selector_list",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "compound_selector",
           "named": true
         }
       ]
@@ -640,6 +717,25 @@
     }
   },
   {
+    "type": "disallowed_rule",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "at_rule",
+          "named": true
+        },
+        {
+          "type": "qualified_rule",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "escape",
     "named": true,
     "fields": {
@@ -674,11 +770,6 @@
         ]
       }
     }
-  },
-  {
-    "type": "exponent_sign",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "extra_attribute_modifier",
@@ -852,6 +943,32 @@
         },
         {
           "type": "identifier_content",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "heading_level_list",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "number",
           "named": true
         }
       ]
@@ -1049,6 +1166,10 @@
         },
         {
           "type": "missing_parenthesis",
+          "named": true
+        },
+        {
+          "type": "missing_prelude_component",
           "named": true
         },
         {
@@ -1302,28 +1423,13 @@
     }
   },
   {
-    "type": "invalid_pseudo_argument",
+    "type": "invalid_prelude_component",
     "named": true,
-    "fields": {
-      "issue": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "syntax_issue",
-            "named": true
-          }
-        ]
-      }
-    },
+    "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
-        {
-          "type": "an_plus_b",
-          "named": true
-        },
         {
           "type": "at_keyword",
           "named": true
@@ -1362,6 +1468,108 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "url",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "invalid_pseudo_argument",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "an_plus_b",
+          "named": true
+        },
+        {
+          "type": "at_keyword",
+          "named": true
+        },
+        {
+          "type": "attribute_selector",
+          "named": true
+        },
+        {
+          "type": "class_selector",
+          "named": true
+        },
+        {
+          "type": "combinator",
+          "named": true
+        },
+        {
+          "type": "delimiter",
+          "named": true
+        },
+        {
+          "type": "dimension",
+          "named": true
+        },
+        {
+          "type": "function",
+          "named": true
+        },
+        {
+          "type": "hash",
+          "named": true
+        },
+        {
+          "type": "id_selector",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "nesting_selector",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "percentage",
+          "named": true
+        },
+        {
+          "type": "pseudo_class_selector",
+          "named": true
+        },
+        {
+          "type": "pseudo_element_selector",
+          "named": true
+        },
+        {
+          "type": "simple_block",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "type_selector",
           "named": true
         },
         {
@@ -1470,6 +1678,10 @@
           "named": true
         },
         {
+          "type": "disallowed_rule",
+          "named": true
+        },
+        {
           "type": "extra_attribute_modifier",
           "named": true
         },
@@ -1495,6 +1707,10 @@
         },
         {
           "type": "invalid_id_hash",
+          "named": true
+        },
+        {
+          "type": "invalid_prelude_component",
           "named": true
         },
         {
@@ -1558,6 +1774,10 @@
           "named": true
         },
         {
+          "type": "missing_prelude_component",
+          "named": true
+        },
+        {
           "type": "missing_pseudo_argument",
           "named": true
         },
@@ -1591,6 +1811,10 @@
         },
         {
           "type": "unexpected_namespace_whitespace",
+          "named": true
+        },
+        {
+          "type": "unexpected_rule_prelude",
           "named": true
         },
         {
@@ -1646,6 +1870,11 @@
     }
   },
   {
+    "type": "missing_prelude_component",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "missing_selector",
     "named": true,
     "fields": {}
@@ -1697,11 +1926,6 @@
     }
   },
   {
-    "type": "number_sign",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "percentage",
     "named": true,
     "fields": {
@@ -1730,7 +1954,19 @@
             "named": true
           },
           {
+            "type": "compound_selector",
+            "named": true
+          },
+          {
+            "type": "compound_selector_list",
+            "named": true
+          },
+          {
             "type": "forgiving_selector_list",
+            "named": true
+          },
+          {
+            "type": "heading_level_list",
             "named": true
           },
           {
@@ -1835,6 +2071,20 @@
     "type": "pseudo_element_selector",
     "named": true,
     "fields": {
+      "argument": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "compound_selector",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
       "issue": {
         "multiple": true,
         "required": false,
@@ -1850,6 +2100,10 @@
         "required": false,
         "types": [
           {
+            "type": "function_token",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           }
@@ -1857,11 +2111,23 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
+          "type": "at_keyword",
+          "named": true
+        },
+        {
+          "type": "dimension",
+          "named": true
+        },
+        {
           "type": "function",
+          "named": true
+        },
+        {
+          "type": "hash",
           "named": true
         }
       ]
@@ -2103,6 +2369,10 @@
           "named": true
         },
         {
+          "type": "selector_list",
+          "named": true
+        },
+        {
           "type": "simple_block",
           "named": true
         },
@@ -2306,6 +2576,22 @@
     }
   },
   {
+    "type": "unexpected_rule_prelude",
+    "named": true,
+    "fields": {
+      "prelude": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "at_rule_prelude",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "unicode_range",
     "named": true,
     "fields": {
@@ -2504,6 +2790,10 @@
     "named": false
   },
   {
+    "type": "/",
+    "named": false
+  },
+  {
     "type": "/*",
     "named": false
   },
@@ -2581,6 +2871,10 @@
   },
   {
     "type": "exponent_marker",
+    "named": true
+  },
+  {
+    "type": "exponent_sign",
     "named": true
   },
   {
@@ -2669,6 +2963,10 @@
   },
   {
     "type": "number_digits",
+    "named": true
+  },
+  {
+    "type": "number_sign",
     "named": true
   },
   {

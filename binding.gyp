@@ -4,10 +4,10 @@
       "target_name": "tree_sitter_css_binding",
       "sources": [
         "bindings/node/binding.cc",
-        "src/parser.c",
-        "src/scanner.c",
         "inline_css/src/parser.c",
-        "inline_css/src/scanner.c"
+        "inline_css/src/scanner.c",
+        "src/parser.c",
+        "src/scanner.c"
       ],
       "include_dirs": ["src", "inline_css/src"],
       "dependencies": [

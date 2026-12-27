@@ -39,6 +39,61 @@ test("selector and declaration owners override the default identifier capture", 
   ]);
 });
 
+test("only the scope limit keyword has a keyword capture, including its unescaped letters", () => {
+  assert.deepEqual(
+    captures("@scope (to) t\\6f  (.to){}@other to{}").filter(
+      ([text]) => text === "to" || text === "t",
+    ),
+    [
+      ["to", "tag"],
+      ["t", "keyword"],
+      ["to", "type"],
+      ["to", "string.special.symbol"],
+    ],
+  );
+});
+
+test("scoped starting styles retain combinators, classes and pseudo-classes", () => {
+  assert.deepEqual(
+    captures("@scope{@starting-style{>.card:hover{}}}").filter(([, capture]) =>
+      ["operator", "type", "attribute"].includes(capture),
+    ),
+    [
+      [">", "operator"],
+      ["card", "type"],
+      ["hover", "attribute"],
+    ],
+  );
+});
+
+test("shadow pseudo names and their selector arguments use distinct captures", () => {
+  assert.deepEqual(
+    captures(":host(.card)::slotted(span){}").filter(([, name]) =>
+      ["attribute", "tag", "type", "function.call"].includes(name),
+    ),
+    [
+      ["host", "attribute"],
+      ["card", "type"],
+      ["slotted", "attribute"],
+      ["span", "tag"],
+    ],
+  );
+});
+
+test("reference combinator slashes and attribute names have separate captures", () => {
+  assert.deepEqual(captures("a /ns|for/ b{}"), [
+    ["a", "tag"],
+    ["/", "operator"],
+    ["ns", "module"],
+    ["|", "punctuation.delimiter"],
+    ["for", "tag.attribute"],
+    ["/", "operator"],
+    ["b", "tag"],
+    ["{", "punctuation.bracket"],
+    ["}", "punctuation.bracket"],
+  ]);
+});
+
 test("an open comment keeps its written delimiters and content highlighted", () => {
   assert.deepEqual(captures(".card { /*x"), [
     [".", "punctuation.delimiter"],
@@ -165,9 +220,9 @@ test("hex escapes own one terminator and simple escapes stay intact in strings a
   ]);
 });
 
-test("leading numeric signs are operators and exponent signs keep the number capture", () => {
-  assert.deepEqual(captures("a{x:-1.5e+2px +.3E-4%}").slice(4, -1), [
-    ["-", "operator"],
+test("leading and exponent signs use the number capture in stylesheets and inline CSS", () => {
+  const expected = [
+    ["-", "number"],
     ["1", "number"],
     [".", "number"],
     ["5", "number"],
@@ -175,17 +230,30 @@ test("leading numeric signs are operators and exponent signs keep the number cap
     ["+", "number"],
     ["2", "number"],
     ["px", "type"],
-    ["+", "operator"],
+    ["+", "number"],
     [".", "number"],
     ["3", "number"],
     ["E", "number"],
     ["-", "number"],
     ["4", "number"],
     ["%", "punctuation.special"],
-  ]);
+  ];
+  assert.deepEqual(captures("a{x:-1.5e+2px +.3E-4%}").slice(4, -1), expected);
+  assert.deepEqual(
+    captures("x:-1.5e+2px +.3E-4%", inline_css).slice(2),
+    expected,
+  );
 });
 
 test("An+B signs and digits split only in formula tokens and keep escapes intact", () => {
+  assert.deepEqual(captures(":nth-child(2n+1){}").slice(5, -3), [
+    ["+", "number"],
+    ["1", "number"],
+  ]);
+  assert.deepEqual(captures(":nth-child(2n + 1){}").slice(5, -3), [
+    ["+", "operator"],
+    ["1", "number"],
+  ]);
   assert.deepEqual(captures(":nth-child(+n - 1){}").slice(3, -3), [
     ["+", "operator"],
     ["n", "string.special.symbol"],

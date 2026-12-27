@@ -65,7 +65,6 @@ configure_file(bindings/c/tree-sitter-css.pc.in tree-sitter-css.pc @ONLY)
 install(TARGETS tree-sitter-css)
 install(FILES bindings/c/tree_sitter/tree-sitter-css.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/tree_sitter")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tree-sitter-css.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-
 set(css_query "${CMAKE_CURRENT_SOURCE_DIR}/queries/highlights.scm")
 set(inline_css_query "${CMAKE_CURRENT_SOURCE_DIR}/inline_css/queries/highlights.scm")
 set(highlights "${css_query}" "${inline_css_query}")

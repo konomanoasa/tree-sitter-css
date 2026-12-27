@@ -87,6 +87,41 @@ for (const { name, language = css, initial, edits } of [
     ],
   },
   {
+    name: "inline_css completes a final hyphen into a declaration and a final slash into a comment",
+    language: inline_css,
+    initial: "-",
+    edits: [
+      { startIndex: 1, remove: "", insert: "a:b;", reasons: [] },
+      {
+        startIndex: 5,
+        remove: "",
+        insert: "/",
+        reasons: ["invalid_declaration"],
+      },
+      { startIndex: 6, remove: "", insert: "**/", reasons: [] },
+    ],
+  },
+  {
+    name: "inline_css keeps a block value while a comment after its priority is unfinished",
+    language: inline_css,
+    initial: "x:{}!important",
+    edits: [
+      {
+        startIndex: 14,
+        remove: "",
+        insert: "/",
+        reasons: ["incomplete_priority"],
+      },
+      {
+        startIndex: 15,
+        remove: "",
+        insert: ";",
+        reasons: ["disallowed_rule", "invalid_declaration"],
+      },
+      { startIndex: 15, remove: ";", insert: "**/", reasons: [] },
+    ],
+  },
+  {
     name: "editing comments keeps the missing class name at the dot until a name follows",
     initial: "./**/{}",
     edits: [
@@ -1133,17 +1168,167 @@ for (const { name, language = css, initial, edits } of [
       { startIndex: 1, remove: "layer", insert: "other", reasons: [] },
       {
         startIndex: 1,
-        remove: "other",
-        insert: "scope",
+        remove: "other x",
+        insert: "scope (.x)",
         reasons: ["missing_rule_block"],
       },
       {
-        startIndex: 8,
+        startIndex: 11,
         remove: ";",
         insert: "",
         reasons: ["missing_rule_block"],
       },
-      { startIndex: 8, remove: "", insert: "{}", reasons: [] },
+      { startIndex: 11, remove: "", insert: "{}", reasons: [] },
+    ],
+  },
+  {
+    name: "inserting and removing a function around a condition leaves the next rule outside",
+    initial: "@media print{--x:1}b{}",
+    edits: [
+      {
+        startIndex: 0,
+        remove: "",
+        insert: "@function --f(){",
+        reasons: ["disallowed_rule", "missing_block_close"],
+        rules: [],
+      },
+      {
+        startIndex: 35,
+        remove: "",
+        insert: "}",
+        reasons: [],
+        rules: ["b{}"],
+      },
+      {
+        startIndex: 35,
+        remove: "}",
+        insert: "",
+        reasons: ["disallowed_rule", "missing_block_close"],
+        rules: [],
+      },
+      {
+        startIndex: 0,
+        remove: "@function --f(){",
+        insert: "",
+        reasons: ["disallowed_declaration"],
+        rules: ["b{}"],
+      },
+    ],
+  },
+  {
+    name: "switching the pseudo name changes how commas and integer exponents are parsed",
+    initial: ":current(a,b){}",
+    edits: [
+      {
+        startIndex: 1,
+        remove: "current",
+        insert: "host",
+        reasons: ["invalid_pseudo_argument"],
+      },
+      {
+        startIndex: 1,
+        remove: "host",
+        insert: "heading",
+        reasons: ["invalid_pseudo_argument", "invalid_pseudo_argument"],
+      },
+      { startIndex: 9, remove: "a,b", insert: "1,2", reasons: [] },
+      {
+        startIndex: 12,
+        remove: "",
+        insert: "e2",
+        reasons: ["invalid_pseudo_argument"],
+      },
+      { startIndex: 12, remove: "e2", insert: "", reasons: [] },
+    ],
+  },
+  {
+    name: "editing a slotted compound into a complex selector and back retains the next rule",
+    initial: "::slotted(a.b){}p{}",
+    edits: [
+      {
+        startIndex: 11,
+        remove: "",
+        insert: " > ",
+        reasons: ["invalid_pseudo_argument"],
+        rules: ["::slotted(a > .b){}", "p{}"],
+      },
+      {
+        startIndex: 11,
+        remove: " >",
+        insert: "",
+        reasons: ["invalid_pseudo_argument"],
+      },
+      { startIndex: 11, remove: " ", insert: "", reasons: [] },
+      {
+        startIndex: 2,
+        remove: "slotted",
+        insert: "part",
+        reasons: ["invalid_pseudo_argument"],
+      },
+      { startIndex: 8, remove: ".", insert: " ", reasons: [] },
+    ],
+  },
+  {
+    name: "editing a scope limit retains the scoped body through missing and empty bounds",
+    initial: "@scope (.a) to (.b){>x{}}y{}",
+    edits: [
+      {
+        startIndex: 16,
+        remove: ".b",
+        insert: "",
+        reasons: ["missing_selector"],
+      },
+      {
+        startIndex: 15,
+        remove: "()",
+        insert: "",
+        reasons: ["missing_prelude_component"],
+        rules: [">x{}", "y{}"],
+      },
+      { startIndex: 12, remove: "to ", insert: "", reasons: [] },
+      { startIndex: 12, remove: "", insert: "to (.b)", reasons: [] },
+      { startIndex: 7, remove: "(.a) ", insert: "", reasons: [] },
+      { startIndex: 7, remove: "", insert: "(.a) ", reasons: [] },
+    ],
+  },
+  {
+    name: "changing scope to media and back changes which selector owns the leading combinator",
+    initial: "@scope{>a{}}b{}",
+    edits: [
+      {
+        startIndex: 1,
+        remove: "scope",
+        insert: "media print",
+        reasons: ["unexpected_combinator"],
+        rules: [">a{}", "b{}"],
+      },
+      {
+        startIndex: 1,
+        remove: "media print",
+        insert: "scope",
+        reasons: [],
+        rules: [">a{}", "b{}"],
+      },
+    ],
+  },
+  {
+    name: "an unknown wrapper interrupts scope only until its closing brace",
+    initial: "@scope{@starting-style{@media print{>a{}}}>b{}}c{}",
+    edits: [
+      {
+        startIndex: 8,
+        remove: "starting-style",
+        insert: "unknown",
+        reasons: ["unexpected_combinator"],
+        rules: [">a{}", ">b{}", "c{}"],
+      },
+      {
+        startIndex: 8,
+        remove: "unknown",
+        insert: "starting-style",
+        reasons: [],
+        rules: [">a{}", ">b{}", "c{}"],
+      },
     ],
   },
   {
@@ -1358,6 +1543,28 @@ for (const { name, language = css, initial, edits } of [
     ],
   },
   {
+    name: "edits to the closing slash of a reference combinator reclassify the opening slash",
+    initial: "a /for/ b{}",
+    edits: [
+      {
+        startIndex: 6,
+        remove: "/",
+        insert: "",
+        reasons: ["invalid_selector_token"],
+      },
+      { startIndex: 6, remove: "", insert: "/", reasons: [] },
+      {
+        startIndex: 7,
+        remove: "",
+        insert: "*x*/",
+        reasons: ["invalid_selector_token"],
+      },
+      { startIndex: 7, remove: "*x*/", insert: "", reasons: [] },
+      { startIndex: 3, remove: "for", insert: "**", reasons: [] },
+      { startIndex: 3, remove: "**", insert: "ns|for", reasons: [] },
+    ],
+  },
+  {
     name: "removing the second bar after comments turns a column combinator into a namespace prefix",
     initial: "a/**/|/**/|b{}",
     edits: [
@@ -1557,18 +1764,19 @@ for (const { language, kind, item } of [
 }
 
 test("resuming a parse after any stop keeps its nodes and the fields of repeated items", () => {
-  const parser = createParser();
-  const reference = createParser();
   // The runtime reports progress once in 100 steps. An empty comment takes 3 of
   // them, so 0 to 99 comments in front move the stops over every step.
-  for (const [open, item, close] of [
-    ["", ",", "a{}"],
-    [":lang(", "a,,1", "){}"],
-    ["", "]a", "{}"],
-    ["a{b:x(", "c]", ")}"],
-    ["a{unicode-range:", "U+2", 'url(a")/*")}'],
-    ["a{unicode-range:", "U+2", 'url(a")")/*\n*/'],
-  ])
+  for (const { language = css, open = "", item, close = "" } of [
+    { item: ",", close: "a{}" },
+    { open: ":lang(", item: "a,,1", close: "){}" },
+    { item: "]a", close: "{}" },
+    { open: "a{b:x(", item: "c]", close: ")}" },
+    { open: "a{unicode-range:", item: "U+2", close: 'url(a")/*")}' },
+    { open: "a{unicode-range:", item: "U+2", close: 'url(a")")/*\n*/' },
+    { language: inline_css, item: ";{}" },
+  ]) {
+    const parser = createParser(language);
+    const reference = createParser(language);
     for (let shift = 0; shift < 100; shift += 1) {
       const source = "/**/".repeat(shift) + open + item.repeat(12) + close;
       const expected = publicTree(reference.parse(source).rootNode);
@@ -1583,6 +1791,7 @@ test("resuming a parse after any stop keeps its nodes and the fields of repeated
         );
       }
     }
+  }
 });
 
 test("inline_css parses each included attribute range at its own source position", () => {

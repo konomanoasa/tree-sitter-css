@@ -160,3 +160,98 @@ Invalid items and missing names keep separate issues before the next semicolon
     issue: (syntax_issue
       (incomplete_syntax
         (missing_colon)))))
+
+==================
+A property name ends at a backslash before a newline even when a colon follows
+:language(inline_css)
+==================
+--a\
+:x{}
+---
+
+(declaration_list
+  issue: (syntax_issue
+    (invalid_syntax
+      (disallowed_rule
+        (qualified_rule
+          prelude: (qualified_rule_prelude
+            (identifier
+              (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_escape
+                  (delimiter))))
+            (identifier
+              (identifier_content)))
+          body: (simple_block))))))
+
+==================
+An escaped hyphen before a greater-than sign belongs to a property name
+:language(inline_css)
+==================
+-\2d>
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content)
+      (escape
+        digits: (hex_digits)))
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_colon)))
+    value: (declaration_value
+      (delimiter))))
+
+==================
+A final hyphen is the unfinished start of a property name
+:language(inline_css)
+==================
+x:0;-
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (number
+        (number_digits))))
+  issue: (syntax_issue
+    (incomplete_syntax
+      (invalid_declaration
+        (delimiter)))))
+
+==================
+A final slash is the unfinished start of a comment
+:language(inline_css)
+==================
+/
+---
+
+(declaration_list
+  issue: (syntax_issue
+    (incomplete_syntax
+      (invalid_declaration
+        (delimiter)))))
+
+==================
+A block value keeps its priority unfinished when a comment can complete the final slash
+:language(inline_css)
+==================
+x:{} !important/
+---
+
+(declaration_list
+  (declaration
+    name: (identifier
+      (identifier_content))
+    value: (declaration_value
+      (simple_block))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (incomplete_priority
+          (identifier
+            (identifier_content))
+          (delimiter))))))

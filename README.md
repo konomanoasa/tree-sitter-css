@@ -32,11 +32,17 @@ npm test
 
 ## Specifications
 
+- [CSS Cascading and Inheritance Level 6 scoped styles](https://www.w3.org/TR/css-cascade-6/#scoped-styles)
 - [CSS Custom Properties for Cascading Variables Module Level 1](https://www.w3.org/TR/css-variables-1/)
+- [CSS Functions and Mixins Module Level 1 function body](https://www.w3.org/TR/css-mixins-1/#function-body)
 - [CSS Nesting Module Level 1](https://www.w3.org/TR/css-nesting-1/)
+- [CSS Shadow Module Level 1 selectors](https://drafts.csswg.org/css-shadow-1/#selectors)
+- [CSS Shadow Module Level 1 part pseudo-element](https://drafts.csswg.org/css-shadow-1/#part)
 - [CSS Style Attributes syntax and parsing](https://www.w3.org/TR/css-style-attr/#syntax)
 - [CSS Syntax Module Level 3](https://www.w3.org/TR/css-syntax-3/)
+- [CSS Transitions Module Level 2 `@starting-style` rule](https://www.w3.org/TR/css-transitions-2/#defining-before-change-style)
 - [Selectors Level 4](https://www.w3.org/TR/selectors-4/)
+- [Selectors Level 5](https://www.w3.org/TR/selectors-5/)
 
 ## License
 

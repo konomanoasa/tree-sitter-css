@@ -598,6 +598,58 @@ function issueRanges(node) {
     ]);
 }
 
+test("scope bounds keep their fields, delimiters and issue ranges around invalid components", () => {
+  const parser = createParser();
+  for (const { source, start, end, issues } of [
+    { source: "@scope to (.b){}", start: undefined, end: "(.b)", issues: [] },
+    { source: "@scope (a,b){}", start: "(a,b)", end: undefined, issues: [] },
+    {
+      source: "@scope (a) T\\6f  (.b){}",
+      start: "(a)",
+      end: "(.b)",
+      issues: [],
+    },
+    {
+      source: "@scope x (a) to (.b){}",
+      start: "(a)",
+      end: "(.b)",
+      issues: [["at_rule_prelude", "invalid_prelude_component", 7, 8]],
+    },
+    {
+      source: "@scope (a) (b){}",
+      start: "(a)",
+      end: undefined,
+      issues: [["at_rule_prelude", "invalid_prelude_component", 11, 14]],
+    },
+    {
+      source: "a{@scope to}",
+      start: undefined,
+      end: undefined,
+      issues: [
+        ["at_rule_prelude", "missing_prelude_component", 11, 11],
+        ["at_rule", "missing_rule_block", 11, 11],
+      ],
+    },
+    {
+      source: "@scope (",
+      start: "(",
+      end: undefined,
+      issues: [
+        ["selector_list", "missing_selector", 8, 8],
+        ["simple_block", "missing_parenthesis", 8, 8],
+        ["at_rule", "missing_rule_block", 8, 8],
+      ],
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const [prelude] = root.descendantsOfType("at_rule_prelude");
+    assert.equal(prelude.childForFieldName("start")?.text, start, source);
+    assert.equal(prelude.childForFieldName("end")?.text, end, source);
+    assert.deepEqual(issueRanges(root), issues, source);
+  }
+});
+
 test("nested has selectors retain each function name and relative selector list", () => {
   const parser = createParser();
   for (const [source, outer, inner] of [
@@ -653,6 +705,16 @@ test("complete selector operators occupy one leaf and intervening comments remai
   const parser = createParser();
   for (const { source, kind, parts } of [
     { source: "a||b{}", kind: "combinator", parts: ["||"] },
+    {
+      source: "a/|href/b{}",
+      kind: "combinator",
+      parts: ["/", "|", "href", "/"],
+    },
+    {
+      source: ":has(/f\\6fr/ b){}",
+      kind: "combinator",
+      parts: ["/", "f\\6fr", "/"],
+    },
     { source: "a|/**/|b{}", kind: "combinator", parts: ["|", "/**/", "|"] },
     { source: "[a^=x]{}", kind: "attribute_matcher", parts: ["^="] },
     {
@@ -668,7 +730,7 @@ test("complete selector operators occupy one leaf and intervening comments remai
     {
       source: "a:/**/:part(x){}",
       kind: "pseudo_element_selector",
-      parts: [":", "/**/", ":", "part(x)"],
+      parts: [":", "/**/", ":", "part(", "x", ")"],
     },
   ]) {
     const root = parser.parse(source).rootNode;
@@ -1730,51 +1792,63 @@ test("fields with a trailing escape describe one syntax node and expose its diag
   }
 });
 
-test("a field name resolves to the first direct child with that field or to no node", () => {
-  const fieldNames = new Set(
-    css.nodeTypeInfo.flatMap((info) =>
-      "fields" in info ? Object.keys(info.fields) : [],
-    ),
-  );
-  const parser = createParser();
-  for (const source of [
-    "}",
-    "}{",
-    "{0}",
-    "{{",
-    "@n{",
-    "@media{--:g",
-    "--:",
-    "(",
-    ":}",
-    "x]{",
-    "#a|",
-    ":l(",
-    "::t(",
-    ":is(>)",
-    ":has(:t(",
-    ":has(:has(",
-    ":has(:not(:has(}",
-    ":nth-child(2n",
-    "[\\\n",
-    "{unicode-range:\\",
-  ]) {
-    const nodes = [parser.parse(source).rootNode];
-    for (const node of nodes) {
-      nodes.push(...node.children);
-      for (const name of fieldNames) {
-        const direct = node.children.find(
-          (_, index) => node.fieldNameForChild(index) === name,
-        );
-        assert.equal(
-          node.childForFieldName(name)?.id,
-          direct?.id,
-          `${name} of ${node.type} in ${source}`,
-        );
+for (const { name, language, sources } of [
+  {
+    name: "css",
+    language: css,
+    sources: [
+      "}",
+      "}{",
+      "{0}",
+      "{{",
+      "@n{",
+      "@media{--:g",
+      "--:",
+      "(",
+      ":}",
+      "x]{",
+      "#a|",
+      ":l(",
+      "::t(",
+      ":is(>)",
+      ":has(:t(",
+      ":has(:has(",
+      ":has(:not(:has(}",
+      ":nth-child(2n",
+      "[\\\n",
+      "{unicode-range:\\",
+    ],
+  },
+  {
+    name: "inline_css",
+    language: inline_css,
+    sources: ["\\\n", ".}", "#\\", "@x]{", "a:{}]{}", ":", "x:{}!/"],
+  },
+])
+  test(`a field name in ${name} resolves to the first direct child with that field or to no node`, () => {
+    const fieldNames = new Set(
+      language.nodeTypeInfo.flatMap((info) =>
+        "fields" in info ? Object.keys(info.fields) : [],
+      ),
+    );
+    const parser = createParser(language);
+    for (const source of sources) {
+      const nodes = [parser.parse(source).rootNode];
+      for (const node of nodes) {
+        nodes.push(...node.children);
+        for (const name of fieldNames) {
+          const direct = node.children.find(
+            (_, index) => node.fieldNameForChild(index) === name,
+          );
+          assert.equal(
+            node.childForFieldName(name)?.id,
+            direct?.id,
+            `${name} of ${node.type} in ${source}`,
+          );
+        }
       }
     }
-  }
-});
+  });
 
 for (const { name, language, source } of [
   { name: "css", language: css, source: "a{width:2px!important}" },
@@ -1837,6 +1911,22 @@ test("inline_css keeps the byte range of a damaged property after the BOM", () =
   assert.ok(tree.includes("name: (identifier [0, 3] - [0, 6]"), tree);
   assert.ok(tree.includes("(invalid_encoding [0, 4] - [0, 5]"), tree);
   assert.ok(tree.includes("(declaration [0, 9] - [0, 12]"), tree);
+});
+
+test("inline_css keeps an at-rule whose name starts with a damaged byte", () => {
+  const tree = parseBytes(
+    Buffer.from("@\xff x;y:1", "latin1"),
+    "",
+    "source.css.inline",
+  );
+  for (const expected of [
+    "(disallowed_rule [0, 0] - [0, 5]",
+    "name: (at_keyword [0, 0] - [0, 2]",
+    "(invalid_encoding [0, 1] - [0, 2]",
+    "prelude: (at_rule_prelude [0, 3] - [0, 4]",
+    "(declaration [0, 5] - [0, 8]",
+  ])
+    assert.ok(tree.includes(expected), tree);
 });
 
 test("inline_css preserves supplementary and isolated surrogates across UTF-16 chunks", () => {

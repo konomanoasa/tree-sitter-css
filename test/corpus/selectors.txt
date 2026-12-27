@@ -1,4 +1,124 @@
 ==================
+Reference combinators expose the namespace and local attribute name
+:language(css)
+==================
+label /svg|for/ input{}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (type_selector name: (identifier (identifier_content))))
+        (combinator
+          (namespace_prefix (identifier (identifier_content)))
+          name: (identifier (identifier_content)))
+        (compound_selector
+          (type_selector name: (identifier (identifier_content))))))
+    body: (block)))
+
+==================
+Current accepts a list of compounds and keeps later items after an invalid combinator
+:language(css)
+==================
+:current(a > b,.x){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (compound_selector_list
+              (compound_selector
+                (type_selector name: (identifier (identifier_content))))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_pseudo_argument (combinator) (identifier (identifier_content)))))
+              (compound_selector
+                (class_selector name: (identifier (identifier_content)))))))))
+    body: (block)))
+
+==================
+State takes one name and heading requires comma-separated integer tokens
+:language(css)
+==================
+:state(ready):heading(1,2.0,+3,){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (identifier (identifier_content)))
+          (pseudo_class_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (heading_level_list
+              (number (number_digits))
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_pseudo_argument
+                    (number (number_digits) (decimal_point) (number_digits)))))
+              (number (number_sign) (number_digits))
+              issue: (syntax_issue (invalid_syntax (missing_pseudo_argument))))))))
+    body: (block)))
+
+==================
+Shadow hosts and slotted elements each take a compound selector
+:language(css)
+==================
+:host(.box)::slotted(a.active){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (compound_selector
+          (pseudo_class_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (compound_selector
+              (class_selector name: (identifier (identifier_content))))))
+        (pseudo_compound_selector
+          (pseudo_element_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (compound_selector
+              (type_selector name: (identifier (identifier_content)))
+              (class_selector name: (identifier (identifier_content))))))))
+    body: (block)))
+
+==================
+Part names survive a non-identifier between them
+:language(css)
+==================
+::part(label 2 active){}
+
+---
+
+(stylesheet
+  (style_rule
+    selector: (selector_list
+      (complex_selector
+        (pseudo_compound_selector
+          (pseudo_element_selector
+            name: (function_token name: (identifier (identifier_content)))
+            argument: (identifier (identifier_content))
+            issue: (syntax_issue
+              (invalid_syntax (invalid_pseudo_argument (number (number_digits)))))
+            argument: (identifier (identifier_content))))))
+    body: (block)))
+
+==================
 Descendant whitespace separates compounds; a comment alone joins two classes
 :language(css)
 ==================
@@ -465,10 +585,10 @@ An+B offsets stay inside their identifier or dimension unit while ordinary units
               (identifier_content))))))))
 
 ==================
-Nth-col and nth-last-col retain ordinary function arguments without An+B validation
+Unknown nth-like pseudo-classes retain ordinary function arguments without An+B validation
 :language(css)
 ==================
-:nth-col(2n):nth-last-col(foo){}
+:nth-custom(2n):nth-last-custom(foo){}
 
 ---
 

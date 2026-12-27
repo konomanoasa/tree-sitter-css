@@ -411,7 +411,7 @@ An escaped identifier ending at EOF retains its name and the missing code point
 Literal HTML comment delimiters and an escaped hyphen have distinct token boundaries
 :language(css)
 ==================
-<!-- --> -\2d>p { x: <!-- --> }
+<!-- --> -\2d>p { x: <!-- -->; unicode-range: <!--U+1--> }
 
 ---
 
@@ -434,7 +434,14 @@ Literal HTML comment delimiters and an escaped hyphen have distinct token bounda
       (declaration
         name: (identifier
           (identifier_content))
-        value: (declaration_value)))))
+        value: (declaration_value))
+      (declaration
+        name: (identifier
+          (identifier_content))
+        value: (declaration_value
+          (unicode_range
+            prefix: (unicode_range_prefix)
+            value: (hex_digits)))))))
 
 ==================
 Unclosed comment owns its contents and zero-width issue
