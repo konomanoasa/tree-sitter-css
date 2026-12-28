@@ -51,7 +51,13 @@ const issues = {
     badReference: ["invalid_reference", "invalid_variable_reference"],
     missingValue: ["_before_value_end", "missing_value_component"],
     valueEnd: ["_end", "missing_value_component"],
-    badSize: ["invalid_size", "invalid_value_component"],
+    syntaxText: ["_invalid_syntax_text", "invalid_value_component"],
+    syntaxGap: ["_syntax_gap", "missing_value_component"],
+    listItem: ["_invalid_list_item", "invalid_value_component"],
+    listComma: ["_before_comma", "missing_value_component"],
+    termGap: ["_term_gap", "missing_value_component"],
+    invalidTerm: ["_invalid_term", "invalid_value_component"],
+    invalidFunctionTerm: ["_invalid_function_term", "invalid_value_component"],
     extraValue: ["extra_value", "invalid_value_component"],
     operandBoundary: ["_argument_boundary", "missing_operand"],
     operandEnd: ["_end", "missing_operand"],
@@ -102,6 +108,9 @@ const issues = {
     extraSubclass: ["extra_subclass_argument", "invalid_pseudo_argument"],
     extraType: ["extra_type_argument", "invalid_pseudo_argument"],
     badPart: ["_invalid_part", "invalid_pseudo_argument"],
+    badTransitionType: ["invalid_transition_type", "invalid_pseudo_argument"],
+    badScrollDirection: ["_bad_scroll_direction", "invalid_pseudo_argument"],
+    transitionGap: ["_transition_gap", "invalid_pseudo_argument"],
     compoundComma: ["_compound_comma_tail", "invalid_pseudo_argument"],
     badLevel: ["invalid_heading_level", "invalid_pseudo_argument"],
     badSelector: ["bad_selector_tokens", "invalid_selector_token"],
@@ -118,6 +127,7 @@ const issues = {
     extraComparison: ["_extra_comparison", "invalid_prelude_component"],
     badTest: ["_extension_contents", "invalid_value_component"],
     argumentTail: ["_compound_comma_tail", "invalid_value_component"],
+    argumentRest: ["_function_contents", "invalid_value_component"],
     testTail: ["_test_tail", "invalid_value_component"],
     extraCondition: ["extra_condition", "invalid_prelude_component"],
     conditionOperator: ["_before_logic", "missing_condition"],
@@ -175,6 +185,41 @@ const issues = {
     preludeClose: ["_before_right_brace", "missing_prelude_component"],
     badPrelude: ["_invalid_prelude_component", "invalid_prelude_component"],
     badScopeBound: ["_extra_scope_bound", "invalid_prelude_component"],
+    emptyLayer: ["_empty_layer_statement", "missing_rule_prelude"],
+    layerStart: ["_before_layer_dot", "missing_prelude_component"],
+    layerLimit: ["_layer_limit", "missing_prelude_component"],
+    reservedLayer: ["_reserved_layer_part", "invalid_prelude_component"],
+    layerSpace: ["_unexpected_space", "unexpected_layer_whitespace"],
+    noFrames: ["_before_rule_body", "missing_keyframe_selector"],
+    frameComma: ["_before_comma", "missing_keyframe_selector"],
+    missingFrame: ["_query_limit", "missing_keyframe_selector"],
+    frameEnd: ["_end", "missing_keyframe_selector"],
+    badFrame: ["_invalid_frame", "invalid_keyframe_selector"],
+    invalidFrameRule: ["_descriptor_at_rule", "disallowed_rule"],
+    pageGap: ["_page_gap", "invalid_prelude_component"],
+    pageSpace: ["_unexpected_space", "invalid_prelude_component"],
+    badPage: ["_bad_page_class", "invalid_prelude_component"],
+    keyframeDeclaration: ["_keyframe_problem", "disallowed_declaration"],
+    positionDeclaration: ["_position_problem", "disallowed_declaration"],
+    localRule: ["_local_rule", "disallowed_rule"],
+    descriptorRule: ["_descriptor_rule", "disallowed_rule"],
+    badParameter: ["_invalid_parameter", "invalid_value_component"],
+    parameterColon: ["_before_colon", "missing_value_component"],
+    lateImport: ["_late_import", "disallowed_rule"],
+    lateNamespace: ["_late_namespace", "disallowed_rule"],
+    nestedOrder: ["_nested_order", "disallowed_rule"],
+    extraSource: ["_extra_source", "invalid_prelude_component"],
+    missingUri: ["_prelude_limit", "missing_prelude_component"],
+    badSource: ["_invalid_source", "invalid_prelude_component"],
+    sourceIdentifier: ["_source_identifier", "invalid_prelude_component"],
+    lateLayer: ["_import_layer", "invalid_prelude_component"],
+    lateSupports: ["_import_supports", "invalid_prelude_component"],
+    badSourceArgument: ["_invalid_source_argument", "invalid_value_component"],
+    badSourceModifier: ["_invalid_source_modifier", "invalid_value_component"],
+    badLayer: ["_invalid_layer_part", "invalid_prelude_component"],
+    extraLayerPart: ["_extra_layer_part", "invalid_prelude_component"],
+    extraLayers: ["_layer_tail", "invalid_prelude_component"],
+    extraTopLayers: ["_top_layer_tail", "invalid_prelude_component"],
     badTopBrace: ["_top_brace", "invalid_prelude_component"],
     unexpectedPrelude: ["_unexpected_prelude", "unexpected_rule_prelude"],
     unexpectedTopPrelude: [
@@ -194,9 +239,10 @@ const issues = {
 };
 const unfinishedIssues = {
   common: {
+    termEnd: ["_term_eof", "missing_value_component"],
     priority: ["partial_priority", "incomplete_priority"],
     partialReference: ["partial_reference", "invalid_variable_reference"],
-    partialSize: ["partial_size", "invalid_value_component"],
+    partialTerm: ["partial_term", "invalid_value_component"],
     partialSyntaxType: ["partial_type", "invalid_value_component"],
     pseudoUrlName: ["_pseudo_url_name_boundary", "missing_identifier"],
     pseudoUrlToken: ["_partial_selector_url", "invalid_selector_token"],
@@ -310,6 +356,14 @@ const dimensionForm = (unit) => ($, start) =>
     field("value", alias($._number_spelling, $.number)),
     field("unit", alias($[unit], $.identifier)),
   );
+const descriptorKinds = [
+  "face",
+  "profile",
+  "palette",
+  "counter",
+  "page",
+  "viewport",
+];
 const spellingForms = {
   common: {
     number: numberForm,
@@ -317,8 +371,11 @@ const spellingForms = {
     identifier_eof: nameForm,
     custom_name: nameForm,
     unicode_range_name: nameForm,
-    size_name: nameForm,
-    size_keyword: nameForm,
+    link_name: nameForm,
+    none_keyword: nameForm,
+    param_open: functionForm,
+    typed_name: ($, start) => seq(start, $._begin_value, $._name_spelling),
+    line_name: nameForm,
     wide_keyword: nameForm,
     calc_keyword: nameForm,
     rounding_strategy: nameForm,
@@ -329,13 +386,18 @@ const spellingForms = {
     log_open: functionForm,
     round_open: functionForm,
     clamp_open: functionForm,
-    length: dimensionForm("name_spelling"),
-    zero: numberForm,
     _ordinary_open: functionForm,
     variable_open: functionForm,
     env_open: functionForm,
     attr_open: functionForm,
     random_item_open: functionForm,
+    random_open: functionForm,
+    progress_open: functionForm,
+    media_progress_open: functionForm,
+    container_progress_open: functionForm,
+    sibling_open: functionForm,
+    step_by: nameForm,
+    progress_of: nameForm,
     if_open: functionForm,
     branch_else: nameForm,
     cache_name: nameForm,
@@ -374,6 +436,12 @@ const spellingForms = {
     host_open: functionForm,
     slotted_open: functionForm,
     part_open: functionForm,
+    highlight_open: functionForm,
+    cue_open: functionForm,
+    transition_open: functionForm,
+    transition_type_open: functionForm,
+    scroll_button_open: functionForm,
+    scroll_direction: nameForm,
     lang_open: functionForm,
     ident_argument_open: functionForm,
     current_open: functionForm,
@@ -405,6 +473,12 @@ const spellingForms = {
     media_type: nameForm,
   },
   css: {
+    ...Object.fromEntries(
+      descriptorKinds.map((kind) => [
+        `${kind}_descriptor`,
+        ($, start) => seq(start, $[`_begin_${kind}`], $._name_spelling),
+      ]),
+    ),
     when_keyword: prefixedForm("@"),
     else_keyword: prefixedForm("@"),
     media_keyword: prefixedForm("@"),
@@ -415,8 +489,52 @@ const spellingForms = {
     media_boolean: nameForm,
     container_name: nameForm,
     scroll_state_open: functionForm,
+    anchored_open: functionForm,
+    property_keyword: prefixedForm("@"),
+    keyframes_keyword: prefixedForm("@"),
+    font_face_keyword: prefixedForm("@"),
+    viewport_keyword: prefixedForm("@"),
+    features_keyword: prefixedForm("@"),
+    palette_keyword: prefixedForm("@"),
+    profile_keyword: prefixedForm("@"),
+    counter_keyword: prefixedForm("@"),
+    view_keyword: prefixedForm("@"),
+    position_keyword: prefixedForm("@"),
+    page_keyword: prefixedForm("@"),
+    margin_keyword: prefixedForm("@"),
+    single_index_keyword: prefixedForm("@"),
+    styleset_keyword: prefixedForm("@"),
+    variants_keyword: prefixedForm("@"),
+    frame_word: nameForm,
+    timeline_range: nameForm,
+    device_cmyk: nameForm,
+    page_pseudo: nameForm,
+    navigation: nameForm,
+    page_name: nameForm,
+    navigation_name: nameForm,
+    types_name: nameForm,
+    view_type: nameForm,
+    position_name: nameForm,
+    blocked_name: nameForm,
+    keyframes_name: nameForm,
+    counter_name: nameForm,
+    family_word: nameForm,
+    page_nth_open: functionForm,
+    dashed_name: nameForm,
+    signature_open: functionForm,
+    type_function_open: functionForm,
+    returns: nameForm,
+    syntax_name: nameForm,
+    inherits_name: nameForm,
+    boolean_value: nameForm,
     function_keyword: prefixedForm("@"),
     layer_keyword: prefixedForm("@"),
+    import_keyword: prefixedForm("@"),
+    namespace_keyword: prefixedForm("@"),
+    charset_keyword: prefixedForm("@"),
+    layer_word: nameForm,
+    layer_open: functionForm,
+    src_open: functionForm,
     scope_keyword: prefixedForm("@"),
     scope_to: nameForm,
     starting_style_keyword: prefixedForm("@"),
@@ -529,7 +647,11 @@ function anyDeclaration($) {
 }
 
 function propertyDeclaration($) {
-  return choice(anyDeclaration($), alias($.size_declaration, $.declaration));
+  return choice(
+    anyDeclaration($),
+    alias($.link_declaration, $.declaration),
+    alias($.typed_declaration, $.declaration),
+  );
 }
 
 function mixedBlock($, item, atRule, declaration) {
@@ -554,6 +676,10 @@ function groupBlock($, styleRule, atRule) {
   );
 }
 
+function statementEnd($, stylesheet) {
+  return choice(";", $._end, ...(stylesheet ? [] : [$._before_right_brace]));
+}
+
 function atRuleForms($, context) {
   const stylesheet = context === "stylesheet";
   const scopeBody =
@@ -565,11 +691,7 @@ function atRuleForms($, context) {
   const prelude = stylesheet
     ? alias($.stylesheet_at_prelude, $.at_rule_prelude)
     : $.at_rule_prelude;
-  const statementEnd = choice(
-    ";",
-    $._end,
-    ...(stylesheet ? [] : [$._before_right_brace]),
-  );
+  const end = statementEnd($, stylesheet);
   const missingBody = choice(
     seq(issue($, "ruleSemicolon"), ";"),
     issue($, "ruleEnd"),
@@ -589,7 +711,7 @@ function atRuleForms($, context) {
   const elseHead = stylesheet ? $._top_else_head : $._else_head;
   const conditional = choice(
     seq(conditionHead, conditionBody),
-    seq(definitionHead, field("body", $.block)),
+    ...(stylesheet ? [] : [seq(definitionHead, field("body", $.block))]),
   );
   const otherwise = seq(elseHead, conditionBody);
   const missingConditionBody = seq(
@@ -598,14 +720,15 @@ function atRuleForms($, context) {
   );
   const missingElseBody = seq(elseHead, missingBody);
   const other = choice(
-    rule($.at_keyword, alias($.generic_block, $.block), statementEnd),
+    rule($.at_keyword, alias($.generic_block, $.block), end),
     seq(field("name", escapedAtKeyword($)), $._end),
+    statementRule($, stylesheet, "custom_media"),
+    ...(!stylesheet ? [layerStatement($, false)] : []),
     seq(
-      typedHead($, stylesheet, $.custom_media_keyword, "custom_media"),
-      choice(statementEnd, issue($, "unexpectedBlock")),
+      typedHead($, stylesheet, $.layer_keyword, "layer", false),
+      field("body", groupBody),
     ),
-    rule(alias($.layer_keyword, $.at_keyword), groupBody, statementEnd),
-    rule(alias($.function_keyword, $.at_keyword), functionBody, missingBody),
+    stylesheet ? $._top_special : $._special,
     rule(
       alias($.scope_keyword, $.at_keyword),
       scopeBody,
@@ -626,6 +749,11 @@ function atRuleForms($, context) {
     ),
   );
   return {
+    charset: rule(
+      alias($.charset_keyword, $.at_keyword),
+      alias($.generic_block, $.block),
+      end,
+    ),
     conditional,
     otherwise,
     other,
@@ -660,6 +788,24 @@ function atRuleList(context) {
           $.at_rule,
         ),
         issue($, `${context}Else`),
+        issue($, "localRule"),
+        ...(context === "stylesheet"
+          ? [
+              prec.right(
+                1,
+                seq(
+                  alias($.stylesheet_definition, $.at_rule),
+                  choice(
+                    seq(
+                      repeat1(alias($[otherwise], $.at_rule)),
+                      optional(missingElse($)),
+                    ),
+                    missingElse($),
+                  ),
+                ),
+              ),
+            ]
+          : [issue($, "nestedOrder")]),
         ...(context === "function" ? [] : [alias($[other], $.at_rule)]),
       ),
     [conditional]: ($) => atRuleForms($, context).conditional,
@@ -686,6 +832,24 @@ function typedHead($, stylesheet, name, kind, required = true) {
           issue($, "missingPreludeEnd"),
         )
       : optional(prelude),
+  );
+}
+
+function layerStatement($, stylesheet) {
+  return seq(
+    field("name", alias($.layer_keyword, $.at_keyword)),
+    choice(
+      field(
+        "prelude",
+        alias(
+          stylesheet ? $.top_layers_prelude : $.layers_prelude,
+          $.at_rule_prelude,
+        ),
+      ),
+      issue($, "emptyLayer"),
+      issue($, "missingPreludeEnd"),
+    ),
+    statementEnd($, stylesheet),
   );
 }
 
@@ -836,6 +1000,20 @@ function conditionFunction($, open, body, fallback = "badTest") {
   );
 }
 
+function supportsArgument($, declaration) {
+  return conditionFunction(
+    $,
+    $.supports_open,
+    choice(
+      seq(
+        field("argument", $.supports_condition),
+        optional(issue($, "argumentRest")),
+      ),
+      field("argument", alias(declaration, $.declaration)),
+    ),
+  );
+}
+
 function queryWithRecovery($, valid) {
   return seq(choice(valid, $._query_problem), optional($._query_tail));
 }
@@ -925,18 +1103,7 @@ const conditionRules = {
       ),
       "argumentTail",
     ),
-  if_supports: ($) =>
-    conditionFunction(
-      $,
-      $.supports_open,
-      choice(
-        seq(
-          field("argument", $.supports_condition),
-          optional(issue($, "argumentTail")),
-        ),
-        field("argument", alias($.if_declaration, $.declaration)),
-      ),
-    ),
+  if_supports: ($) => supportsArgument($, $.if_declaration),
   if_declaration: ($) =>
     prec.dynamic(
       1,
@@ -1182,6 +1349,29 @@ const conditionRules = {
   _feature_contents: ($) => extensionContents($, $._feature_tail, true),
 };
 
+function containerTest(name, feature) {
+  const query = `${name}_query`;
+  const atom = `${name}_feature`;
+  const group = `${name}_group`;
+  return {
+    [`${name}_test`]: ($) =>
+      conditionFunction($, $[`${name}_open`], $[query], "badFeature"),
+    [query]: ($) =>
+      choice(
+        $[atom],
+        logicalCondition(
+          $,
+          choice(
+            alias($[group], $.simple_block),
+            alias($.feature_extension, $.general_enclosed),
+          ),
+        ),
+      ),
+    [group]: ($) => seq("(", $[query], $._round_close),
+    [atom]: ($) => prec.dynamic(1, feature($)),
+  };
+}
+
 const conditionalAtRules = {
   _query_problem: ($) =>
     choice(issue($, "badQuery"), componentWithIssue($, "}")),
@@ -1291,35 +1481,965 @@ const conditionalAtRules = {
       alias($.container_group, $.simple_block),
       alias($.style_test, $.function),
       alias($.scroll_state_test, $.function),
+      alias($.anchored_test, $.function),
       alias($.feature_extension, $.general_enclosed),
     ),
   container_group: ($) => seq("(", $.container_query, $._round_close),
   size_feature: ($) =>
     prec.dynamic(1, seq("(", $._feature_test, $._round_close)),
-  scroll_state_test: ($) =>
-    conditionFunction(
-      $,
-      $.scroll_state_open,
-      $.scroll_state_query,
-      "badFeature",
-    ),
-  scroll_state_query: ($) =>
-    choice(
-      $.scroll_state_feature,
-      logicalCondition(
-        $,
-        choice(
-          alias($.scroll_state_group, $.simple_block),
-          alias($.feature_extension, $.general_enclosed),
+  ...containerTest("scroll_state", ($) => $._feature_test),
+  ...containerTest("anchored", ($) =>
+    seq(
+      field("name", $.identifier),
+      optional(
+        seq(
+          ":",
+          choice(
+            field("value", alias($.anchor_option, $.declaration_value)),
+            issue($, "rangeOperand"),
+            issue($, "operandEnd"),
+          ),
         ),
       ),
     ),
-  scroll_state_group: ($) => seq("(", $.scroll_state_query, $._round_close),
-  scroll_state_feature: ($) => prec.dynamic(1, $._feature_test),
+  ),
+  anchor_option: ($) => repeat1($.identifier),
   top_media_prelude: ($) => topPrelude($, $.media_query_list),
   media_prelude: ($) => $.media_query_list,
   media_query_list: ($) => queryList($, $.media_query),
   _feature_test: featureTest,
+};
+
+function valueSequence($, inFunction, closing = ")") {
+  const term = choice(
+    seq(
+      $._term_ok,
+      choice(
+        $._component,
+        alias($.math_function, $.function),
+        alias($.link_parameter, $.function),
+        $._curly_block,
+      ),
+    ),
+    alias($.value_function, $.function),
+    alias($.line_names, $.simple_block),
+    seq($._term_sum, $.calc_sum),
+  );
+  const component = choice(
+    inFunction ? field("argument", term) : term,
+    seq($._term_comma, ","),
+    seq($._term_slash, field("operator", "/")),
+    seq($._term_recovery, componentWithIssue($, closing)),
+    issue($, "partialTerm"),
+    issue($, inFunction ? "invalidFunctionTerm" : "invalidTerm"),
+  );
+  const absent = choice(issue($, "termGap"), issue($, "termEnd"));
+  return inFunction
+    ? seq(repeat(component), optional(absent))
+    : choice(seq(repeat1(component), optional(absent)), absent);
+}
+
+function matchedDeclaration($, name) {
+  return seq(
+    optional($._declaration_start),
+    field("name", identifierAlias($, name)),
+    declarationSeparator($),
+    field("value", alias($.typed_value, $.declaration_value)),
+    $._term_end,
+    optional(priorityOrIssue($)),
+  );
+}
+const valueRules = {
+  partial_term: ($) =>
+    seq($._term_partial, choice($.identifier, $.number, $.dimension, $.hash)),
+  line_names: ($) =>
+    seq(
+      $._term_lines,
+      "[",
+      repeat(
+        choice(
+          field("name", identifierAlias($, $.line_name)),
+          issue($, "extraValue"),
+          componentWithIssue($, "]"),
+        ),
+      ),
+      $._square_close,
+    ),
+  typed_declaration: ($) => matchedDeclaration($, $.typed_name),
+  value_function: ($) =>
+    seq(
+      $._term_call,
+      field("name", $.function_token),
+      valueSequence($, true),
+      $._term_end,
+      $._function_close,
+    ),
+  _invalid_function_term: ($) =>
+    seq($._term_bad, choice($._inner_component, componentWithIssue($, ")"))),
+};
+
+function valueList($, item, closing) {
+  const problem = componentWithIssue($, closing);
+  const missing = choice(issue($, "missingValue"), issue($, "valueEnd"));
+  const entry = choice(
+    item,
+    issue($, "listItem"),
+    problem,
+    issue($, "listComma"),
+    missing,
+  );
+  const more = repeat(choice(issue($, "listItem"), problem));
+  return choice(
+    seq(
+      identifierAlias($, $.wide_keyword),
+      repeat(choice(issue($, "extraValue"), problem)),
+    ),
+    seq(entry, more, repeat(seq(",", entry, more))),
+  );
+}
+
+const linkedRules = {
+  link_declaration: ($) => typedDeclaration($, $.link_name, $.link_value),
+  link_parameter: ($) =>
+    seq(
+      field("name", alias($.param_open, $.function_token)),
+      choice(
+        seq(
+          field("reference", identifierAlias($, $.variable_name)),
+          optional(issue($, "badArgumentValue")),
+        ),
+        issue($, "badReference"),
+        issue($, "referenceBoundary"),
+        issue($, "referenceEnd"),
+      ),
+      choice(
+        seq(
+          ",",
+          optional(
+            field("value", alias($._function_contents, $.declaration_value)),
+          ),
+        ),
+        issue($, "argumentClose"),
+        issue($, "valueEnd"),
+      ),
+      $._function_close,
+    ),
+  _invalid_list_item: ($) =>
+    choice(
+      $.identifier,
+      $.at_keyword,
+      $._non_range_atom,
+      $.string,
+      $.function,
+      $.simple_block,
+    ),
+};
+
+function descriptorBlock($, declaration, ...allowed) {
+  return block(
+    $,
+    choice(seq(declaration, ";"), ...allowed),
+    declaration,
+    issue($, "descriptorRule"),
+  );
+}
+
+function typedDeclaration($, name, value) {
+  return seq(
+    optional($._declaration_start),
+    field("name", identifierAlias($, name)),
+    declarationSeparator($),
+    field("value", alias(value, $.declaration_value)),
+    optional(priorityOrIssue($)),
+  );
+}
+
+function singleValue($, item, closing = "}") {
+  const problem = componentWithIssue($, closing);
+  return choice(
+    issue($, "missingValue"),
+    issue($, "valueEnd"),
+    seq(
+      choice(item, issue($, "extraValue"), problem),
+      repeat(choice(issue($, "extraValue"), problem)),
+    ),
+  );
+}
+
+function rulePrelude($, head) {
+  return seq(
+    choice(head, issue($, "extraSource"), componentWithIssue($, "}")),
+    repeat(choice(issue($, "extraSource"), componentWithIssue($, "}"))),
+  );
+}
+
+function quotedOperator($, marker, literal) {
+  return seq(marker, choice(literal, ...escapes($)));
+}
+
+const syntaxStrings = {
+  syntax_string: ($) => {
+    const contents = field(
+      "definition",
+      alias($.quoted_definition, $.syntax_definition),
+    );
+    return choice(
+      closeString($, seq("'", contents), alias($._syntax_single_close, "'")),
+      closeString($, seq('"', contents), alias($._syntax_double_close, '"')),
+    );
+  },
+  quoted_definition: ($) => {
+    const bad = choice(issue($, "syntaxText"), issue($, "encoding"));
+    const part = choice(
+      alias($.quoted_component, $.syntax_component),
+      issue($, "syntaxGap"),
+      issue($, "valueEnd"),
+      bad,
+    );
+    return choice(
+      seq(quotedOperator($, $._syntax_star, "*"), repeat(bad)),
+      seq(
+        part,
+        repeat(
+          choice(
+            bad,
+            seq(
+              field("operator", quotedOperator($, $._syntax_pipe, "|")),
+              part,
+            ),
+          ),
+        ),
+      ),
+    );
+  },
+  quoted_component: ($) => {
+    const type = (start) =>
+      seq(
+        quotedOperator($, start, "<"),
+        field("name", alias($.quoted_name, $.identifier)),
+        choice(">", ...escapes($)),
+      );
+    return choice(
+      type($._syntax_fixed),
+      seq(
+        choice(
+          type($._syntax_type),
+          seq(
+            $._syntax_ident,
+            field("keyword", alias($.quoted_name, $.identifier)),
+          ),
+        ),
+        optional(
+          choice(
+            $._multiplier_boundary,
+            field(
+              "multiplier",
+              quotedOperator($, $._syntax_multiplier, choice("+", "#")),
+            ),
+          ),
+        ),
+      ),
+    );
+  },
+  quoted_name: ($) =>
+    seq(
+      repeat1(
+        choice(
+          alias($._syntax_word, $.identifier_content),
+          seq($._syntax_word_escape, choice(...escapes($))),
+        ),
+      ),
+      $._syntax_word_end,
+    ),
+  _invalid_syntax_text: ($) =>
+    choice(
+      seq($._syntax_bad, alias($._syntax_invalid_word, $.string_content)),
+      seq($._syntax_bad_escape, choice(...escapes($))),
+    ),
+};
+
+function specialRules($, stylesheet) {
+  const missing = choice(
+    seq(issue($, "ruleSemicolon"), ";"),
+    issue($, "ruleEnd"),
+    ...(stylesheet ? [] : [issue($, "ruleClose")]),
+  );
+  const named = (name, kind, body, required = true) =>
+    seq(
+      typedHead($, stylesheet, name, kind, required),
+      choice(field("body", alias(body, $.block)), missing),
+    );
+  const plain = (name, body) =>
+    seq(
+      field("name", alias(name, $.at_keyword)),
+      optional(
+        issue($, stylesheet ? "unexpectedTopPrelude" : "unexpectedPrelude"),
+      ),
+      choice(field("body", alias(body, $.block)), missing),
+    );
+  return choice(
+    named($.function_keyword, "function", $.function_block),
+    named($.property_keyword, "dashed", $.registration_block),
+    named($.keyframes_keyword, "keyframes", $.keyframes_block),
+    named($.counter_keyword, "counter", $.counter_block),
+    named($.profile_keyword, "profile", $.profile_block),
+    named($.palette_keyword, "dashed", $.palette_block),
+    named($.features_keyword, "families", $.features_block),
+    named($.position_keyword, "dashed", $.position_block),
+    named($.page_keyword, "page", $.page_block, false),
+    plain($.font_face_keyword, $.face_block),
+    plain($.viewport_keyword, $.viewport_block),
+    plain($.view_keyword, $.view_block),
+  );
+}
+
+function dedicatedPrelude(name, head) {
+  return {
+    [`top_${name}_prelude`]: ($) => topPrelude($, $[`_${name}_prelude`]),
+    [`${name}_prelude`]: ($) => $[`_${name}_prelude`],
+    [`_${name}_prelude`]: head,
+  };
+}
+
+function namedBlock(name, declaration, ...allowed) {
+  return {
+    [`${name}_block`]: ($) => closeBlock($, $[`_open_${name}`]),
+    [`_open_${name}`]: ($) =>
+      descriptorBlock($, declaration($), ...allowed.map((item) => item($))),
+  };
+}
+
+const dedicatedRules = {
+  _local_rule: ($) =>
+    choice(alias($.margin_rule, $.at_rule), alias($.feature_rule, $.at_rule)),
+  _top_special: ($) => specialRules($, true),
+  _special: ($) => specialRules($, false),
+  ...dedicatedPrelude("keyframes", ($) =>
+    prec(
+      1,
+      rulePrelude(
+        $,
+        field("name", choice(identifierAlias($, $.keyframes_name), $.string)),
+      ),
+    ),
+  ),
+  ...dedicatedPrelude("counter", ($) =>
+    rulePrelude($, field("name", identifierAlias($, $.counter_name))),
+  ),
+  ...dedicatedPrelude("profile", ($) =>
+    rulePrelude(
+      $,
+      field("name", identifierAlias($, choice($.dashed_name, $.device_cmyk))),
+    ),
+  ),
+  ...dedicatedPrelude("families", ($) =>
+    queryList(
+      $,
+      seq(
+        choice(field("name", $.family_name), issue($, "extraLayerPart")),
+        repeat(issue($, "extraLayerPart")),
+      ),
+    ),
+  ),
+  family_name: ($) =>
+    prec.right(1, choice($.string, repeat1(identifierAlias($, $.family_word)))),
+  ...Object.assign(
+    {},
+    ...descriptorKinds.map((kind) => {
+      const declaration = `${kind}_descriptor_declaration`;
+      const page = kind === "page";
+      return {
+        ...namedBlock(
+          kind,
+          ($) =>
+            choice(
+              page ? propertyDeclaration($) : anyDeclaration($),
+              alias($[declaration], $.declaration),
+            ),
+          ...(page ? [($) => alias($.margin_rule, $.at_rule)] : []),
+        ),
+        [declaration]: ($) => matchedDeclaration($, $[`${kind}_descriptor`]),
+      };
+    }),
+  ),
+  ...namedBlock("property", propertyDeclaration),
+  ...namedBlock("frame_properties", ($) =>
+    choice(propertyDeclaration($), issue($, "keyframeDeclaration")),
+  ),
+  _keyframe_problem: ($) => alias($.blocked_declaration, $.declaration),
+  blocked_declaration: ($) =>
+    seq(
+      optional($._declaration_start),
+      field("name", identifierAlias($, $.blocked_name)),
+      declarationSeparator($),
+      declarationTail($, $.declaration_value),
+    ),
+  _descriptor_rule: ($) =>
+    choice(
+      $._descriptor_at_rule,
+      seq(optional($._item_start), $.qualified_rule),
+    ),
+  keyframes_block: ($) => closeBlock($, $._open_keyframes),
+  _open_keyframes: ($) =>
+    seq(
+      "{",
+      repeat(
+        choice(
+          ";",
+          alias($.keyframe_rule, $.qualified_rule),
+          issue($, "invalidFrameRule"),
+        ),
+      ),
+    ),
+  keyframe_rule: ($) =>
+    seq(
+      choice(field("prelude", $.keyframe_selector_list), issue($, "noFrames")),
+      choice(
+        field("body", alias($.frame_properties_block, $.block)),
+        nestedRuleEnd($),
+      ),
+    ),
+  keyframe_selector_list: ($) => {
+    const bad = choice(
+      issue($, "badFrame"),
+      $._atom_with_issue,
+      issue($, "encoding"),
+      ...unexpectedClosers($, "}"),
+    );
+    const item = seq(choice($.keyframe_selector, bad), repeat(bad));
+    return seq(
+      choice(item, issue($, "frameComma")),
+      repeat(
+        seq(",", choice(item, issue($, "missingFrame"), issue($, "frameEnd"))),
+      ),
+    );
+  },
+  keyframe_selector: ($) =>
+    choice(
+      field("keyword", identifierAlias($, $.frame_word)),
+      field("offset", $.percentage),
+      seq(
+        field("range", identifierAlias($, $.timeline_range)),
+        choice(
+          field("offset", $.percentage),
+          issue($, "missingFrame"),
+          issue($, "frameEnd"),
+        ),
+      ),
+    ),
+  _invalid_frame: ($) =>
+    prec(
+      -1,
+      choice(
+        $.identifier,
+        $._non_range_atom,
+        $.simple_block,
+        $.string,
+        $.function,
+      ),
+    ),
+  ...namedBlock("features", anyDeclaration, ($) =>
+    alias($.feature_rule, $.at_rule),
+  ),
+  feature_rule: ($) =>
+    choice(
+      localRule($, $.single_index_keyword, $.single_index_block),
+      localRule($, $.variants_keyword, $.variants_block),
+      localRule($, $.styleset_keyword, $.styleset_block),
+    ),
+  ...indexRules("single_index", 1),
+  ...indexRules("variants", 2),
+  ...indexRules("styleset", 0),
+  ...namedBlock("view", ($) =>
+    choice(
+      anyDeclaration($),
+      alias($.navigation_declaration, $.declaration),
+      alias($.types_declaration, $.declaration),
+    ),
+  ),
+  navigation_declaration: ($) =>
+    typedDeclaration($, $.navigation_name, $.navigation_value),
+  navigation_value: ($) => singleValue($, identifierAlias($, $.navigation)),
+  types_declaration: ($) => typedDeclaration($, $.types_name, $.types_value),
+  types_value: ($) =>
+    choice(
+      seq(identifierAlias($, $.none_keyword), repeat(issue($, "extraValue"))),
+      repeat1(choice(identifierAlias($, $.view_type), issue($, "extraValue"))),
+      issue($, "missingValue"),
+      issue($, "valueEnd"),
+    ),
+  position_block: ($) => closeBlock($, $._open_position),
+  _open_position: ($) => {
+    const declaration = choice(
+      alias($.position_declaration, $.declaration),
+      alias($.typed_declaration, $.declaration),
+      issue($, "positionDeclaration"),
+    );
+    return descriptorBlock($, declaration);
+  },
+  _position_problem: anyDeclaration,
+  position_declaration: ($) =>
+    seq(
+      optional($._declaration_start),
+      field("name", identifierAlias($, $.position_name)),
+      declarationSeparator($),
+      declarationTail($, $.declaration_value),
+    ),
+  ...dedicatedPrelude("page", ($) => $.page_selector_list),
+  page_selector_list: ($) =>
+    queryList(
+      $,
+      seq(
+        choice($.page_selector, issue($, "extraLayerPart")),
+        repeat(issue($, "extraLayerPart")),
+      ),
+    ),
+  page_selector: ($) => {
+    const pseudo = alias($.page_class, $.pseudo_class_selector);
+    return prec.right(
+      seq(
+        choice(field("name", identifierAlias($, $.page_name)), pseudo),
+        repeat(seq(repeat(issue($, "pageGap")), pseudo)),
+      ),
+    );
+  },
+  page_class: ($) =>
+    prec(
+      1,
+      seq(
+        ":",
+        repeat(issue($, "pageSpace")),
+        choice(
+          field("name", identifierAlias($, $.page_pseudo)),
+          alias($.page_nth, $.function),
+          issue($, "badPage"),
+          issue($, "queryBoundary"),
+          issue($, "preludeEnd"),
+        ),
+      ),
+    ),
+  _bad_page_class: ($) =>
+    choice($.function, $.identifier, $._non_range_atom, $.string),
+  page_nth: ($) =>
+    seq(
+      field("name", alias($.page_nth_open, $.function_token)),
+      choice(
+        seq(
+          field("argument", $.an_plus_b),
+          optional(
+            seq(
+              field("keyword", identifierAlias($, $.of)),
+              choice(
+                field("group", identifierAlias($, $.environment_name)),
+                issue($, "argumentClose"),
+                issue($, "valueEnd"),
+                issue($, "badArgumentValue"),
+              ),
+            ),
+          ),
+        ),
+        issue($, "argumentClose"),
+        issue($, "valueEnd"),
+        issue($, "invalidNth"),
+      ),
+      $._function_close,
+    ),
+  margin_rule: ($) => localRule($, $.margin_keyword, $.property_block),
+};
+
+function localRule($, name, body) {
+  return seq(
+    field("name", alias(name, $.at_keyword)),
+    optional(issue($, "unexpectedPrelude")),
+    choice(
+      field("body", alias(body, $.block)),
+      seq(issue($, "ruleSemicolon"), ";"),
+      issue($, "ruleClose"),
+      issue($, "ruleEnd"),
+    ),
+  );
+}
+
+function indexRules(group, limit) {
+  const decl = `${group}_declaration`;
+  const value = `${group}_value`;
+  return {
+    ...namedBlock(group, ($) => alias($[decl], $.declaration)),
+    [decl]: ($) => typedDeclaration($, $.identifier, $[value]),
+    [value]: ($) => {
+      const item = choice($._integer, issue($, "extraValue"));
+      if (!limit)
+        return choice(
+          repeat1(item),
+          issue($, "missingValue"),
+          issue($, "valueEnd"),
+        );
+      return choice(
+        seq(
+          item,
+          ...(limit === 2 ? [optional($._integer)] : []),
+          repeat(issue($, "extraValue")),
+        ),
+        issue($, "missingValue"),
+        issue($, "valueEnd"),
+      );
+    },
+  };
+}
+
+const registrationRules = {
+  top_dashed_prelude: ($) => topPrelude($, $._dashed_prelude),
+  dashed_prelude: ($) => $._dashed_prelude,
+  _dashed_prelude: ($) =>
+    rulePrelude($, field("name", identifierAlias($, $.dashed_name))),
+  registration_block: ($) => closeBlock($, $._open_registration),
+  _open_registration: ($) =>
+    descriptorBlock(
+      $,
+      choice(
+        anyDeclaration($),
+        alias($.syntax_declaration, $.declaration),
+        alias($.inherits_declaration, $.declaration),
+      ),
+    ),
+  _descriptor_at_rule: ($) =>
+    choice(
+      alias($.group_other, $.at_rule),
+      alias($.group_condition, $.at_rule),
+      alias($.group_else, $.at_rule),
+      alias($.unclosed_else, $.at_rule),
+      alias($.unclosed_condition, $.at_rule),
+      $._nested_order,
+    ),
+  syntax_declaration: ($) => typedDeclaration($, $.syntax_name, $.syntax_value),
+  inherits_declaration: ($) =>
+    typedDeclaration($, $.inherits_name, $.inherits_value),
+  syntax_value: ($) =>
+    singleValue($, seq($._syntax_string, alias($.syntax_string, $.string))),
+  inherits_value: ($) => singleValue($, identifierAlias($, $.boolean_value)),
+
+  top_function_prelude: ($) => topPrelude($, $._function_prelude),
+  function_prelude: ($) => $._function_prelude,
+  _function_prelude: ($) =>
+    seq(
+      choice(
+        field("signature", alias($.signature, $.function)),
+        issue($, "extraSource"),
+        componentWithIssue($, "}"),
+      ),
+      optional(
+        seq(
+          field("keyword", identifierAlias($, $.returns)),
+          choice(
+            field("returns", $._css_type),
+            issue($, "missingUri"),
+            issue($, "preludeEnd"),
+            issue($, "extraSource"),
+          ),
+        ),
+      ),
+      repeat(choice(issue($, "extraSource"), componentWithIssue($, "}"))),
+    ),
+  signature: ($) =>
+    seq(
+      field("name", alias($.signature_open, $.function_token)),
+      optional(
+        seq(
+          choice(
+            field("parameter", $.function_parameter),
+            issue($, "queryComma"),
+          ),
+          repeat(
+            seq(
+              ",",
+              choice(
+                field("parameter", $.function_parameter),
+                issue($, "missingArgumentValue"),
+                issue($, "valueEnd"),
+              ),
+            ),
+          ),
+        ),
+      ),
+      $._function_close,
+    ),
+  function_parameter: ($) =>
+    seq(
+      choice(
+        field("name", identifierAlias($, $.dashed_name)),
+        issue($, "badParameter"),
+        issue($, "parameterColon"),
+      ),
+      optional(field("type", $._css_type)),
+      repeat(issue($, "badParameter")),
+      optional(
+        seq(
+          ":",
+          choice(
+            field("default", alias($.parameter_default, $.declaration_value)),
+            issue($, "missingArgumentValue"),
+            issue($, "valueEnd"),
+          ),
+        ),
+      ),
+    ),
+  _css_type: ($) =>
+    choice($.syntax_component, alias($.type_function, $.function)),
+  type_function: ($) =>
+    seq(
+      field("name", alias($.type_function_open, $.function_token)),
+      choice(
+        field("argument", $.syntax_definition),
+        issue($, "argumentClose"),
+        issue($, "valueEnd"),
+        issue($, "badArgumentValue"),
+      ),
+      $._function_close,
+    ),
+  _invalid_parameter: ($) => choice($.identifier, $._parameter_extra),
+  _parameter_extra: ($) =>
+    choice(
+      $.function,
+      $.simple_block,
+      $.at_keyword,
+      $.number,
+      $.percentage,
+      $.dimension,
+      $.string,
+      $.hash,
+      $.delimiter,
+      $.url,
+      $._curly_block,
+      ";",
+    ),
+  parameter_default: ($) =>
+    componentList($, choice($.identifier, $._parameter_extra), ")"),
+};
+
+function layerPrelude($, stylesheet, block) {
+  const first = choice(
+    stylesheet ? $._top_layer_item : $._layer_item,
+    issue($, "queryComma"),
+  );
+  const tail = stylesheet ? $._top_layer_tail : $._layer_tail;
+  return seq(
+    first,
+    optional(
+      block ? issue($, stylesheet ? "extraTopLayers" : "extraLayers") : tail,
+    ),
+  );
+}
+
+function layerTail($, item) {
+  return repeat1(
+    seq(",", choice(item, issue($, "queryBoundary"), issue($, "preludeEnd"))),
+  );
+}
+
+const layerRules = {
+  top_layers_prelude: ($) => layerPrelude($, true, false),
+  layers_prelude: ($) => layerPrelude($, false, false),
+  top_layer_prelude: ($) => layerPrelude($, true, true),
+  layer_prelude: ($) => layerPrelude($, false, true),
+  _empty_layer_statement: ($) =>
+    choice($._before_semicolon, $._before_right_brace),
+  _top_layer_tail: ($) => layerTail($, $._top_layer_item),
+  _layer_tail: ($) => layerTail($, $._layer_item),
+  _top_layer_item: ($) => topPrelude($, $._layer_item),
+  _layer_item: ($) =>
+    seq(
+      choice(
+        field("name", $.layer_name),
+        issue($, "badLayer"),
+        componentWithIssue($, "}"),
+      ),
+      repeat(choice(issue($, "extraLayerPart"), componentWithIssue($, "}"))),
+    ),
+  _invalid_layer_part: ($) => choice($._invalid_source, $.url, $.string),
+  _extra_layer_part: ($) => choice($.identifier, $._invalid_layer_part),
+  _reserved_layer_part: ($) => identifierAlias($, $.wide_keyword),
+  _layer_limit: ($) =>
+    choice($._query_limit, $._at_parenthesis, $._before_layer_dot),
+  _layer_segment: ($) =>
+    prec(
+      1,
+      choice(field("segment", identifierToken($)), issue($, "reservedLayer")),
+    ),
+  _layer_separator: ($) =>
+    seq(
+      optional(seq($._before_layer_dot, repeat1(issue($, "layerSpace")))),
+      ".",
+      repeat(issue($, "layerSpace")),
+    ),
+  layer_name: ($) =>
+    seq(
+      choice($._layer_segment, issue($, "layerStart")),
+      repeat(
+        seq(
+          $._layer_separator,
+          choice(
+            $._layer_segment,
+            issue($, "badLayer"),
+            issue($, "layerLimit"),
+            issue($, "preludeEnd"),
+            $._component_with_issue,
+          ),
+        ),
+      ),
+      optional($._layer_end),
+    ),
+};
+
+function sourceFunction($, open, modifiers = true) {
+  return seq(
+    field("name", alias(open, $.function_token)),
+    choice(
+      seq(
+        field("argument", $.string),
+        modifiers
+          ? repeat(
+              choice(
+                $.identifier,
+                $.function,
+                alias($.link_parameter, $.function),
+                issue($, "badSourceModifier"),
+                componentWithIssue($, ")"),
+              ),
+            )
+          : optional(issue($, "argumentRest")),
+      ),
+      issue($, "badSourceArgument"),
+      issue($, "argumentClose"),
+      issue($, "valueEnd"),
+    ),
+    $._function_close,
+  );
+}
+
+function sourceTarget($, isImport) {
+  return choice(
+    field(
+      isImport ? "source" : "uri",
+      choice(
+        $.string,
+        $.url,
+        alias(isImport ? $.quoted_url : $.quoted_uri, $.function),
+        ...(isImport ? [alias($.src_url, $.function)] : []),
+      ),
+    ),
+    issue($, "badSource"),
+    issue($, "badQueryComma"),
+    ...(isImport ? [issue($, "sourceIdentifier")] : []),
+    componentWithIssue($, "}"),
+  );
+}
+
+function statementRule($, stylesheet, kind) {
+  return seq(
+    typedHead($, stylesheet, $[`${kind}_keyword`], kind),
+    choice(statementEnd($, stylesheet), issue($, "unexpectedBlock")),
+  );
+}
+
+const sourceRules = {
+  top_import: ($) => statementRule($, true, "import"),
+  nested_import: ($) => statementRule($, false, "import"),
+  top_namespace: ($) => statementRule($, true, "namespace"),
+  nested_namespace: ($) => statementRule($, false, "namespace"),
+  top_namespace_prelude: ($) => topPrelude($, $._namespace_prelude),
+  namespace_prelude: ($) => $._namespace_prelude,
+  _namespace_prelude: ($) => {
+    const uri = sourceTarget($, false);
+    return seq(
+      choice(
+        uri,
+        seq(
+          field("prefix", $.identifier),
+          choice(
+            uri,
+            issue($, "sourceIdentifier"),
+            issue($, "missingUri"),
+            issue($, "preludeEnd"),
+          ),
+        ),
+      ),
+      repeat(choice(issue($, "extraSource"), componentWithIssue($, "}"))),
+    );
+  },
+  top_import_prelude: ($) => topPrelude($, $._import_prelude),
+  import_prelude: ($) => $._import_prelude,
+  _import_prelude: ($) =>
+    seq(
+      $._import_source,
+      optional(
+        seq(field("layer", $._import_layer), repeat(issue($, "lateLayer"))),
+      ),
+      optional(
+        seq(
+          field("supports", $._import_supports),
+          repeat(choice(issue($, "lateLayer"), issue($, "lateSupports"))),
+        ),
+      ),
+      optional(field("media", $.media_query_list)),
+    ),
+  _import_source: ($) => sourceTarget($, true),
+  _import_layer: ($) =>
+    choice(identifierAlias($, $.layer_word), alias($.import_layer, $.function)),
+  _import_supports: ($) => alias($.import_supports, $.function),
+  import_layer: ($) =>
+    conditionFunction(
+      $,
+      $.layer_open,
+      choice(
+        seq(
+          field("argument", $.layer_name),
+          optional(issue($, "argumentRest")),
+        ),
+        issue($, "badTestStart"),
+      ),
+    ),
+  import_supports: ($) => supportsArgument($, $.test_declaration),
+  quoted_url_open: ($) => prec(1, $._quoted_url_open),
+  quoted_url: ($) => sourceFunction($, $.quoted_url_open),
+  quoted_uri: ($) => sourceFunction($, $.quoted_url_open, false),
+  src_url: ($) => sourceFunction($, $.src_open),
+  _extra_source: ($) =>
+    choice($._invalid_prelude_component, alias($.round, $.simple_block)),
+  _source_identifier: ($) => $.identifier,
+  _invalid_source: ($) =>
+    choice(
+      $.at_keyword,
+      $.number,
+      $.percentage,
+      $.dimension,
+      $.delimiter,
+      $.hash,
+      $._html_comment_marker,
+      ":",
+      $.function,
+      $.simple_block,
+    ),
+  _invalid_source_argument: ($) =>
+    seq(
+      choice(
+        $.identifier,
+        $._invalid_source,
+        $.url,
+        ",",
+        $._curly_block,
+        ";",
+        componentWithIssue($, ")"),
+      ),
+      optional($._function_contents),
+    ),
+  _invalid_source_modifier: ($) =>
+    choice(
+      $.at_keyword,
+      $._non_ident_atom,
+      $.simple_block,
+      $._curly_block,
+      ";",
+    ),
 };
 
 function topPrelude($, node) {
@@ -1396,6 +2516,15 @@ function openBlock($, open, inner, closing) {
   return seq(open, nodesAndIssues(inner, componentWithIssue($, closing)));
 }
 
+function randomOptions($) {
+  const cache = field("option", alias($.cache_name, $.identifier));
+  const perElement = field("option", alias($.per_element, $.identifier));
+  return choice(
+    seq(cache, optional(perElement)),
+    seq(perElement, optional(cache)),
+  );
+}
+
 function mathFunction($) {
   const open = (token) => field("name", alias(token, $.function_token));
   const sum = $.calc_sum;
@@ -1406,6 +2535,42 @@ function mathFunction($) {
   const pair = seq(sum, optional(seq(more, rest)));
   return seq(
     choice(
+      seq(open($.sibling_open), optional(issue($, "badArgumentValue"))),
+      seq(
+        choice(
+          seq(open($.progress_open), sum),
+          seq(
+            open($.media_progress_open),
+            field("feature", identifierToken($)),
+          ),
+          seq(
+            open($.container_progress_open),
+            field("feature", identifierToken($)),
+            optional(
+              seq(
+                field("keyword", identifierAlias($, $.progress_of)),
+                field("container", identifierToken($)),
+              ),
+            ),
+          ),
+        ),
+        choice(seq(more, choice(seq(more, rest), missing)), missing),
+      ),
+      seq(
+        open($.random_open),
+        optional(seq(randomOptions($), ",")),
+        sum,
+        choice(
+          seq(
+            more,
+            optional(
+              seq(",", field("keyword", identifierAlias($, $.step_by)), sum),
+            ),
+            rest,
+          ),
+          missing,
+        ),
+      ),
       seq(open($.list_math_open), sum, repeat(more)),
       seq(open($.unary_math_open), sum, rest),
       seq(open($.binary_math_open), sum, choice(seq(more, rest), missing)),
@@ -1460,8 +2625,6 @@ function openFunction($) {
     invalidValue,
     missing,
   );
-  const cache = field("option", alias($.cache_name, $.identifier));
-  const perElement = field("option", alias($.per_element, $.identifier));
   const contents = optional($._function_contents);
   const fallback = optional(seq(",", contents));
   return choice(
@@ -1499,16 +2662,7 @@ function openFunction($) {
       field("name", alias($.random_item_open, $.function_token)),
       choice(
         seq(
-          choice(
-            seq(
-              choice(
-                seq(cache, optional(perElement)),
-                seq(perElement, optional(cache)),
-              ),
-              optional(invalidValue),
-            ),
-            invalidValue,
-          ),
+          choice(seq(randomOptions($), optional(invalidValue)), invalidValue),
           choice(seq(",", contents), issue($, "argumentClose"), end),
         ),
         seq(missing, fallback),
@@ -2321,6 +3475,11 @@ const selectorRules = {
       pseudoFunction($, $.ident_argument_open, $._identifier_argument),
       pseudoFunction(
         $,
+        $.transition_type_open,
+        requiredArgument($, field("argument", $.transition_type_list)),
+      ),
+      pseudoFunction(
+        $,
         $.current_open,
         requiredArgument($, field("argument", $.compound_selector_list)),
       ),
@@ -2358,6 +3517,30 @@ const selectorRules = {
   _open_pseudo_element: ($) =>
     choice(
       pseudoFunction($, $.slotted_open, $._compound_argument),
+      pseudoFunction($, $.highlight_open, $._identifier_argument),
+      pseudoFunction(
+        $,
+        $.cue_open,
+        requiredSelectorArgument(
+          $,
+          alias($.real_selector_list, $.selector_list),
+        ),
+      ),
+      pseudoFunction($, $.transition_open, $._transition_argument),
+      pseudoFunction(
+        $,
+        $.scroll_button_open,
+        requiredArgument(
+          $,
+          choice(
+            field(
+              "argument",
+              choice("*", identifierAlias($, $.scroll_direction)),
+            ),
+            issue($, "badScrollDirection"),
+          ),
+        ),
+      ),
       pseudoFunction(
         $,
         $.part_open,
@@ -2378,6 +3561,37 @@ const selectorRules = {
         ),
       ),
     ),
+  transition_type_list: ($) => {
+    const item = choice(
+      field("name", $.identifier),
+      issue($, "badTransitionType"),
+      issue($, "argumentComma"),
+    );
+    return seq(item, repeat(seq(",", requiredArgument($, item))));
+  },
+  invalid_transition_type: ($) =>
+    invalidComponents(
+      $,
+      choice($.string, $._non_range_component),
+      $.identifier,
+    ),
+  _transition_argument: ($) => {
+    const cls = field("argument", alias($.transition_class, $.class_selector));
+    const tail = repeat(seq(optional(issue($, "transitionGap")), cls));
+    return requiredArgument(
+      $,
+      choice(
+        seq(
+          choice(field("argument", choice(identifierToken($), "*")), cls),
+          tail,
+        ),
+        issue($, "invalidArgument"),
+      ),
+    );
+  },
+  transition_class: ($) =>
+    seq(".", optional(issue($, "transitionGap")), identField($)),
+  _bad_scroll_direction: ($) => componentList($, $._inner_component, ")"),
   _invalid_part: ($) => choice($.string, $._non_range_component, ","),
   _compound_argument: ($) =>
     requiredArgument(
@@ -2600,16 +3814,76 @@ const selectorRules = {
 
 const stylesheetRules = {
   stylesheet: ($) =>
-    nodesAndIssues(
-      choice(
-        $.style_rule,
-        alias($.stylesheet_qualified_rule, $.qualified_rule),
-        $._stylesheet_at_rules,
-        $._html_comment_marker,
+    seq(
+      repeat(
+        choice($._stylesheet_neutral, alias($.top_layer_statement, $.at_rule)),
       ),
+      optional(
+        choice(
+          $._imports,
+          $._namespaces,
+          seq($._stylesheet_rule, repeat($._later_rule)),
+        ),
+      ),
+    ),
+  _imports: ($) => {
+    const imported = alias($.top_import, $.at_rule);
+    return seq(
+      imported,
+      repeat(choice($._stylesheet_neutral, imported)),
+      optional(choice($._namespaces, $._after_sources)),
+    );
+  },
+  _namespaces: ($) => {
+    const namespace = alias($.top_namespace, $.at_rule);
+    return seq(
+      namespace,
+      repeat(choice($._stylesheet_neutral, namespace, issue($, "lateImport"))),
+      optional($._after_sources),
+    );
+  },
+  _after_sources: ($) =>
+    seq(
+      choice($._stylesheet_rule, alias($.top_layer_statement, $.at_rule)),
+      repeat($._later_rule),
+    ),
+  _later_rule: ($) =>
+    choice(
+      $._stylesheet_rule,
+      $._stylesheet_neutral,
+      alias($.top_layer_statement, $.at_rule),
+      issue($, "lateImport"),
+      issue($, "lateNamespace"),
+    ),
+  _stylesheet_rule: ($) =>
+    choice(
+      $.style_rule,
+      alias($.stylesheet_qualified_rule, $.qualified_rule),
+      $._stylesheet_at_rules,
+    ),
+  _stylesheet_neutral: ($) =>
+    choice(
       issue($, "encoding"),
+      $._html_comment_marker,
+      alias($.charset_rule, $.at_rule),
+      alias($.stylesheet_definition, $.at_rule),
+    ),
+  charset_rule: ($) => atRuleForms($, "stylesheet").charset,
+  stylesheet_definition: ($) =>
+    seq($._top_definition_head, field("body", $.block)),
+  _late_import: ($) => alias($.top_import, $.at_rule),
+  _late_namespace: ($) => alias($.top_namespace, $.at_rule),
+  _nested_order: ($) =>
+    choice(
+      alias($.nested_import, $.at_rule),
+      alias($.nested_namespace, $.at_rule),
     ),
   ...conditionalAtRules,
+  ...dedicatedRules,
+  ...registrationRules,
+  ...layerRules,
+  ...sourceRules,
+  top_layer_statement: ($) => layerStatement($, true),
   style_rule: ($) =>
     styleRule(
       $,
@@ -2937,15 +4211,27 @@ const inlineRules = {
 
 const variants = {
   css: {
-    externals: ($) => [$._undecodable_selector, $._cdo_prefix],
+    externals: ($) => [
+      ...descriptorKinds.map((kind) => $[`_begin_${kind}`]),
+      $._undecodable_selector,
+      $._cdo_prefix,
+      $._before_layer_dot,
+      $._layer_end,
+      $._page_gap,
+    ],
     inline: ($) => [$._initial_selector_problem],
     conflicts: ($) => [
       [$._open_block, $._declaration_start],
       [$._open_generic_block, $._declaration_start],
       [$._disallowed_rule, $._declaration_start],
+      [$._descriptor_rule, $._declaration_start],
       [$._declaration_start],
       [$.type_selector, $.declaration],
       [$.declaration, $.qualified_rule_prelude],
+      ...["single_index", "variants", "styleset"].map((key) => [
+        $[`${key}_declaration`],
+        $.qualified_rule_prelude,
+      ]),
       [$._separator_with_issue, $._component_with_issue],
       [$.nested_rule_prelude, $.nested_bad_prelude],
       [$.nested_selector_list],
@@ -3047,12 +4333,40 @@ export default function defineGrammar(name) {
       $._invalid_escape_token,
       $._reference_prefix,
       $._before_value_end,
-      $._size_prefix,
+      $._begin_value,
+      $._term_ok,
+      $._term_bad,
+      $._term_comma,
+      $._term_slash,
+      $._term_call,
+      $._term_gap,
+      $._term_eof,
+      $._term_end,
+      $._term_recovery,
+      $._term_partial,
+      $._term_lines,
+      $._transition_gap,
+      $._term_sum,
       $._type_open,
       $._fixed_type_open,
       $._partial_type_open,
       $._multiplier_boundary,
       $._syntax_string,
+      $._syntax_single_close,
+      $._syntax_double_close,
+      $._syntax_word,
+      $._syntax_word_end,
+      $._syntax_word_escape,
+      $._syntax_gap,
+      $._syntax_bad,
+      $._syntax_bad_escape,
+      $._syntax_invalid_word,
+      $._syntax_type,
+      $._syntax_ident,
+      $._syntax_multiplier,
+      $._syntax_fixed,
+      $._syntax_star,
+      $._syntax_pipe,
       $._before_math_operator,
       $._before_math_sign,
       $._sum_space,
@@ -3146,6 +4460,7 @@ export default function defineGrammar(name) {
       [$.invalid_nth_child_argument],
       [$._nth_non_of_component, $.an_plus_b],
       [$._identifier_argument, $._atom_with_issue],
+      [$._transition_argument, $._atom_with_issue],
       [$.invalid_argument],
       [$.invalid_language_range],
       [$._language_range_with_issue, $._atom_with_issue],
@@ -3235,52 +4550,6 @@ export default function defineGrammar(name) {
         ),
       _decode_errors: ($) => repeat1(issue($, "encoding")),
       _declaration_start: ($) => $._item_start,
-      size_declaration: ($) =>
-        seq(
-          optional($._declaration_start),
-          field("name", alias($.size_name, $.identifier)),
-          declarationSeparator($),
-          field("value", alias($.size_value, $.declaration_value)),
-          optional(priorityOrIssue($)),
-        ),
-      size_value: ($) => {
-        const problem = componentWithIssue($, closing);
-        return choice(
-          issue($, "missingValue"),
-          issue($, "valueEnd"),
-          seq(
-            choice(
-              alias($.wide_keyword, $.identifier),
-              alias($.size_keyword, $.identifier),
-              $._length_percentage,
-              alias($.math_function, $.function),
-              $.function,
-              issue($, "badSize"),
-              issue($, "partialSize"),
-              problem,
-            ),
-            repeat(choice(issue($, "extraValue"), problem)),
-          ),
-        );
-      },
-      _length_percentage: ($) =>
-        choice(
-          alias($.length, $.dimension),
-          alias($.zero, $.number),
-          $.percentage,
-        ),
-      partial_size: ($) =>
-        seq($._size_prefix, choice($.identifier, $.number, $.dimension)),
-      invalid_size: ($) =>
-        choice(
-          $.at_keyword,
-          $.identifier,
-          $._non_percentage_atom,
-          $.simple_block,
-          $._curly_block,
-          $.string,
-          ",",
-        ),
       extra_value: ($) => $._component,
       math_function: mathFunction,
       extra_argument: ($) => seq(",", $.calc_sum),
@@ -3419,10 +4688,29 @@ export default function defineGrammar(name) {
         nodesAndIssues1($._inner_component, componentWithIssue($, ")")),
       _argument_boundary: ($) => choice($._before_comma, $._at_parenthesis),
       attr_namespace: ($) => seq(alias($.attribute_prefix, $.identifier), "|"),
+      ...syntaxStrings,
+      ...valueRules,
+      typed_value: ($) => valueSequence($, false, closing),
+      _invalid_term: ($) =>
+        seq(
+          $._term_bad,
+          choice($._component, $._curly_block, componentWithIssue($, closing)),
+        ),
+      ...linkedRules,
+      link_value: ($) =>
+        choice(
+          seq(
+            identifierAlias($, $.none_keyword),
+            repeat(
+              choice(issue($, "extraValue"), componentWithIssue($, closing)),
+            ),
+          ),
+          valueList($, alias($.link_parameter, $.function), closing),
+        ),
       syntax_definition: ($) =>
         choice(
           "*",
-          seq($._syntax_string, $.string),
+          seq($._syntax_string, alias($.syntax_string, $.string)),
           seq(
             choice($.syntax_component, issue($, "partialSyntaxType")),
             repeat(

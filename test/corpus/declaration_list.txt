@@ -310,7 +310,7 @@ A final slash is the unfinished start of a comment
 A block value keeps its priority unfinished when a comment can complete the final slash
 :language(inline_css)
 ==================
-x:{} !important/
+q:{} !important/
 ---
 
 (declaration_list

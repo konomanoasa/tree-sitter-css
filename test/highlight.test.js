@@ -152,6 +152,110 @@ test("container features retain name, comparison and logical operator captures",
   );
 });
 
+test("custom function declarations and calls have distinct name captures", () => {
+  assert.deepEqual(
+    captures(
+      "@function --f(--x <length>) returns <length>{result:var(--x)}a{x:--f(0)}",
+    ).filter(([text]) => ["--f", "--x", "length", "returns"].includes(text)),
+    [
+      ["--f", "function"],
+      ["--x", "variable.parameter"],
+      ["length", "type"],
+      ["returns", "keyword"],
+      ["length", "type"],
+      ["--x", "variable"],
+      ["--f", "function.call"],
+    ],
+  );
+});
+
+test("keyframe keywords and named page selectors use their own captures", () => {
+  assert.deepEqual(
+    captures("@keyframes x{from,entry 20%{}} @page report:left{}").filter(
+      ([text]) => ["from", "entry", "report", "left"].includes(text),
+    ),
+    [
+      ["from", "keyword"],
+      ["entry", "keyword"],
+      ["report", "type"],
+      ["left", "attribute"],
+    ],
+  );
+});
+
+test("slashes in colors and shorthand values are operators in both languages", () => {
+  const input = "color:rgb(1 2 3 / 50%);border-radius:1px / 2px";
+  for (const language of [css, inline_css]) {
+    assert.deepEqual(
+      captures(language === css ? `a{${input}}` : input, language).filter(
+        ([text]) => text === "/",
+      ),
+      [
+        ["/", "operator"],
+        ["/", "operator"],
+      ],
+    );
+  }
+});
+
+test("view transition classes and WebVTT selectors use the regular selector captures", () => {
+  const matches = captures("::view-transition-old(card.hero){}::cue(.song){}");
+  assert.deepEqual(
+    matches.filter(([text]) =>
+      ["view-transition-old", "hero", "cue", "song"].includes(text),
+    ),
+    [
+      ["view-transition-old", "attribute"],
+      ["hero", "type"],
+      ["cue", "attribute"],
+      ["song", "type"],
+    ],
+  );
+});
+
+test("anchored and progress features keep property captures through nested rules", () => {
+  const input =
+    "opacity:container-progress(width of card,1px,2px);height:random(1px,3px,by 1px)";
+  for (const language of [css, inline_css]) {
+    const source =
+      language === css
+        ? `@scope (.card){@container anchored(fallback:bottom){>a{${input}}}}`
+        : input;
+    assert.deepEqual(
+      captures(source, language).filter(([text]) =>
+        ["fallback", "width", "of", "by"].includes(text),
+      ),
+      [
+        ...(language === css ? [["fallback", "property"]] : []),
+        ["width", "property"],
+        ["of", "keyword"],
+        ["by", "keyword"],
+      ],
+    );
+  }
+});
+
+test("layer segments and namespace prefixes have module captures distinct from the layer modifier", () => {
+  assert.deepEqual(
+    captures(
+      '@layer theme.ui; @import "a" layer; @import "b" layer(print); @namespace svg url(x); svg|a{}',
+    ).filter(([text]) =>
+      ["layer", "theme", ".", "ui", "print", "svg"].includes(text),
+    ),
+    [
+      ["layer", "keyword.directive"],
+      ["theme", "module"],
+      [".", "punctuation.delimiter"],
+      ["ui", "module"],
+      ["layer", "keyword"],
+      ["layer", "function.call"],
+      ["print", "module"],
+      ["svg", "module"],
+      ["svg", "module"],
+    ],
+  );
+});
+
 test("supports conditions capture references, selectors and tested at-keywords", () => {
   assert.deepEqual(
     captures(
@@ -469,15 +573,15 @@ test("An+B signs and digits split only in formula tokens and keep escapes intact
 });
 
 test("complete and incomplete priorities highlight the bang but ordinary values do not", () => {
-  assert.deepEqual(captures("a{x:{} !important}").slice(6, -1), [
+  assert.deepEqual(captures("a{q:{} !important}").slice(6, -1), [
     ["!", "punctuation.special"],
     ["important", "keyword.modifier"],
   ]);
-  assert.deepEqual(captures("a{x:{} !im").slice(6), [
+  assert.deepEqual(captures("a{q:{} !im").slice(6), [
     ["!", "punctuation.special"],
     ["im", "string.special.symbol"],
   ]);
-  assert.deepEqual(captures("a{x:red !im").slice(4), [
+  assert.deepEqual(captures("a{q:red !im").slice(4), [
     ["red", "string.special.symbol"],
     ["im", "string.special.symbol"],
   ]);

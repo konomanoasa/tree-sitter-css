@@ -1,4 +1,41 @@
 ==================
+Layer statements allow imports before namespace declarations
+:language(css)
+==================
+@layer a.b,c;@import "x" layer supports(x:y) print;@namespace svg url(x);
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      name: (layer_name
+        segment: (identifier (identifier_content))
+        segment: (identifier (identifier_content)))
+      name: (layer_name
+        segment: (identifier (identifier_content)))))
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      source: (string (string_content))
+      layer: (identifier (identifier_content))
+      supports: (function
+        name: (function_token name: (identifier (identifier_content)))
+        argument: (declaration
+          name: (identifier (identifier_content))
+          value: (declaration_value (identifier (identifier_content)))))
+      media: (media_query_list
+        (media_query type: (identifier (identifier_content))))))
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude
+      prefix: (identifier (identifier_content))
+      uri: (url
+        (url_start name: (identifier (identifier_content)))
+        (url_content)))))
+
+==================
 Custom property function and terminal important declaration
 :language(css)
 ==================
@@ -73,7 +110,7 @@ Unknown at-rules retain their prelude and block
 Nonterminal priority spelling is part of the declaration value
 :language(css)
 ==================
-a{x: !important more; z: ! /*c*/ ImPorTant }
+a{q: !important more; z: ! /*c*/ ImPorTant }
 
 ---
 
@@ -105,10 +142,37 @@ a{x: !important more; z: ! /*c*/ ImPorTant }
             (identifier_content)))))))
 
 ==================
+Keyframe selectors keep offsets and timeline ranges outside the style selector grammar
+:language(css)
+==================
+@keyframes slide {from, entry 50% {} middle {}}
+
+---
+
+(stylesheet
+  (at_rule
+    name: (at_keyword (identifier_content))
+    prelude: (at_rule_prelude name: (identifier (identifier_content)))
+    body: (block
+      (qualified_rule
+        prelude: (keyframe_selector_list
+          (keyframe_selector keyword: (identifier (identifier_content)))
+          (keyframe_selector
+            range: (identifier (identifier_content))
+            offset: (percentage value: (number (number_digits)))))
+        body: (block))
+      (qualified_rule
+        prelude: (keyframe_selector_list
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_keyframe_selector (identifier (identifier_content))))))
+        body: (block)))))
+
+==================
 Percentage preludes in a generic at-rule keep their declaration block
 :language(css)
 ==================
-@keyframes move { 50% { left: 1px } }
+@vendor move { 50% { left: 1px } }
 ---
 
 (stylesheet
@@ -254,7 +318,7 @@ a { color red; width: 1px }
 Mismatched closing tokens remain with their owners and later declarations survive
 :language(css)
 ==================
-a { x: f([) 1] } 2) ]; y: 3 }
+a { q: f([) 1] } 2) ]; v: 3 }
 
 ---
 
@@ -332,7 +396,7 @@ An initial unmatched brace remains in the qualified prelude through its body
 The item terminator bounds a malformed nested prelude before the next declaration
 :language(css)
 ==================
-a { ]x:0; y:1 }
+a { ]x:0; v:1 }
 
 ---
 
@@ -556,7 +620,7 @@ a{.first; z:0; .last } p{}
 An invalid nested prelude and a generic qualified prelude end at their own item terminators
 :language(css)
 ==================
-a{?x; y:1} @unknown{3px; {} y:1}
+a{?x; v:1} @unknown{3px; {} v:1}
 
 ---
 
@@ -727,7 +791,7 @@ A nested item starting with a backslash before a newline keeps the invalid escap
 :language(css)
 ==================
 a { \
-x:0; y:1 }
+x:0; v:1 }
 
 ---
 

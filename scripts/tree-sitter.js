@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { valueTables } from "./values.js";
 
 export const root = resolve(import.meta.dirname, "..");
 export const packageName = JSON.parse(
@@ -188,6 +189,7 @@ function tokenHeader(name, externals) {
     ...externals.map((external) => `  ${tokenName(external)},`),
     "  TOKEN_COUNT,",
     "};",
+    valueTables(name === "css"),
     "",
     "#endif",
     "",

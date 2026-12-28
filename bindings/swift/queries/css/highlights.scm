@@ -31,6 +31,10 @@
 ([
   (unicode_range
     operator: "-" @operator)
+  (function
+    operator: "/" @operator)
+  (declaration_value
+    operator: "/" @operator)
   (calc_sum
     operator: [
       "+"
@@ -53,6 +57,18 @@
       (identifier_content) @function.call))
 ]
   (#not-eq? @function.call ""))
+
+((at_rule_prelude
+  signature: (function
+    name: (function_token
+      name: (identifier
+        (identifier_content) @function))))
+  (#not-eq? @function ""))
+
+((function_parameter
+  name: (identifier
+    (identifier_content) @variable.parameter))
+  (#not-eq? @variable.parameter ""))
 
 ((string_content) @string
   (#not-eq? @string ""))
@@ -196,9 +212,20 @@
 ]
   (#not-eq? @keyword.directive ""))
 
-((at_rule_prelude
-  keyword: (identifier
-    (identifier_content) @keyword))
+([
+  (keyframe_selector
+    keyword: (identifier
+      (identifier_content) @keyword))
+  (keyframe_selector
+    range: (identifier
+      (identifier_content) @keyword))
+  (at_rule_prelude
+    keyword: (identifier
+      (identifier_content) @keyword))
+  (at_rule_prelude
+    layer: (identifier
+      (identifier_content) @keyword))
+]
   (#not-eq? @keyword ""))
 
 ((if_branch
@@ -209,13 +236,22 @@
 ("::" @punctuation.delimiter
   (#not-eq? @punctuation.delimiter ""))
 
-((class_selector
-  "." @punctuation.delimiter)
+([
+  (class_selector
+    "." @punctuation.delimiter)
+  (layer_name
+    "." @punctuation.delimiter)
+]
   (#not-eq? @punctuation.delimiter ""))
 
 ((namespace_prefix
   "|" @punctuation.delimiter)
   (#not-eq? @punctuation.delimiter ""))
+
+((page_selector
+  name: (identifier
+    (identifier_content) @type))
+  (#not-eq? @type ""))
 
 ((type_selector
   name: [
@@ -225,12 +261,20 @@
   ])
   (#not-eq? @tag ""))
 
-((namespace_prefix
-  [
-    (identifier
-      (identifier_content) @module)
-    "*" @module
-  ])
+([
+  (namespace_prefix
+    [
+      (identifier
+        (identifier_content) @module)
+      "*" @module
+    ])
+  (at_rule_prelude
+    prefix: (identifier
+      (identifier_content) @module))
+  (layer_name
+    segment: (identifier
+      (identifier_content) @module))
+]
   (#not-eq? @module ""))
 
 ((class_selector
@@ -308,7 +352,15 @@
     (identifier_content) @keyword.modifier))
   (#not-eq? @keyword.modifier ""))
 
+((function
+  keyword: (identifier
+    (identifier_content) @keyword))
+  (#not-eq? @keyword ""))
+
 ([
+  (function
+    feature: (identifier
+      (identifier_content) @property))
   (media_feature
     name: (identifier
       (identifier_content) @property))
@@ -316,6 +368,9 @@
     name: (identifier
       (identifier_content) @property))
   (style_feature
+    name: (identifier
+      (identifier_content) @property))
+  (anchored_feature
     name: (identifier
       (identifier_content) @property))
   (scroll_state_feature

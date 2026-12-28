@@ -4,7 +4,7 @@ import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import { createParser, parseBytes } from "./support/parser.js";
 
 test("isolated UTF-16 surrogates retain their positions in CSS identifiers without encoding errors", () => {
-  const source = "a{x:b\ud800c; y:\udfff}";
+  const source = "a{q:b\ud800c; v:\udfff}";
   const root = createParser().parse(source).rootNode;
   assert.deepEqual(root.descendantsOfType("invalid_encoding"), []);
   assert.deepEqual(
@@ -69,7 +69,7 @@ test("decode errors inside selector and property names keep one name field and t
 
 test("a dimension unit groups bad bytes while its escape owns only its own bad byte", () => {
   const tree = parseBytes(
-    Buffer.from("a{x:2em\xff\xfed\\\xff\xfe;z:f\xff(1)}", "latin1"),
+    Buffer.from("a{q:2em\xff\xfed\\\xff\xfe;z:f\xff(1)}", "latin1"),
   );
   assert.doesNotMatch(tree, /ERROR|MISSING/);
   assert.equal(tree.split("issue: (syntax_issue ").length - 1, 4);
@@ -88,7 +88,7 @@ test("a dimension unit groups bad bytes while its escape owns only its own bad b
 
 test("string and URL escapes own one undecodable byte and leave the following bad bytes together", () => {
   const tree = parseBytes(
-    Buffer.from('a{x:"\\\xff\xfey";z:url(\\\xff\xfe\xfdy)}', "latin1"),
+    Buffer.from('a{q:"\\\xff\xfey";z:url(\\\xff\xfe\xfdy)}', "latin1"),
   );
   assert.doesNotMatch(tree, /ERROR|MISSING/);
   assert.equal(tree.split("issue: (syntax_issue ").length - 1, 4);
@@ -107,7 +107,7 @@ test("string and URL escapes own one undecodable byte and leave the following ba
 
 test("decode errors preserve prefixed names and an independent missing escape at EOF", () => {
   const tree = parseBytes(
-    Buffer.from("@m\xffdia #a\xff; a{x:2e\xffq\\", "latin1"),
+    Buffer.from("@m\xffdia #a\xff; a{q:2e\xffq\\", "latin1"),
   );
   assert.doesNotMatch(tree, /ERROR|MISSING/);
   assert.equal(tree.split("issue: (syntax_issue ").length - 1, 5);
@@ -126,7 +126,7 @@ test("decode errors preserve prefixed names and an independent missing escape at
 
 test("decode errors after URL whitespace keep escaped closing parentheses in the remnants and bad escapes separate", () => {
   const tree = parseBytes(
-    Buffer.from("a{\xff x:url(c \xfe\xffd\\)\\\xff\xfe);y:1}", "latin1"),
+    Buffer.from("a{\xff q:url(c \xfe\xffd\\)\\\xff\xfe);v:1}", "latin1"),
   );
   assert.doesNotMatch(tree, /ERROR|MISSING/);
   assert.equal(tree.split("issue: (syntax_issue ").length - 1, 5);
@@ -147,9 +147,9 @@ test("decode errors after URL whitespace keep escaped closing parentheses in the
 test("a declaration owns the unfinished priority after its lone curly value", () => {
   const parser = createParser();
   for (const [prefix, value, written, suffix] of [
-    ["a{x:{} ", "{}", "!", "important}"],
-    ["a{x:{p:{}; q:0} /*c*/ ", "{p:{}; q:0}", "!im", "portant}"],
-    ["a{x:{}", "{}", "!/**/IM", "PORTANT}"],
+    ["a{q:{} ", "{}", "!", "important}"],
+    ["a{q:{p:{}; q:0} /*c*/ ", "{p:{}; q:0}", "!im", "portant}"],
+    ["a{q:{}", "{}", "!/**/IM", "PORTANT}"],
     ["a{unicode-range:{U+2} ", "{U+2}", "!\\69m", "portant}"],
     ["a{unicode-range:{} ", "{}", "!im\\7", "0ortant}"],
   ]) {
@@ -186,13 +186,13 @@ test("a declaration owns the unfinished priority after its lone curly value", ()
 test("only a completable priority after a lone curly value changes EOF recovery", () => {
   const parser = createParser();
   for (const source of [
-    "a{x:{} !ix",
-    "a{x:{} !im ",
-    "a{x:{} !im;",
-    "a{x:{} !im}",
-    "a{x:{} !im/**/",
+    "a{q:{} !ix",
+    "a{q:{} !im ",
+    "a{q:{} !im;",
+    "a{q:{} !im}",
+    "a{q:{} !im/**/",
     "a{unicode-range:{} !i\\0fff",
-    "a{x:q{} !im",
+    "a{q:q{} !im",
   ]) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -200,7 +200,7 @@ test("only a completable priority after a lone curly value changes EOF recovery"
     assert.deepEqual(root.descendantsOfType("incomplete_priority"), [], source);
   }
   for (const [source, value] of [
-    ["a{x:red !im", "red !im"],
+    ["a{q:red !im", "red !im"],
     ["a{unicode-range:U+1 !im", "U+1 !im"],
     ["a{--x:{} !im", "{} !im"],
   ]) {
@@ -598,6 +598,899 @@ function issueRanges(node, offset = 0) {
     ]);
 }
 
+test("custom function signatures separate arguments, defaults and return types from calls", () => {
+  const source =
+    "@function --mix(--a <length>:f(1,2), --b type(<color> | auto)) returns <length>{result:var(--a)}a{x:--mix(1px)}";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const prelude = root.firstNamedChild?.childForFieldName("prelude");
+  const signature = prelude?.childForFieldName("signature");
+  assert.equal(signature?.type, "function");
+  assert.deepEqual(
+    signature
+      ?.childrenForFieldName("parameter")
+      .map((p) => [
+        p.childForFieldName("name")?.text,
+        p.childForFieldName("type")?.text,
+        p.childForFieldName("default")?.text,
+      ]),
+    [
+      ["--a", "<length>", "f(1,2)"],
+      ["--b", "type(<color> | auto)", undefined],
+    ],
+  );
+  assert.equal(prelude?.childForFieldName("returns")?.text, "<length>");
+  assert.equal(root.descendantsOfType("function").at(-1)?.text, "--mix(1px)");
+  assert.equal(root.descendantsOfType("function_parameter").length, 2);
+});
+
+test("quoted syntax shares components and escape ranges between registrations and attr", () => {
+  const type = "\\3c l\\65 ngth\\3e \\23  \\7c  auto";
+  for (const { language, source } of [
+    {
+      language: css,
+      source: `@property --x{syntax:"${type}";inherits:false;initial-value:red}a{--x:bad}`,
+    },
+    { language: css, source: `a{x:attr(foo '${type}')}` },
+    { language: inline_css, source: `x:attr(foo '${type}')` },
+  ]) {
+    const root = createParser(language).parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), [], source);
+    const [string] = root.descendantsOfType("string");
+    const definition = string.childForFieldName("definition");
+    assert.equal(definition?.type, "syntax_definition");
+    assert.equal(definition?.childForFieldName("operator")?.text, "\\7c ");
+    const [data, literal] = string.descendantsOfType("syntax_component");
+    assert.equal(data.childForFieldName("name")?.text, "l\\65 ngth");
+    assert.equal(data.childForFieldName("multiplier")?.text, "\\23 ");
+    assert.equal(literal.childForFieldName("keyword")?.text, "auto");
+    assert.deepEqual(
+      string.descendantsOfType("escape").map((n) => n.text),
+      ["\\3c ", "\\65 ", "\\3e ", "\\23 ", "\\7c "],
+    );
+  }
+});
+
+test("invalid registration descriptors and malformed parameters keep the next declaration", () => {
+  for (const [source, ranges] of Object.entries({
+    '@property x{syntax:"<bogus>";inherits:yes}': [
+      ["at_rule_prelude", "invalid_prelude_component", 10, 11],
+      ["syntax_definition", "invalid_value_component", 20, 27],
+      ["declaration_value", "invalid_value_component", 38, 41],
+    ],
+    "@function --f(bad, --x:) returns {}": [
+      ["function_parameter", "invalid_value_component", 14, 17],
+      ["function_parameter", "missing_value_component", 23, 23],
+      ["at_rule_prelude", "missing_prelude_component", 33, 33],
+    ],
+    '@property --x{syntax:"<length> |"}': [
+      ["syntax_definition", "missing_value_component", 32, 32],
+    ],
+  })) {
+    const root = createParser().parse(`${source}a{z:1}`).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), ranges, source);
+    assert.equal(root.descendantsOfType("declaration").at(-1)?.text, "z:1");
+  }
+});
+
+test("linked parameters keep the key, a nested comma, and an omitted value", () => {
+  for (const language of [css, inline_css]) {
+    const body =
+      "link-parameters:param(--x,f(a,b)),param(--y,);link-parameters:param(wrong,1);z:1";
+    const root = createParser(language).parse(
+      language === css ? `a{${body}}` : body,
+    ).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(
+      root
+        .descendantsOfType("function")
+        .filter((n) => n.childForFieldName("reference"))
+        .map((n) => [
+          n.childForFieldName("reference")?.text,
+          n.childForFieldName("value")?.text,
+        ]),
+      [
+        ["--x", "f(a,b)"],
+        ["--y", undefined],
+      ],
+    );
+    assert.deepEqual(
+      root.descendantsOfType("invalid_variable_reference").map((n) => n.text),
+      ["wrong"],
+    );
+  }
+});
+
+test("keyframe lists retain timeline offsets and recover before the next block", () => {
+  const parser = createParser();
+  const root = parser.parse(
+    '@KEYFRAMES "none" {from,20%,entry-crossing 50%,to{width:1px}middle{left:0}}',
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType("keyframe_selector")
+      .map((item) =>
+        ["keyword", "range", "offset"].map(
+          (field) => item.childForFieldName(field)?.text,
+        ),
+      ),
+    [
+      ["from", undefined, undefined],
+      [undefined, undefined, "20%"],
+      [undefined, "entry-crossing", "50%"],
+      ["to", undefined, undefined],
+    ],
+  );
+  assert.equal(root.descendantsOfType("selector_list").length, 0);
+  assert.deepEqual(
+    root.descendantsOfType("invalid_keyframe_selector").map((n) => n.text),
+    ["middle"],
+  );
+  assert.deepEqual(
+    issueRanges(
+      parser.parse("@keyframes a{from,{}middle{}to{width:red}}").rootNode,
+    ),
+    [
+      ["keyframe_selector_list", "missing_keyframe_selector", 18, 18],
+      ["keyframe_selector_list", "invalid_keyframe_selector", 20, 26],
+      ["declaration_value", "invalid_value_component", 37, 40],
+    ],
+  );
+});
+
+test("font names, index counts and unicode ranges follow their owning rule", () => {
+  const root = createParser().parse(
+    "@font-face{font-family:A;unicode-range:U+00AB;src:url(x)}" +
+      '@font-feature-values Fancy Face,"Two"{@styleset{alt:1 2 3}@swash{pretty:1 2} @character-variant{more:1 2 3}}' +
+      "@font-palette-values --brand{font-family:A;base-palette:light} @color-profile device-cmyk{src:url(x)}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root.descendantsOfType("family_name").map((n) => n.text),
+    ["Fancy Face", '"Two"'],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("unicode_range").map((n) => n.text),
+    ["U+00AB"],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("syntax_issue").map((n) => n.text),
+    ["2", "3"],
+  );
+  assert.deepEqual(
+    root
+      .descendantsOfType("at_rule_prelude")
+      .slice(-2)
+      .map((n) => n.childForFieldName("name")?.text),
+    ["--brand", "device-cmyk"],
+  );
+});
+
+test("page selectors, margin rules and counter style names have distinct owners", () => {
+  const root = createParser().parse(
+    '@counter-style decimal{} @counter-style alpha{system:cyclic;symbols:"A"} @page report:first,:nth(2n+1 of A){@top-left{content:"T"}size:A4}@top-left{}',
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root.descendantsOfType("page_selector").map((n) => n.text),
+    ["report:first", ":nth(2n+1 of A)"],
+  );
+  assert.equal(root.descendantsOfType("an_plus_b")[0].text, "2n+1");
+  assert.deepEqual(
+    root
+      .descendantsOfType("declaration")
+      .slice(-2)
+      .map((n) => n.parent?.parent?.childForFieldName("name")?.text),
+    ["@top-left", "@page"],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("syntax_issue").map((n) => n.text),
+    ["decimal", "@top-left{}"],
+  );
+});
+
+test("view transition descriptors and position-try declarations retain forbidden components", () => {
+  const parser = createParser();
+  const root = parser.parse(
+    "@view-transition bad{navigation:stay;types:none x}",
+  ).rootNode;
+  assert.deepEqual(issueRanges(root), [
+    ["at_rule", "unexpected_rule_prelude", 17, 20],
+    ["declaration_value", "invalid_value_component", 32, 36],
+    ["declaration_value", "invalid_value_component", 48, 49],
+  ]);
+  const blocks = parser.parse(
+    "@position-try --p{width:var(--x);position-area:left;top:0!important;color:red}@keyframes f{to{opacity:1!important;animation-name:f;animation-timing-function:ease}}",
+  ).rootNode;
+  assert.equal(blocks.hasError, false);
+  assert.deepEqual(
+    blocks.descendantsOfType("disallowed_declaration").map((n) => n.text),
+    ["top:0!important", "color:red", "opacity:1!important", "animation-name:f"],
+  );
+});
+
+function checkValues(valid, invalid) {
+  for (const language of [css, inline_css]) {
+    const parser = createParser(language);
+    const prefix = language === css ? "x{" : "";
+    for (const [input, problem, owner = "declaration_value", before] of [
+      ...valid.map((input) => [input]),
+      ...invalid,
+    ]) {
+      const source = `${prefix + input};z:0${language === css ? "}" : ""}`;
+      const root = parser.parse(source).rootNode;
+      assert.equal(root.hasError, false, source);
+      const expected = [];
+      if (problem !== undefined) {
+        const at = before
+          ? input.lastIndexOf(before)
+          : input.lastIndexOf(problem);
+        assert.notEqual(at, -1, source);
+        expected.push([
+          owner,
+          problem ? "invalid_value_component" : "missing_value_component",
+          at,
+          at + problem.length,
+        ]);
+      }
+      assert.deepEqual(issueRanges(root, prefix.length), expected, source);
+      assert.equal(
+        root.descendantsOfType("declaration").at(-1)?.text,
+        "z:0",
+        source,
+      );
+    }
+  }
+}
+
+test("colors, stops, layers, borders and paint keep their own separators", () => {
+  checkValues(
+    [
+      "color:rgb(1 2 3 / 50%)",
+      "color:rgba(10%,0%,20%,.5)",
+      "color:rgb(from red calc(r + 1) g b)",
+      "color:color-mix(in oklab, red 25%, blue)",
+      "color:light-dark(#abc,oklch(40% 0.1 30deg))",
+      "c\\6flor:RgB(1/**/ 2 3) !important",
+      "color:rgb(1 var(--channels))",
+      "--c:rgb(1 2)",
+      "future:rgb(1 2)",
+      "color-scheme:dark light",
+      "dynamic-range-limit:dynamic-range-limit-mix(standard 40%, no-limit 60%)",
+      "background:linear-gradient(red 0%,50%,blue) left top / 10px auto no-repeat,red",
+      "background-image:image-set(url(x) 2x, 'x' type('image/png') 1x),paint(dots,red)",
+      "background-image:url('x' param(--x, #abc))",
+      "image-animation:paused",
+      "border:solid 1px rgb(1 2 3)",
+      "border-radius:1px 2px / 3px",
+      "corner-shape:squircle",
+      "row-rule:dashed red",
+      "background-blend-mode:multiply,screen",
+      "mask:url(x) center / cover alpha",
+      "filter:blur(2px) contrast(80%)",
+      "backdrop-filter:drop-shadow(1px 2px red)",
+      "stroke:url(x) red",
+    ],
+    [
+      ["color:rgb(1 2)", "", "function", ")"],
+      ["color:rgb(1 2 3 /)", "", "function", ")"],
+      ["color:#12345", "#12345"],
+      ["color:red blue", "blue"],
+      ["color:", ""],
+      ["background-image:linear-gradient(red,)", "", "function", ")"],
+      ["border:solid dashed", "dashed"],
+      ["border-radius:1px/", ""],
+      ["filter:blur(3s)", "3s", "function"],
+      ["stroke-width:2s", "2s"],
+    ],
+  );
+});
+
+test("typography, generated content, speech and fragmentation share the declaration grammar", () => {
+  checkValues(
+    [
+      "font:italic bold 12px/1.4 A B, serif",
+      "font-size-adjust:cap-height .5",
+      "font-family:'Fira Sans',sans-serif",
+      "writing-mode:vertical-rl",
+      "ruby-position:alternate over",
+      "white-space:preserve nowrap",
+      "text-decoration:red underline 1px wavy",
+      "content:counter(n) / 'n'",
+      "content:element(book,first)",
+      "list-style:inside square url(x)",
+      "voice-pitch:high +2st",
+      "voice-volume:soft -3dB",
+      "voice-range:absolute 1kHz",
+      "float-reference:page",
+      "break-before:recto",
+      "page:chapter",
+    ],
+    [
+      ["font-family:A,", ""],
+      ["direction:up", "up"],
+      ["letter-spacing:1s", "1s"],
+      ["content:counter(2)", "2", "function"],
+      ["voice-duration:2px", "2px"],
+      ["break-inside:page", "page"],
+    ],
+  );
+});
+
+test("font, profile, counter and page descriptors only apply in their owning rules", () => {
+  const source =
+    "@font-face{src:url(x) format('woff2') tech(variations),local(A B);font-weight:100 700;unicode-range:U+0010}" +
+    "@font-palette-values --p{override-colors:1 red,2 blue}@color-profile --p{src:local(A)}" +
+    "@counter-style c{system:fixed 3;symbols:'A' 'B';range:1 2;pad:3 '0'}" +
+    "@page{size:A4 landscape;@top-left{content:counter(page)}}@page{size:3s}" +
+    "p::highlight(mark){src:local(1);size:3s}p::highlight(a b){}";
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType("syntax_issue")
+      .map((n) => [n.firstNamedChild?.firstNamedChild?.type, n.text]),
+    [
+      ["invalid_value_component", "local(A)"],
+      ["invalid_value_component", "3s"],
+      ["invalid_pseudo_argument", "a b"],
+    ],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("unicode_range").map((n) => n.text),
+    ["U+0010"],
+  );
+});
+
+test("component fields keep inner commas apart from list punctuation", () => {
+  for (const language of [css, inline_css]) {
+    const input =
+      "background-image:linear-gradient(rgb(1 2 3 / 50%),red),url(x)";
+    const root = createParser(language).parse(
+      language === css ? `a{${input}}` : input,
+    ).rootNode;
+    const value = root.descendantsOfType("declaration_value")[0];
+    const [gradient, rgb] = value.descendantsOfType("function");
+    assert.equal(value.children.filter((n) => n.type === ",").length, 1);
+    assert.deepEqual(
+      gradient.childrenForFieldName("argument").map((n) => n.text),
+      ["rgb(1 2 3 / 50%)", "red"],
+    );
+    assert.deepEqual(
+      rgb.childrenForFieldName("argument").map((n) => n.text),
+      ["1", "2", "3", "50%"],
+    );
+    assert.equal(rgb.childForFieldName("operator")?.text, "/");
+  }
+});
+
+test("box, alignment and layout grammars share lengths without sharing permitted keywords", () => {
+  checkValues(
+    [
+      "display:inline grid",
+      "display:flow-root list-item",
+      "display:inline layout(notes)",
+      "display:grid-lanes",
+      "reading-flow:grid-rows",
+      "margin:0 auto 1rem -2px",
+      "padding-inline:2em 10%",
+      "min-block-size:fit-content(3ch)",
+      "aspect-ratio:auto 16/9",
+      "width:calc-size(auto, size + 1rem)",
+      "height:calc-size(1em + 2px, size * 2)",
+      "align-self:safe center",
+      "position:sticky",
+      "overlay:auto",
+      "top:anchor(--card left,10%)",
+      "height:anchor-size(--card block,1em)",
+      "position-try:most-width --other flip-block, bottom",
+      "spatial:portal",
+      "z-align-items:safe front",
+      "flex:1 0 auto",
+      "grid-template-rows:subgrid [b] repeat(2,[a])",
+      "grid-column:span 2 / line-name",
+      "item-flow:column dense",
+      "columns:12em 2",
+      "border-spacing:1px 2px",
+      "line-grid:create",
+      "line-height-step:2em",
+      "text-box:trim-both cap alphabetic",
+      "vertical-align:middle",
+      "flow-into:story content",
+      "wrap-flow:both",
+      "shape-outside:circle(20% at 50% 50%) margin-box",
+      "display:var(--unknown) flex",
+    ],
+    [
+      ["display:grid flex", "flex"],
+      ["padding-inline:1px auto", "auto"],
+      ["margin:1px 2px 3px 4px 5px", "5px"],
+      ["height:fit-content(1s)", "1s", "function"],
+      ["gap:2rem 1s", "1s"],
+      ["position-area:top bottom", "bottom"],
+      ["anchor-name:card", "card"],
+      ["grid-template-columns:[a 1] 2fr", "1", "simple_block"],
+      ["grid-template-columns:repeat(2,minmax(1fr,10px))", "1fr", "function"],
+      ["grid-row:1 /", ""],
+      ["column-count:2.5", "2.5"],
+      ["table-layout:grid", "grid"],
+      ["line-height-step:20%", "20%"],
+      ["shape-outside:circle(1s)", "1s", "function"],
+    ],
+  );
+});
+
+test("grid lines have names and nested track functions keep argument ranges", () => {
+  for (const language of [css, inline_css]) {
+    const input = "grid-template-columns:[a b] repeat(2,minmax(0,1fr)) [c]";
+    const root = createParser(language).parse(
+      language === css ? `a{${input}}` : input,
+    ).rootNode;
+    assert.equal(root.hasError, false);
+    assert.deepEqual(issueRanges(root), []);
+    assert.deepEqual(
+      root
+        .descendantsOfType("simple_block")
+        .map((block) => block.childrenForFieldName("name").map((n) => n.text)),
+      [["a", "b"], ["c"]],
+    );
+    assert.deepEqual(
+      root
+        .descendantsOfType("function")
+        .map((fn) => fn.childrenForFieldName("argument").map((n) => n.text)),
+      [
+        ["2", "minmax(0,1fr)"],
+        ["0", "1fr"],
+      ],
+    );
+  }
+});
+
+test("position try uses the shared anchor and margin value rules", () => {
+  const input =
+    "@position-try --p{position-area:left top;inset-inline-start:anchor(--x left,1px);margin:1s;align-self:safe center}";
+  const root = createParser().parse(input).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), [
+    ["declaration_value", "invalid_value_component", 88, 90],
+  ]);
+  assert.equal(
+    root.descendantsOfType("declaration").at(-1)?.text,
+    "align-self:safe center",
+  );
+});
+
+test("motion lists, animation triggers and timing functions keep inner and outer commas distinct", () => {
+  checkValues(
+    [
+      "transform:translate3d(0,1px,2rem) scale(2) rotate(90deg)",
+      "rotate:x 90deg",
+      "offset-path:ray(45deg closest-side)",
+      "will-change:transform,opacity",
+      "animation:slide 1s ease 300ms 2 alternate both paused",
+      "animation-composition:replace,add",
+      "animation-timing-function:linear(0,1),steps(4,jump-both)",
+      "transition:transform 200ms ease-out,opacity 1s allow-discrete",
+      "view-transition-name:card",
+      "view-timeline:--reveal block 20% auto",
+      "animation-timeline:scroll(root y),view(inline),pointer(self x)",
+      "animation-trigger:--name play pause",
+      "timeline-trigger:--t view() entry 0% exit 100%",
+      "event-trigger:--open click() / keypress('Escape')",
+      "timeline-trigger-range:entry 20% / auto",
+      "animation-range:entry 10% cover 30%",
+      "pointer-timeline:--p x",
+      "animation-range-center:target 50%",
+    ],
+    [
+      ["transform:rotate(1px)", "1px", "function"],
+      ["will-change:opacity,", ""],
+      ["animation-duration:3px", "3px"],
+      ["animation:2s 3s 4s", "4s"],
+      ["animation-timing-function:cubic-bezier(0,1,2)", "", "function", ")"],
+      ["transition:opacity 1s 2s 3s", "3s"],
+      ["pointer-timeline-axis:left", "left"],
+      ["animation-range:entry 10s", "10s"],
+    ],
+  );
+  for (const language of [css, inline_css]) {
+    const value = "transform:translate(1px,) rotate(90deg);z:0";
+    const source = language === css ? `a{${value}}` : value;
+    const root = createParser(language).parse(source).rootNode;
+    assert.equal(root.hasError, false);
+    const close = source.indexOf(")");
+    assert.deepEqual(issueRanges(root), [
+      ["function", "missing_value_component", close, close],
+    ]);
+    assert.deepEqual(
+      root.descendantsOfType("function").map((n) => n.text),
+      ["translate(1px,)", "rotate(90deg)"],
+    );
+    assert.equal(root.descendantsOfType("declaration").at(-1)?.text, "z:0");
+  }
+});
+
+test("overflow, scrolling, UI, SVG, MathML and pointer values use the same property rules", () => {
+  checkValues(
+    [
+      "overflow:hidden auto",
+      "line-clamp:3 'more'",
+      "continue:fragments",
+      "continue:overflow",
+      "continue:paginate",
+      "scroll-marker-group:after",
+      "overscroll-behavior:auto contain",
+      "scroll-snap-type:x mandatory",
+      "scroll-snap-align:start center",
+      "scroll-padding-inline:1px auto",
+      "scroll-start-target:auto",
+      "overflow-anchor:none",
+      "scrollbar-color:red white",
+      "cursor:url(x) 1 2, pointer",
+      "interest-delay:0s normal",
+      "slider-orientation:left-to-right",
+      "appearance:base-select",
+      "spatial-navigation-action:focus",
+      "shape-inside:display",
+      "vector-effect:non-scaling-stroke",
+      "x:10%",
+      "y:2px",
+      "rx:auto",
+      "path-length:10px",
+      "d:path('M0 1L2 3')",
+      "math-depth:add(2)",
+      "math-style:compact",
+      "touch-action:pan-x pan-y pinch-zoom",
+    ],
+    [
+      ["overflow-x:auto hidden", "hidden"],
+      ["scroll-snap-type:x both", "both"],
+      ["scrollbar-color:red", ""],
+      ["cursor:url(x),", ""],
+      ["touch-action:pan-x pan-left", "pan-left"],
+      ["math-depth:add(1.5)", "1.5", "function"],
+      ["path-length:20%", "20%"],
+      ["x:red", "red"],
+      ["y:2s", "2s"],
+    ],
+  );
+});
+
+test("view transitions, form controls, WebVTT and overlay selectors preserve their arguments", () => {
+  const root = createParser().parse(
+    ":active-view-transition-type(slide,back)::view-transition-old(card.hero){}::view-transition-new(*.alt){}" +
+      "::picker(select){}::scroll-button(up){}::cue(v[voice='A']){}::cue-region(#b){}:xr-overlay{}" +
+      "@viewport{viewport-fit:cover}@media(display-state:maximized) and (resizable:true){a{view-transition-class:hero}}" +
+      "@keyframes p{fill 20%, fit 50%{opacity:0}}@starting-style{a{transform:rotate(2px)}}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType("pseudo_element_selector")
+      .map((n) => n.childrenForFieldName("argument").map((a) => a.text)),
+    [
+      ["card", ".hero"],
+      ["*", ".alt"],
+      ["select"],
+      ["up"],
+      ["v[voice='A']"],
+      ["#b"],
+    ],
+  );
+  assert.deepEqual(
+    root
+      .descendantsOfType("media_feature")
+      .map((n) => [
+        n.childForFieldName("name")?.text,
+        n.childForFieldName("value")?.text,
+      ]),
+    [
+      ["display-state", "maximized"],
+      ["resizable", "true"],
+    ],
+  );
+  assert.deepEqual(
+    root.descendantsOfType("syntax_issue").map((i) => i.text),
+    ["2px"],
+  );
+  const broken = createParser().parse(
+    "::view-transition-old(card .x){}:active-view-transition-type(*){}::scroll-button(bad){}a{}",
+  ).rootNode;
+  assert.equal(broken.hasError, false);
+  assert.deepEqual(
+    broken.descendantsOfType("invalid_pseudo_argument").map((n) => n.text),
+    [" ", "*", "bad"],
+  );
+  assert.equal(broken.lastNamedChild?.text, "a{}");
+});
+
+test("containment, gap rules, font variants and geometry use their own lists", () => {
+  checkValues(
+    [
+      "all:revert-layer",
+      "container:card / inline-size scroll-state anchored",
+      "container-type:anchored size",
+      "contain:layout size paint",
+      "content-visibility:auto",
+      "font-variant:small-caps tabular-nums styleset(a,b)",
+      "font-synthesis:oblique-only position",
+      "ruby-merge:merge",
+      "word-break:manual",
+      "break-before:always",
+      "break-after:always",
+      "text-spacing:trim-all ideograph-alpha",
+      "text-emphasis-skip:spaces punctuation",
+      "text-decoration-skip-spaces:start end",
+      "bookmark-label:content(text)",
+      "footnote-display:compact",
+      "min-size:1px auto",
+      "frame-sizing:content-height",
+      "portal-transform:rotate(3deg) auto",
+      "environment:--x 1 x 2deg",
+      "baseline-source:first",
+      "box-snap:block-start",
+      "background-image:linear-gradient(red)",
+      "background-repeat-inline:space,repeat",
+      "corner:10px / 25% squircle",
+      "column-rule:repeat(3,1px solid red,2px dashed blue)",
+      "row-rule-color:repeat(auto,red,blue)",
+      "rule-inset:overlap-join 2px / 1rem",
+      "text-anchor:middle",
+      "stroke-dash-justify:stretch gaps",
+    ],
+    [
+      ["all:red", "red"],
+      ["container-name:not", "not"],
+      ["container-type:anchored anchored", "anchored"],
+      ["contain:size inline-size", "inline-size"],
+      ["font-variant-numeric:lining-nums oldstyle-nums", "oldstyle-nums"],
+      ["row-rule-style:1px", "1px"],
+      ["rule-inset:2px/", ""],
+      ["portal-stage:1s", "1s"],
+    ],
+  );
+  const root = createParser().parse(
+    "@font-face{font-named-instance:'Bold';superscript-size-override:90%;src:local(foo)}@color-profile --p{components:r,g,b;src:url(x)}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+});
+
+test("progress, tree counting and random functions keep their arithmetic and options", () => {
+  checkValues(
+    [
+      "opacity:progress(2,0,3)",
+      "opacity:media-progress(width,1px,2px)",
+      "opacity:container-progress(width of card,1px,2px)",
+      "width:calc(sibling-index() * 1px)",
+      "width:random(0px,10px,by 2px)",
+      "width:random(--cache per-element,0px,10px)",
+    ],
+    [
+      ["opacity:progress(1,2)", "", "function", ")"],
+      ["opacity:sibling-index(1)", "1", "function"],
+      ["width:random(0px,3px,1px)", ",1px", "function"],
+    ],
+  );
+});
+
+test("anchored conditions keep position options and relative selectors in scope", () => {
+  const root = createParser().parse(
+    "@scope (.card){@container anchored(fallback: --fly flip-inline){>a{color:rgb(1 2 3);display:inline grid;transform:translate(1px,2px) rotate(30deg);z:0}}}",
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const feature = root.descendantsOfType("anchored_feature")[0];
+  assert.equal(feature.childForFieldName("name")?.text, "fallback");
+  assert.equal(feature.childForFieldName("value")?.text, "--fly flip-inline");
+  assert.deepEqual(
+    root
+      .descendantsOfType("declaration")
+      .map((n) => n.childForFieldName("name")?.text),
+    ["color", "display", "transform", "z"],
+  );
+});
+
+test("typed values retain EOF outcomes, extra braces and substitutions in an attribute", () => {
+  const parser = createParser(inline_css);
+  for (const [input, start] of Object.entries({
+    "height:2p": 7,
+    "color:rg": 6,
+    "color:#a": 6,
+  })) {
+    const root = parser.parse(input).rootNode;
+    assert.deepEqual(issueRanges(root), [
+      ["declaration_value", "invalid_value_component", start, input.length],
+    ]);
+    assert.equal(
+      root.descendantsOfType("syntax_issue")[0].firstNamedChild?.type,
+      "incomplete_syntax",
+    );
+  }
+  const broken = parser.parse("color:rgb(1 2 3)};z:0").rootNode;
+  assert.deepEqual(issueRanges(broken), [
+    ["declaration_value", "unexpected_closing_delimiter", 16, 17],
+  ]);
+  assert.equal(broken.lastNamedChild?.text, "z:0");
+  const end = parser.parse("color:rgb(1 2").rootNode;
+  assert.deepEqual(issueRanges(end), [
+    ["function", "missing_value_component", 13, 13],
+    ["function", "missing_function_close", 13, 13],
+  ]);
+  const deferred = parser.parse("color:var(--tone, rgb(1 2));z:0").rootNode;
+  assert.deepEqual(issueRanges(deferred), []);
+  assert.equal(
+    deferred.descendantsOfType("function")[0].childForFieldName("reference")
+      ?.text,
+    "--tone",
+  );
+});
+
+test("layer segments, import conditions and namespace names keep their own fields", () => {
+  const source =
+    '@charset "utf-8"; @layer reset, theme/**/./**/ui, default; ' +
+    '@supports-condition --ok{} @i\\6d port url("a" opt f()) LaYeR(theme.ui) ' +
+    "supports((--other) and selector(svg|a:hover)) screen and (width>=1px), print; " +
+    '@import src("b") supports(color:red !important); @import url(c) layer; ' +
+    '@namespace ""; @namespace svg url("urn:x"); @layer{}';
+  const root = createParser().parse(source).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(issueRanges(root), []);
+  const [, layers, , first, second, third, empty, svg, block] =
+    root.namedChildren.map((rule) => rule.childForFieldName("prelude"));
+  assert.deepEqual(
+    layers
+      ?.childrenForFieldName("name")
+      .map((name) =>
+        name.childrenForFieldName("segment").map((segment) => segment.text),
+      ),
+    [["reset"], ["theme", "ui"], ["default"]],
+  );
+  assert.equal(layers?.descendantsOfType("comment").length, 2);
+  assert.equal(first?.childForFieldName("source")?.text, 'url("a" opt f())');
+  assert.equal(
+    first?.childForFieldName("layer")?.childForFieldName("argument")?.text,
+    "theme.ui",
+  );
+  assert.equal(
+    first?.childForFieldName("supports")?.childForFieldName("argument")?.type,
+    "supports_condition",
+  );
+  assert.deepEqual(
+    first?.descendantsOfType("complex_selector").map((n) => n.text),
+    ["svg|a:hover"],
+  );
+  assert.deepEqual(
+    first?.childForFieldName("media")?.namedChildren.map((n) => n.text),
+    ["screen and (width>=1px)", "print"],
+  );
+  assert.equal(second?.childForFieldName("source")?.text, 'src("b")');
+  const tested = second
+    ?.childForFieldName("supports")
+    ?.childForFieldName("argument");
+  assert.equal(tested?.type, "declaration");
+  assert.equal(tested?.childForFieldName("priority")?.text, "!important");
+  assert.equal(third?.childForFieldName("source")?.type, "url");
+  assert.equal(third?.childForFieldName("layer")?.type, "identifier");
+  assert.equal(empty?.childForFieldName("uri")?.text, '""');
+  assert.equal(svg?.childForFieldName("prefix")?.text, "svg");
+  assert.equal(
+    svg?.childForFieldName("uri")?.childForFieldName("argument")?.text,
+    '"urn:x"',
+  );
+  assert.equal(block, null);
+});
+
+test("misplaced imports and namespaces keep entire rules and parsed preludes", () => {
+  const parser = createParser();
+  const imported = '@import "x" layer(ui);';
+  const namespace = "@namespace svg url(y);";
+  for (const [source, expected] of Object.entries({
+    '@layer a; @layer b; <!-- @import "x"; --> @namespace "";': [],
+    '@import "x"; @supports-condition --p{} @namespace "";': [],
+    [`@layer a{}${imported}${namespace}`]: [imported, namespace],
+    [`@import "a";@layer b;${imported}${namespace}`]: [imported, namespace],
+    [`@namespace "";@layer b;${namespace}`]: [namespace],
+    [`@namespace "";${imported}${namespace}`]: [imported],
+    [`@supports-condition --p{} @else{}${imported}`]: [imported],
+    [`p{}${imported}`]: [imported],
+    [`@media print{${namespace}${imported}}`]: [namespace, imported],
+    [`p{${imported}color:red}`]: [imported],
+    [`@function --f(){${namespace}result:0}`]: [namespace],
+  })) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const issues = root.descendantsOfType("syntax_issue");
+    assert.deepEqual(
+      issues.map((node) => node.text),
+      expected,
+      source,
+    );
+    for (const issue of issues) {
+      const reason = issue.firstNamedChild?.firstNamedChild;
+      assert.equal(issue.firstNamedChild?.type, "invalid_syntax");
+      assert.equal(reason?.type, "disallowed_rule");
+      const rule = reason?.firstNamedChild;
+      assert.equal(rule?.type, "at_rule");
+      assert.equal(rule?.text, issue.text);
+      const field = issue.text === imported ? "layer" : "uri";
+      assert.equal(
+        rule?.childForFieldName("prelude")?.childForFieldName(field)?.text,
+        field === "layer" ? "layer(ui)" : "url(y)",
+      );
+    }
+  }
+});
+
+test("layer, import and namespace failures keep local ranges and the next style rule", () => {
+  const parser = createParser();
+  for (const [source, expected] of Object.entries({
+    "@layer;": [["at_rule", "missing_rule_prelude", 6, 6]],
+    "@layer a, b.c{}": [
+      ["at_rule_prelude", "invalid_prelude_component", 8, 13],
+    ],
+    "@layer a . b;": [
+      ["layer_name", "unexpected_layer_whitespace", 8, 9],
+      ["layer_name", "unexpected_layer_whitespace", 10, 11],
+    ],
+    "@layer .a..b.;": [
+      ["layer_name", "missing_prelude_component", 7, 7],
+      ["layer_name", "missing_prelude_component", 10, 10],
+      ["layer_name", "missing_prelude_component", 13, 13],
+    ],
+    "@layer a,,b;": [["at_rule_prelude", "missing_prelude_component", 9, 9]],
+    "@layer x.INITIAL;": [["layer_name", "invalid_prelude_component", 9, 16]],
+    "@layer a.2;": [["at_rule_prelude", "invalid_prelude_component", 8, 10]],
+    "@import x;": [["at_rule_prelude", "invalid_prelude_component", 8, 9]],
+    "@import 'x' layer();": [["function", "missing_value_component", 18, 18]],
+    "@import 'x' layer((x));": [
+      ["function", "invalid_value_component", 18, 21],
+    ],
+    "@import 'x' layer(a,b);": [
+      ["function", "invalid_value_component", 19, 21],
+    ],
+    "@import 'x' layer layer(z);": [
+      ["at_rule_prelude", "invalid_prelude_component", 18, 26],
+    ],
+    "@import 'x' supports(x:y) layer(z);": [
+      ["at_rule_prelude", "invalid_prelude_component", 26, 34],
+    ],
+    "@import 'x' supports(x:y) supports(a:b);": [
+      ["at_rule_prelude", "invalid_prelude_component", 26, 39],
+    ],
+    "@import 'x' print layer(z);": [
+      ["media_query", "invalid_prelude_component", 18, 26],
+    ],
+    "@import 'x' supports((a:b) bad());": [
+      ["function", "invalid_value_component", 27, 32],
+    ],
+    "@import src(wrong);": [["function", "invalid_value_component", 12, 17]],
+    "@import url('x' 1);": [["function", "invalid_value_component", 16, 17]],
+    "@import 'x'{}": [["at_rule", "unexpected_rule_block", 11, 13]],
+    "@namespace svg;": [
+      ["at_rule_prelude", "missing_prelude_component", 14, 14],
+    ],
+    "@namespace src('x');": [
+      ["at_rule_prelude", "invalid_prelude_component", 11, 19],
+    ],
+    "@namespace url('x' extra);": [
+      ["function", "invalid_value_component", 19, 24],
+    ],
+    "@namespace 'x' 'y';": [
+      ["at_rule_prelude", "invalid_prelude_component", 15, 18],
+    ],
+  })) {
+    const root = parser.parse(`${source}q{}`).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(issueRanges(root), expected, source);
+    assert.equal(root.lastNamedChild?.text, "q{}", source);
+  }
+});
+
 test("if keeps every branch, including an empty fallback and the condition after it", () => {
   const condition =
     "(media(print) or supports(selector(a b:hover))) and style(--x:on)";
@@ -667,7 +1560,7 @@ test("if tests and branch values share the enclosing unicode-range boundary with
     const parser = createParser(language);
     for (const property of ["unicode-range", "x"]) {
       const declaration = `${property}:${value} !important`;
-      const input = `${declaration};y:U+5`;
+      const input = `${declaration};v:U+5`;
       const root = parser.parse(
         language === css ? `a{${input}}` : input,
       ).rootNode;
@@ -680,7 +1573,7 @@ test("if tests and branch values share the enclosing unicode-range boundary with
       );
       assert.deepEqual(
         root.descendantsOfType("declaration").map((n) => n.text),
-        [declaration, "y:U+5"],
+        [declaration, "v:U+5"],
         input,
       );
       assert.equal(root.descendantsOfType("important")[0]?.text, "!important");
@@ -721,6 +1614,12 @@ test("if issues stay on the failing branch, test or separator in both languages"
         "invalid_value_component",
         23,
         36,
+      ],
+      "if(supports((a:b) bad()):x;else:y)": [
+        "function",
+        "invalid_value_component",
+        18,
+        23,
       ],
       "if(supports(x:):x;else:y)": [
         "declaration",
@@ -1084,7 +1983,7 @@ test("only consecutive conditional rules admit else and preserve the surrounding
   for (const input of [
     "@media print{} /*a*/ @else{} @else media(color){}",
     "@scope{@supports (x:y){} @else{>a{}}}",
-    "a{@container layout{}@else{x:y}}",
+    "a{@container layout{}@else{q:y}}",
     "@function --f(){@when media(color){}@else{result:2}}",
     "@supports-condition --p{color:red} @else{}",
   ]) {
@@ -1103,8 +2002,8 @@ test("only consecutive conditional rules admit else and preserve the surrounding
     "@media print{} x{} @else {b{}}": [
       ["stylesheet", "disallowed_rule", 19, 30],
     ],
-    "a{@media{};@else{x:y}}": [["block", "disallowed_rule", 11, 21]],
-    "a{@media{}x:y;@else{z:0}}": [["block", "disallowed_rule", 14, 24]],
+    "a{@media{};@else{q:y}}": [["block", "disallowed_rule", 11, 21]],
+    "a{@media{}q:y;@else{z:0}}": [["block", "disallowed_rule", 14, 24]],
     "@when media(x); @else{}": [
       ["at_rule", "missing_rule_block", 14, 14],
       ["stylesheet", "disallowed_rule", 16, 23],
@@ -2026,7 +2925,7 @@ test("CDO and CDC retain their full spelling in stylesheet trivia and selector i
 
 test("dimensions stop the number before the unit and escapes retain the consumed terminator", () => {
   const root = createParser().parse(
-    "a{x:-.5e+2p\\000078\r\ny 1e+ 2E2% 3\\%}",
+    "a{q:-.5e+2p\\000078\r\ny 1e+ 2E2% 3\\%}",
   ).rootNode;
   const [value] = root.descendantsOfType("declaration_value");
   assert.deepEqual(
@@ -3118,7 +4017,7 @@ test("inline_css keeps an at-rule whose name starts with a damaged byte", () => 
 test("inline_css preserves supplementary and isolated surrogates across UTF-16 chunks", () => {
   const parser = createParser(inline_css);
   for (const bufferSize of [2, 3, 4]) {
-    const root = parser.parse("x:😀\ud800", null, { bufferSize }).rootNode;
+    const root = parser.parse("q:😀\ud800", null, { bufferSize }).rootNode;
     assert.deepEqual(root.descendantsOfType("syntax_issue"), []);
     assert.deepEqual(
       root

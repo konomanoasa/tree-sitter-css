@@ -39,6 +39,336 @@ const pseudoUrlReasons = [
 ];
 
 for (const { name, language = css, initial, edits } of [
+  {
+    name: "scoped anchored queries retain relative selectors and later declarations through edits",
+    initial:
+      "@scope (.card){@container anchored(fallback: --fly flip-inline){>a{color:rgb(1 2 3);display:inline grid;transform:translate(1px,2px) rotate(30deg);z:0}}}",
+    edits: [
+      {
+        startIndex: 80,
+        remove: " 3",
+        insert: "",
+        reasons: ["missing_value_component"],
+      },
+      { startIndex: 80, remove: "", insert: " 3", reasons: [] },
+      {
+        startIndex: 128,
+        remove: "2px",
+        insert: "2s",
+        reasons: ["invalid_value_component"],
+      },
+      { startIndex: 128, remove: "2s", insert: "2px", reasons: [] },
+    ],
+  },
+  {
+    name: "an attribute switches from generic to typed color syntax and back without sharing previous state",
+    language: inline_css,
+    initial: "other:rgb(1 2);display:inline grid;z:0",
+    edits: [
+      {
+        startIndex: 0,
+        remove: "other",
+        insert: "color",
+        reasons: ["missing_value_component"],
+      },
+      { startIndex: 13, remove: "", insert: " 3", reasons: [] },
+      { startIndex: 0, remove: "color", insert: "other", reasons: [] },
+      { startIndex: 13, remove: " 3", insert: "", reasons: [] },
+    ],
+  },
+  ...[css, inline_css].map((language) => {
+    const input = "transform:translate(1px,2px) rotate(90deg);z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("2px");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs the second translate argument without losing rotate`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "2px",
+          insert: "",
+          reasons: ["missing_value_component"],
+        },
+        { startIndex, remove: "", insert: "2px", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "animation:slide 200ms ease;z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("200ms");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs the duration of an animation`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "200ms",
+          insert: "2px",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex, remove: "2px", insert: "200ms", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "cursor:url(x), pointer;z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("pointer");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs a cursor fallback`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "pointer",
+          insert: "",
+          reasons: ["missing_value_component"],
+        },
+        { startIndex, remove: "", insert: "pointer", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "grid-template-columns:[a] repeat(2,minmax(0,1fr)) [b];z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("1fr");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs a missing maximum in a repeated track`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "1fr",
+          insert: "",
+          reasons: ["missing_value_component"],
+        },
+        { startIndex, remove: "", insert: "1fr", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "display:inline grid;z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("inline");
+    return {
+      name: `${language === css ? "css" : "inline_css"} replaces the inner display keyword`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "inline",
+          insert: "flex",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex, remove: "flex", insert: "inline", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "height:anchor-size(--a width,2px);z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("width");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs the axis in anchor-size`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "width",
+          insert: "inline-size",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex, remove: "inline-size", insert: "width", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "background:linear-gradient(rgb(1 2 3),red);z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf(" 3");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs RGB components between color stops`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: " 3",
+          insert: "",
+          reasons: ["missing_value_component"],
+        },
+        { startIndex, remove: "", insert: " 3", reasons: [] },
+      ],
+    };
+  }),
+  ...[css, inline_css].map((language) => {
+    const input = "font:14px/1.5 serif;z:0";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("1.5");
+    return {
+      name: `${language === css ? "css" : "inline_css"} repairs the unit after font size`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "1.5",
+          insert: "1s",
+          reasons: ["invalid_value_component"],
+        },
+        { startIndex, remove: "1s", insert: "1.5", reasons: [] },
+      ],
+    };
+  }),
+  {
+    name: "keyframe edits replace a range endpoint and repair a missing offset",
+    initial: "@keyframes k{from,entry 50%{opacity:0}to{opacity:1}}",
+    edits: [
+      {
+        startIndex: 13,
+        remove: "from",
+        insert: "nope",
+        reasons: ["invalid_keyframe_selector"],
+      },
+      { startIndex: 13, remove: "nope", insert: "from", reasons: [] },
+      {
+        startIndex: 24,
+        remove: "50%",
+        insert: "",
+        reasons: ["missing_keyframe_selector"],
+      },
+      { startIndex: 24, remove: "", insert: "50%", reasons: [] },
+    ],
+  },
+  {
+    name: "changing a feature block switches between one and many feature indices",
+    initial: "@font-feature-values A{@swash{v:1 2}}",
+    edits: [
+      { startIndex: 24, remove: "swash", insert: "styleset", reasons: [] },
+      {
+        startIndex: 24,
+        remove: "styleset",
+        insert: "swash",
+        reasons: ["invalid_value_component"],
+      },
+    ],
+  },
+  {
+    name: "changing escaped type text reclassifies a registration without changing later custom declarations",
+    initial: '@property --x{syntax:"<l\\65 ngth>+"}a{--x:red}',
+    edits: [
+      {
+        startIndex: 26,
+        remove: "5",
+        insert: "6",
+        reasons: [
+          "invalid_value_component",
+          "invalid_value_component",
+          "invalid_value_component",
+        ],
+      },
+      { startIndex: 26, remove: "6", insert: "5", reasons: [] },
+    ],
+  },
+  {
+    name: "deleting a signature colon and restoring it preserves subsequent parameters",
+    initial: "@function --f(--x:2px,--y){result:var(--x)}",
+    edits: [
+      {
+        startIndex: 17,
+        remove: ":",
+        insert: " ",
+        reasons: ["invalid_value_component"],
+      },
+      { startIndex: 17, remove: " ", insert: ":", reasons: [] },
+    ],
+  },
+  {
+    name: "turning a leading layer statement into a block changes the placement of later imports and namespaces",
+    initial: '@layer reset; @import "x"; @namespace url(y);p{}',
+    edits: [
+      {
+        startIndex: 12,
+        remove: ";",
+        insert: "{}",
+        reasons: ["disallowed_rule", "disallowed_rule"],
+        rules: ["p{}"],
+      },
+      {
+        startIndex: 12,
+        remove: "{}",
+        insert: ";",
+        reasons: [],
+        rules: ["p{}"],
+      },
+      {
+        startIndex: 27,
+        remove: "",
+        insert: "@layer x;",
+        reasons: ["disallowed_rule"],
+      },
+      { startIndex: 27, remove: "@layer x;", insert: "", reasons: [] },
+    ],
+  },
+  {
+    name: "the token after layer whitespace decides whether it separates segments or ends the name",
+    initial: "@layer a /**/ ;",
+    edits: [
+      {
+        startIndex: 14,
+        remove: "",
+        insert: ".b",
+        reasons: ["unexpected_layer_whitespace", "unexpected_layer_whitespace"],
+      },
+      {
+        startIndex: 15,
+        remove: "b",
+        insert: "2",
+        reasons: ["invalid_prelude_component"],
+      },
+      {
+        startIndex: 15,
+        remove: "2",
+        insert: "",
+        reasons: [
+          "unexpected_layer_whitespace",
+          "unexpected_layer_whitespace",
+          "missing_prelude_component",
+        ],
+      },
+      { startIndex: 14, remove: ".", insert: "", reasons: [] },
+    ],
+  },
+  {
+    name: "import modifier edits preserve media queries and the following namespace",
+    initial: '@import "x" layer(a.b) supports(x:y) screen;@namespace svg "y";',
+    edits: [
+      {
+        startIndex: 20,
+        remove: "b",
+        insert: "",
+        reasons: ["missing_prelude_component"],
+      },
+      { startIndex: 20, remove: "", insert: "b", reasons: [] },
+      { startIndex: 32, remove: "x:y", insert: "(x:y) and (z:w)", reasons: [] },
+      { startIndex: 32, remove: "(x:y) and (z:w)", insert: "x:y", reasons: [] },
+      {
+        startIndex: 37,
+        remove: "",
+        insert: "layer ",
+        reasons: ["invalid_prelude_component"],
+      },
+      { startIndex: 37, remove: "layer ", insert: "", reasons: [] },
+    ],
+  },
   ...[css, inline_css].map((language) => {
     const input =
       "unicode-range:if(media(print) and supports(selector(a b)):U+1;else:U+2);y:0";
@@ -207,7 +537,7 @@ for (const { name, language = css, initial, edits } of [
     return {
       name: `${language === css ? "css" : "inline_css"} edits a type multiplier and changes the attribute function name`,
       language,
-      initial: `${language === css ? "a{" : ""}x:attr(a <length>#);z:1${language === css ? "}" : ""}`,
+      initial: `${language === css ? "a{" : ""}q:attr(a <length>#);z:1${language === css ? "}" : ""}`,
       edits: [
         {
           startIndex: startIndex + 17,
@@ -390,7 +720,7 @@ for (const { name, language = css, initial, edits } of [
   {
     name: "inline_css recovers following declarations after closing a string and a comment",
     language: inline_css,
-    initial: 'x:"a";y:0',
+    initial: 'q:"a";v:0',
     edits: [
       {
         startIndex: 4,
@@ -425,7 +755,7 @@ for (const { name, language = css, initial, edits } of [
   {
     name: "inline_css keeps a block value while a comment after its priority is unfinished",
     language: inline_css,
-    initial: "x:{}!important",
+    initial: "q:{}!important",
     edits: [
       {
         startIndex: 14,
@@ -813,7 +1143,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "editing an exponent switches between a number and a dimension",
-    initial: "a{x:-1e+2px}",
+    initial: "a{q:-1e+2px}",
     edits: [
       { startIndex: 8, remove: "2", insert: "", reasons: [] },
       { startIndex: 8, remove: "", insert: "2", reasons: [] },
@@ -872,7 +1202,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "renaming var and editing its first argument reclassifies the reference",
-    initial: "a{x:var(--gap, --other)}",
+    initial: "a{q:var(--gap, --other)}",
     edits: [
       {
         startIndex: 4,
@@ -913,7 +1243,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "joining a function name to its parenthesis and replacing its unit revise token boundaries",
-    initial: "a{x:calc (10px)}",
+    initial: "a{q:calc (10px)}",
     edits: [
       { startIndex: 8, remove: " ", insert: "", reasons: [] },
       { startIndex: 11, remove: "px", insert: "%", reasons: [] },
@@ -923,21 +1253,21 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "quoting a URL after a pseudo colon turns its selector issue into a function",
-    initial: 'a{x:url("q"){}y:1}',
+    initial: 'a{q:url("q"){}v:1}',
     edits: [
       {
         startIndex: 8,
         remove: '"q"',
         insert: "q",
         reasons: ["missing_identifier", "invalid_selector_token"],
-        rules: ["a{x:url(q){}y:1}", "x:url(q){}"],
+        rules: ["a{q:url(q){}v:1}", "q:url(q){}"],
       },
       {
         startIndex: 8,
         remove: "q",
         insert: '"q"',
         reasons: [],
-        rules: ['a{x:url("q"){}y:1}', 'x:url("q"){}'],
+        rules: ['a{q:url("q"){}v:1}', 'q:url("q"){}'],
       },
     ],
   },
@@ -1044,7 +1374,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "changing URL quotes and inserting a newline reclassifies the same value",
-    initial: "a{x:url(x)}",
+    initial: "a{q:url(x)}",
     edits: [
       { startIndex: 8, remove: "x", insert: '"x"', reasons: [] },
       {
@@ -1058,7 +1388,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "editing a priority prefix after a curly value switches between a declaration and nested rules",
-    initial: "a{x:{} !im",
+    initial: "a{q:{} !im",
     edits: [
       { startIndex: 10, remove: "", insert: "portant}", reasons: [] },
       {
@@ -1088,7 +1418,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "appending after an important word revises priority and repairs the outer block",
-    initial: "a{x:red !important",
+    initial: "a{q:red !important",
     edits: [
       { startIndex: 18, remove: "", insert: " x}", reasons: [] },
       { startIndex: 18, remove: " x", insert: "", reasons: [] },
@@ -1204,7 +1534,7 @@ for (const { name, language = css, initial, edits } of [
       {
         startIndex: 30,
         remove: "",
-        insert: ";x:y}",
+        insert: ";q:y}",
         reasons: ["invalid_url_character", "missing_comment_close"],
       },
       {
@@ -1221,7 +1551,7 @@ for (const { name, language = css, initial, edits } of [
       },
       {
         startIndex: 30,
-        remove: ";x:y}",
+        remove: ";q:y}",
         insert: "",
         reasons: [
           "invalid_url_character",
@@ -1299,13 +1629,13 @@ for (const { name, language = css, initial, edits } of [
       {
         startIndex: 2,
         remove: "unicode-range",
-        insert: "x",
+        insert: "q",
         reasons: [],
         ranges: [],
       },
       {
         startIndex: 2,
-        remove: "x",
+        remove: "q",
         insert: "UnIcOdE-RaNgE",
         reasons: [],
         ranges: ["U+4??"],
@@ -1314,7 +1644,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "edits at the hex escape limit transfer whitespace between the escape and the following text",
-    initial: "a{x:\\000041  b}",
+    initial: "a{q:\\000041  b}",
     edits: [
       { startIndex: 11, remove: "", insert: "F", reasons: [] },
       { startIndex: 11, remove: "F ", insert: "\r\n", reasons: [] },
@@ -1324,7 +1654,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "appending an escaped code point repairs the existing CSS name and block",
-    initial: "a{x:foo\\",
+    initial: "a{q:foo\\",
     edits: [
       { startIndex: 8, remove: "", insert: "61}", reasons: [] },
       {
@@ -1709,21 +2039,21 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "changing a group rule to an unknown rule resets nesting only inside its block",
-    initial: "a{@media{@media{x:y}}z:0}",
+    initial: "a{@media{@media{q:y}}z:0}",
     edits: [
       {
         startIndex: 3,
         remove: "media",
         insert: "unknown",
         reasons: ["missing_rule_block"],
-        rules: ["a{@unknown{@media{x:y}}z:0}", "x:y"],
+        rules: ["a{@unknown{@media{q:y}}z:0}", "q:y"],
       },
       {
         startIndex: 3,
         remove: "unknown",
         insert: "media",
         reasons: [],
-        rules: ["a{@media{@media{x:y}}z:0}"],
+        rules: ["a{@media{@media{q:y}}z:0}"],
       },
     ],
   },
@@ -1898,7 +2228,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "replacing the terminator after a comment that follows a string or URL extends the value or prelude",
-    initial: 'a{b:"x"/**/;c:d} @import url(x)/**/;@a{}',
+    initial: 'a{b:"x"/**/;c:d} @vendor url(x)/**/;@a{}',
     edits: [
       { startIndex: 11, remove: ";", insert: " ", reasons: [] },
       { startIndex: 35, remove: ";", insert: " ", reasons: [] },
@@ -1908,7 +2238,7 @@ for (const { name, language = css, initial, edits } of [
   },
   {
     name: "editing a priority after a comment and whitespace moves it into and out of the preceding value",
-    initial: "a{x:y/**/ !important;z:<!--/**/\n!important;w:!/**/ !important}",
+    initial: "a{q:y/**/ !important;z:<!--/**/\n!important;w:!/**/ !important}",
     edits: [
       { startIndex: 19, remove: "t", insert: "", reasons: [] },
       { startIndex: 40, remove: "t", insert: "", reasons: [] },

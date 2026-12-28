@@ -140,7 +140,7 @@ Conditional rules in a function contain declarations including local variables
   (at_rule
     name: (at_keyword (identifier_content))
     prelude: (at_rule_prelude
-      (function
+      signature: (function
         name: (function_token name: (identifier (identifier_content)))))
     body: (block
       (at_rule
@@ -174,7 +174,7 @@ Disallowed rules in a function leave subsequent declarations in its body
   (at_rule
     name: (at_keyword (identifier_content))
     prelude: (at_rule_prelude
-      (function
+      signature: (function
         name: (function_token name: (identifier (identifier_content)))))
     body: (block
       issue: (syntax_issue
@@ -188,7 +188,9 @@ Disallowed rules in a function leave subsequent declarations in its body
           (disallowed_rule
             (at_rule
               name: (at_keyword (identifier_content))
-              prelude: (at_rule_prelude (identifier (identifier_content)))))))
+              prelude: (at_rule_prelude
+                name: (layer_name
+                  segment: (identifier (identifier_content))))))))
       (declaration
         name: (identifier (identifier_content))
         value: (declaration_value (number (number_digits)))))))
@@ -265,7 +267,7 @@ a { --x: hover {}; --y {} }
 Layout around a colon keeps a lone curly block inside the declaration value
 :language(css)
 ==================
-a { x : { y:z } ; p :hover {} }
+a { q : { y:z } ; p :hover {} }
 
 ---
 
@@ -306,7 +308,7 @@ a { x : { y:z } ; p :hover {} }
 A lone curly block value stays in its declaration even when the block reads as declarations with priorities
 :language(css)
 ==================
-a { x: {p:{}; q:{} !important} !important; y :{r:{}}; z:{}/*c*/!important }
+a { q: {p:{}; q:{} !important} !important; v :{r:{}}; z:{}/*c*/!important }
 
 ---
 

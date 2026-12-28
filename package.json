@@ -45,6 +45,7 @@
     "pyproject.toml",
     "queries/*.scm",
     "scripts/tree-sitter.js",
+    "scripts/values.js",
     "setup.py",
     "src/*.c",
     "src/*.h",

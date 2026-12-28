@@ -12,7 +12,7 @@ test("completing an escaped if name gives its semicolons branch syntax and keeps
       ["i\\65 ", 0],
       ["i\\66 ", 2],
     ]) {
-      const input = `x:${name}(MeDiA(print) \\61 nd supports(x:y):a;EL\\53 E:b;);z:0`;
+      const input = `q:${name}(MeDiA(print) \\61 nd supports(x:y):a;EL\\53 E:b;);z:0`;
       const root = parser.parse(
         language === css ? `p{${input}}` : input,
       ).rootNode;
@@ -32,6 +32,35 @@ test("completing an escaped if name gives its semicolons branch syntax and keeps
       );
       assert.equal(root.descendantsOfType("declaration").at(-1)?.text, "z:0");
     }
+  }
+});
+
+test("ending a layer name or namespace at a required component stays incomplete until it is supplied", () => {
+  const parser = createParser();
+  for (const [prefix, suffix] of [
+    ["@layer theme.", "buttons;"],
+    ["@namespace svg", " url(x);"],
+    ["@import", ' "x" layer;'],
+  ]) {
+    const partial = parser.parse(prefix).rootNode;
+    assert.equal(partial.hasError, false, prefix);
+    assert.deepEqual(
+      partial
+        .descendantsOfType("incomplete_syntax")
+        .map((n) => [n.firstNamedChild?.type, n.startIndex, n.endIndex]),
+      [
+        [
+          prefix === "@import"
+            ? "missing_rule_prelude"
+            : "missing_prelude_component",
+          prefix.length,
+          prefix.length,
+        ],
+      ],
+    );
+    const complete = parser.parse(prefix + suffix).rootNode;
+    assert.equal(complete.hasError, false, prefix);
+    assert.deepEqual(complete.descendantsOfType("syntax_issue"), []);
   }
 });
 
@@ -378,7 +407,29 @@ test("selector lists retain the valid selector after a malformed comma-separated
   }
 });
 
-const nestedValue = `x:${"f(".repeat(nestingDepth)}0${")".repeat(nestingDepth)}`;
+test("deep color functions resume checking the outer argument and preserve the next declaration", () => {
+  const nested = `${"light-dark(red,".repeat(nestingDepth - 1)}red${")".repeat(nestingDepth - 1)}`;
+  const value = `light-dark(${nested},2px)`;
+  const input = `color:${value};z:0`;
+  for (const language of [css, inline_css]) {
+    const source = language === css ? `a{${input}}` : input;
+    const root = createParser(language).parse(source).rootNode;
+    assert.equal(root.hasError, false);
+    assert.equal(root.endIndex, source.length);
+    assert.equal(root.descendantsOfType("function").length, nestingDepth);
+    const issues = root.descendantsOfType("syntax_issue");
+    assert.equal(issues.length, 1);
+    assert.equal(
+      issues[0].firstNamedChild?.firstNamedChild?.type,
+      "invalid_value_component",
+    );
+    assert.equal(issues[0].text, "2px");
+    assert.equal(issues[0].parent?.text, value);
+    assert.equal(root.descendantsOfType("declaration").at(-1)?.text, "z:0");
+  }
+});
+
+const nestedValue = `q:${"f(".repeat(nestingDepth)}0${")".repeat(nestingDepth)}`;
 
 for (const { language, name, source, nodeType, count } of [
   {

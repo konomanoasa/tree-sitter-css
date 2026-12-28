@@ -31,6 +31,10 @@
 ([
   (unicode_range
     operator: "-" @operator)
+  (function
+    operator: "/" @operator)
+  (declaration_value
+    operator: "/" @operator)
   (calc_sum
     operator: [
       "+"
@@ -303,7 +307,15 @@
     (identifier_content) @keyword.modifier))
   (#not-eq? @keyword.modifier ""))
 
+((function
+  keyword: (identifier
+    (identifier_content) @keyword))
+  (#not-eq? @keyword ""))
+
 ([
+  (function
+    feature: (identifier
+      (identifier_content) @property))
   (media_feature
     name: (identifier
       (identifier_content) @property))

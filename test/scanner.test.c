@@ -75,6 +75,31 @@ static void restore(void *scanner, void *saved, unsigned expected_length) {
   deserialize(scanner, buffer, length);
 }
 
+static void restored_function_returns_to_its_property(void) {
+  Scanner first = {0}, resumed = {0};
+  const int32_t name[] = {'c', 'o', 'l', 'o', 'r', ':'};
+  const int32_t call[] = {'r', 'g', 'b', '('};
+  const int32_t channels[] = {'1', ' ', '2', ' ', '3', ')', ';'};
+  const bool start[TOKEN_COUNT] = {[BEGIN_VALUE] = true};
+  const bool valid[TOKEN_COUNT] = {
+    [TERM_OK] = true,
+    [TERM_CALL] = true,
+    [TERM_END] = true,
+    [TERM_GAP] = true
+  };
+  expect_scan(&first, name, 6, start, BEGIN_VALUE, 0);
+  expect_scan(&first, call, 4, valid, TERM_CALL, 0);
+  expect_scan(&first, channels, 7, valid, TERM_OK, 0);
+  restore(&resumed, &first, BOUNDS_SIZE + 2 + 2 * sizeof(unsigned short));
+  expect_scan(&resumed, channels + 2, 5, valid, TERM_OK, 0);
+  expect_scan(&resumed, channels + 4, 3, valid, TERM_OK, 0);
+  expect_scan(&resumed, channels + 5, 2, valid, TERM_END, 0);
+  restore(&first, &resumed, BOUNDS_SIZE + 2 + sizeof(unsigned short));
+  expect_scan(&first, channels + 6, 1, valid, TERM_END, 0);
+  restore(&resumed, &first, 0);
+  assert(resumed.depth == 0);
+}
+
 static void restored_value_ends_at_its_terminator(void) {
   void *saved = ts_calloc(1, sizeof(Scanner));
   void *scanner = ts_calloc(1, sizeof(Scanner));
@@ -181,6 +206,7 @@ int main(void) {
   const int32_t modifier_before_numbers[] =
     {'i', '/', '*', '*', '/', '-', '1', '-', '1', '-', '1'};
   assert(expect_token(modifier_before_numbers, 11, LEX_MODIFIER, 0) == 8);
+  restored_function_returns_to_its_property();
   restored_value_ends_at_its_terminator();
 #ifdef CSS_INLINE
   const bool item[TOKEN_COUNT] =
