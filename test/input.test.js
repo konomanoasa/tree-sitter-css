@@ -383,7 +383,7 @@ test("inline_css keeps the byte range of a damaged property after the BOM", () =
   const tree = parseBytes(
     Buffer.from("\xef\xbb\xbfc\xffx:0;y:1", "latin1"),
     "",
-    "source.inline_css",
+    "source.css.inline",
   );
   assert.ok(tree.includes("name: (identifier [0, 3] - [0, 6]"), tree);
   assert.ok(tree.includes("(invalid_encoding [0, 4] - [0, 5]"), tree);
@@ -394,7 +394,7 @@ test("inline_css keeps an at-rule whose name starts with a damaged byte", () => 
   const tree = parseBytes(
     Buffer.from("@\xff x;y:1", "latin1"),
     "",
-    "source.inline_css",
+    "source.css.inline",
   );
   for (const expected of [
     "(disallowed_rule [0, 0] - [0, 5]",

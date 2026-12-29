@@ -2453,8 +2453,7 @@ for (const { language, kind, item } of [
 }
 
 test("resuming a parse after any stop keeps its nodes and the fields of repeated items", () => {
-  // The runtime reports progress once in 100 steps. An empty comment takes 3 of
-  // them, so 0 to 99 comments in front move the stops over every step.
+  // Three steps per empty comment cover every offset in the 100-step callback cycle.
   for (const { language = css, open = "", item, close = "" } of [
     { item: ",", close: "a{}" },
     { open: ":lang(", item: "a,,1", close: "){}" },

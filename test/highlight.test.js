@@ -615,7 +615,7 @@ test("inline_css highlights the at-rule and keeps the next declaration separate"
 
 for (const [name, scope, input] of [
   ["css", "source.css", "a { color: red }"],
-  ["inline_css", "source.inline_css", "color: red"],
+  ["inline_css", "source.css.inline", "color: red"],
 ])
   test(`the CLI accepts the configured ${name} highlight captures`, () => {
     using runner = createTreeSitter();

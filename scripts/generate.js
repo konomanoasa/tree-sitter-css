@@ -117,7 +117,6 @@ function valueRules() {
   return { cssWide: resolve("$cssWide"), rules };
 }
 
-// Compile finite sequences of CSS component values. Tree-sitter handles nesting.
 function compile(start, states, channelNames) {
   const graph = [];
   function node() {
@@ -132,7 +131,6 @@ function compile(start, states, channelNames) {
       return from;
     }
     if (rule.kind === "unordered") {
-      // Share continuations for the same remaining members of a CSS || group.
       const byRemaining = new Map();
       function subset(remaining) {
         if (!remaining) return to;
@@ -195,7 +193,6 @@ function compile(start, states, channelNames) {
   return visit([build(start, end)]);
 }
 
-// Merge states only when their accepted suffixes and calculation keywords agree.
 function minimize(raw) {
   let partition = raw.map(() => 0);
   for (;;) {

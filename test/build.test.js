@@ -75,7 +75,7 @@ test("grammar registrations match the supported languages", () => {
     {
       name: "inline_css",
       title: "Inline CSS",
-      scope: "source.inline_css",
+      scope: "source.css.inline",
       path: "inline_css",
       highlights: "inline_css/queries/highlights.scm",
       "external-files": [

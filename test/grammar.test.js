@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { css, inline_css } from "@konomanoasa/tree-sitter-css";
-import { createParser, parseBytes } from "./support/parser.js";
+import { createParser } from "./support/parser.js";
 
 test("a declaration owns the unfinished priority after its lone curly value", () => {
   const parser = createParser();

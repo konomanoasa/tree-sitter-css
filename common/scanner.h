@@ -1981,7 +1981,6 @@ static inline bool value_step(TSLexer *l, const bool *v, Scanner *scanner) {
         }
     }
     if (!state.accepts && state.count) {
-      // Consume a broken slot only when all its alternatives have the same continuation.
       unsigned short after = value_transitions[state.first].state;
       for (size_t i = 1; i < state.count; i++) {
         if (value_transitions[state.first + i].state != after) {
