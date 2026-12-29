@@ -47,9 +47,9 @@ $(BUILD):
 $(BUILD)/css_parser.o: src/parser.c src/tree_sitter/parser.h
 $(BUILD)/inline_css_parser.o: inline_css/src/parser.c inline_css/src/tree_sitter/parser.h
 $(BUILD)/css_scanner.o: src/scanner.c common/scanner.h src/tokens.h \
-    src/tree_sitter/alloc.h src/tree_sitter/parser.h
+    src/tree_sitter/alloc.h src/tree_sitter/parser.h src/values.h
 $(BUILD)/inline_css_scanner.o: inline_css/src/scanner.c common/scanner.h inline_css/src/tokens.h \
-    inline_css/src/tree_sitter/alloc.h inline_css/src/tree_sitter/parser.h
+    inline_css/src/tree_sitter/alloc.h inline_css/src/tree_sitter/parser.h inline_css/src/values.h
 
 $(OBJECTS): | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(dir $<) -c $< -o $@
@@ -61,7 +61,8 @@ $(BUILD)/$(SHARED): $(OBJECTS)
 	$(CC) $(LDFLAGS) $(SHARED_FLAGS) $^ $(LDLIBS) -o $@
 
 $(PC): bindings/c/$(NAME).pc.in | $(BUILD)
-	sed -e 's|@PREFIX@|$(PREFIX)|g' \
+	sed -e 's|@PROJECT_NAME@|$(NAME)|g' \
+	    -e 's|@PREFIX@|$(PREFIX)|g' \
 	    -e 's|@LIBDIR@|$(LIBDIR)|g' \
 	    -e 's|@INCLUDEDIR@|$(INCLUDEDIR)|g' \
 	    -e 's|@DESCRIPTION@|$(DESCRIPTION)|g' \

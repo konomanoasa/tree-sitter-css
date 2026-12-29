@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { css, inline_css } from "@konomanoasa/tree-sitter-css";
 import Parser from "tree-sitter";
-import { createTreeSitter } from "../scripts/tree-sitter.js";
+import { createTreeSitter, root } from "../scripts/tree-sitter.js";
 import { createParser } from "./support/parser.js";
 
 const queries = new Map(
@@ -613,14 +615,24 @@ test("inline_css highlights the at-rule and keeps the next declaration separate"
 
 for (const [name, scope, input] of [
   ["css", "source.css", "a { color: red }"],
-  ["inline_css", "source.css.inline", "color: red"],
+  ["inline_css", "source.inline_css", "color: red"],
 ])
   test(`the CLI accepts the configured ${name} highlight captures`, () => {
     using runner = createTreeSitter();
+    const config = JSON.parse(
+      readFileSync(join(root, ".tsqueryrc.json"), "utf8"),
+    );
+    const captures = join(runner.directory, "captures.txt");
+    writeFileSync(
+      captures,
+      Object.keys(config.valid_captures.highlights).join("\n"),
+    );
     const result = runner.run(
       [
         "highlight",
         "--check",
+        "--captures-path",
+        captures,
         "--quiet",
         "--config-path",
         runner.configPath,

@@ -1,34 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { css, inline_css } from "@konomanoasa/tree-sitter-css";
+import { publicTree } from "./support/cst.js";
 import { createParser, parseBytes } from "./support/parser.js";
 
 function point(source, index) {
   const lines = source.slice(0, index).split("\n");
   return { row: lines.length - 1, column: lines.at(-1).length };
-}
-
-function publicTree(node, reasons = []) {
-  if (node.type === "syntax_issue")
-    reasons.push(node.firstNamedChild?.firstNamedChild?.type);
-  if (node.isMissing) return [];
-  const children = node.children.flatMap((child, index) =>
-    publicTree(child, reasons).map((tree) => [
-      node.fieldNameForChild(index),
-      tree,
-    ]),
-  );
-  if (node.isError) return children.map(([, tree]) => tree);
-  return [
-    [
-      node.type,
-      node.startIndex,
-      node.endIndex,
-      node.startPosition,
-      node.endPosition,
-      children,
-    ],
-  ];
 }
 
 const pseudoUrlReasons = [

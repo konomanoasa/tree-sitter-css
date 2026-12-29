@@ -1,6 +1,6 @@
 #include <Python.h>
 
-#include "tree_sitter/parser.h"
+typedef struct TSLanguage TSLanguage;
 
 const TSLanguage *tree_sitter_css(void);
 const TSLanguage *tree_sitter_inline_css(void);

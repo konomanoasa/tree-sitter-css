@@ -10,6 +10,8 @@
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars for
 Cascading Style Sheets.
 
+These grammars were written from scratch.
+
 ## Installation
 
 ```sh

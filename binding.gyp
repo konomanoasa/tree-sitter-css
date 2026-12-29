@@ -9,7 +9,6 @@
         "src/parser.c",
         "src/scanner.c"
       ],
-      "include_dirs": ["src", "inline_css/src"],
       "dependencies": [
         "<!(node -p \"require('node-addon-api').targets\"):node_addon_api_except"
       ],

@@ -11,19 +11,23 @@
       "external-files": [
         "common/grammar.js",
         "common/scanner.h",
-        "src/tokens.h"
+        "common/values.json",
+        "src/tokens.h",
+        "src/values.h"
       ]
     },
     {
       "name": "inline_css",
       "title": "Inline CSS",
-      "scope": "source.css.inline",
+      "scope": "source.inline_css",
       "path": "inline_css",
       "highlights": "inline_css/queries/highlights.scm",
       "external-files": [
         "common/grammar.js",
         "common/scanner.h",
-        "inline_css/src/tokens.h"
+        "common/values.json",
+        "inline_css/src/tokens.h",
+        "inline_css/src/values.h"
       ]
     }
   ],

@@ -1,15 +1,16 @@
 #ifndef TREE_SITTER_CSS_SCANNER_H
 #define TREE_SITTER_CSS_SCANNER_H
-#define CSS_VALUE_TABLES
 
 #ifndef CSS_INLINE
 #include "../src/tokens.h"
 #include "../src/tree_sitter/alloc.h"
 #include "../src/tree_sitter/parser.h"
+#include "../src/values.h"
 #else
 #include "../inline_css/src/tokens.h"
 #include "../inline_css/src/tree_sitter/alloc.h"
 #include "../inline_css/src/tree_sitter/parser.h"
+#include "../inline_css/src/values.h"
 #endif
 
 #include <stddef.h>

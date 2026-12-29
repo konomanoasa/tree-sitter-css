@@ -20,8 +20,7 @@ let package = Package(
         "inline_css/src/parser.c", "inline_css/src/scanner.c",
       ],
       resources: [.copy("bindings/swift/queries")],
-      publicHeadersPath: "bindings/swift",
-      cSettings: [.headerSearchPath("src")]
+      publicHeadersPath: "bindings/swift"
     ),
     .testTarget(
       name: "TreeSitterCssTests",

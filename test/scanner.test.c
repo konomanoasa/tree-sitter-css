@@ -1,4 +1,12 @@
 #include <assert.h>
+
+#ifdef TREE_SITTER_REUSE_ALLOCATOR
+#include <stdlib.h>
+void *(*ts_current_malloc)(size_t) = malloc;
+void *(*ts_current_calloc)(size_t, size_t) = calloc;
+void (*ts_current_free)(void *) = free;
+#endif
+
 #include "../common/scanner.h"
 
 typedef struct {
