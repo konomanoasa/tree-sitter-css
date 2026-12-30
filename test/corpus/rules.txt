@@ -429,7 +429,7 @@ a { ]x:0; v:1 }
             (number_digits)))))))
 
 ==================
-A stylesheet at-rule accepts a closing brace in its prelude
+A stylesheet at-rule keeps an unmatched closing brace in its prelude
 :language(css)
 ==================
 @flag } token;
@@ -441,6 +441,9 @@ A stylesheet at-rule accepts a closing brace in its prelude
     name: (at_keyword
       (identifier_content))
     prelude: (at_rule_prelude
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_closing_delimiter)))
       (identifier
         (identifier_content)))))
 

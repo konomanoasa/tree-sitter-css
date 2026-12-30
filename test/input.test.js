@@ -462,7 +462,7 @@ test("independent pseudo-class argument errors exclude surrounding undecodable b
   for (const expected of [
     "(invalid_encoding [0, 5] - [0, 6]",
     "(invalid_encoding [0, 7] - [0, 8]",
-    "(invalid_pseudo_argument [0, 8] - [0, 15]",
+    "(invalid_pseudo_argument [0, 12] - [0, 15]",
     "(missing_language_range [1, 10] - [1, 10]",
     "(invalid_encoding [1, 11] - [1, 12]",
     "(invalid_encoding [1, 13] - [1, 14]",

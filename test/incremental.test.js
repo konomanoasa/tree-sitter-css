@@ -408,6 +408,24 @@ for (const { name, language = css, initial, edits } of [
     ],
   },
   {
+    name: "a cut else at EOF keeps its reading behind reused rules",
+    initial: "@function --f(){@media x{}@media x{}@e",
+    edits: [
+      {
+        startIndex: 16,
+        remove: "",
+        insert: ";",
+        reasons: ["disallowed_rule", "missing_block_close"],
+      },
+      {
+        startIndex: 39,
+        remove: "",
+        insert: "l",
+        reasons: ["disallowed_rule", "missing_block_close"],
+      },
+    ],
+  },
+  {
     name: "inserting an intervening rule detaches the following else chain until the rule is removed",
     initial: "@when media(x){}/*a*/@else{}@else{p{}}q{}",
     edits: [
@@ -2226,6 +2244,58 @@ for (const { name, language = css, initial, edits } of [
       { startIndex: 19, remove: "", insert: "t", reasons: [] },
     ],
   },
+  ...[css, inline_css].map((language) => {
+    const input = "margin:1px/**/ /**/ 2px;";
+    const initial = language === css ? `a{${input}}` : input;
+    const startIndex = initial.indexOf("2px");
+    const container = language === css ? "block" : "declaration_list";
+    return {
+      name: `${language === css ? "css" : "inline_css"} updates comment ownership when a value continues, takes priority or ends`,
+      language,
+      initial,
+      edits: [
+        {
+          startIndex,
+          remove: "2px",
+          insert: "!important",
+          reasons: [],
+          commentParents: ["declaration", "declaration"],
+        },
+        {
+          startIndex,
+          remove: "!important",
+          insert: "",
+          reasons: [],
+          commentParents: [container, container],
+        },
+        {
+          startIndex,
+          remove: "",
+          insert: "2px",
+          reasons: [],
+          commentParents: ["declaration_value", "declaration_value"],
+        },
+      ],
+    };
+  }),
+  {
+    name: "editing layout before comments keeps the newline after an invalid escape outside the declaration",
+    initial: "a{animation:x 2s\n\t/*1*/ /*2*/\r\n\\\n}",
+    edits: [
+      {
+        startIndex: 16,
+        remove: "\n",
+        insert: "",
+        reasons: ["invalid_value_component", "invalid_escape"],
+      },
+      {
+        startIndex: 16,
+        remove: "",
+        insert: "\n",
+        reasons: ["invalid_value_component", "invalid_escape"],
+      },
+    ],
+  },
   {
     name: "edits to the closing slash of a reference combinator reclassify the opening slash",
     initial: "a /for/ b{}",
@@ -2267,6 +2337,7 @@ for (const { name, language = css, initial, edits } of [
       remove,
       insert,
       reasons,
+      commentParents,
       rules,
       ranges,
       references,
@@ -2295,6 +2366,14 @@ for (const { name, language = css, initial, edits } of [
         next,
       );
       assert.deepEqual(actualReasons, reasons, next);
+      if (commentParents)
+        assert.deepEqual(
+          tree.rootNode
+            .descendantsOfType("comment")
+            .map((node) => node.parent?.type),
+          commentParents,
+          next,
+        );
       if (references)
         assert.deepEqual(
           tree.rootNode.descendantsOfType("function").flatMap((fn) => {
@@ -2329,6 +2408,18 @@ test("editing a UTF-8 continuation byte invalidates tokens decided by that code 
       "8 1 z",
       "a{x:a\\q\xc3z}",
       "(invalid_encoding [0, 7] - [0, 8]",
+    ],
+    [
+      "a{color:×}",
+      "9 1 z",
+      "a{color:\xc3z}",
+      "issue: (syntax_issue [0, 8] - [0, 9]\n",
+    ],
+    [
+      "a{color:rgb(×)}",
+      "13 1 z",
+      "a{color:rgb(\xc3z)}",
+      "issue: (syntax_issue [0, 12] - [0, 13]\n",
     ],
     [
       "a{unicode-range:url(\\é)}",
@@ -2453,11 +2544,12 @@ for (const { language, kind, item } of [
 }
 
 test("resuming a parse after any stop keeps its nodes and the fields of repeated items", () => {
-  // Three steps per empty comment cover every offset in the 100-step callback cycle.
+  // Each empty comment shifts the 100-step callback cycle by three steps.
   for (const { language = css, open = "", item, close = "" } of [
     { item: ",", close: "a{}" },
     { open: ":lang(", item: "a,,1", close: "){}" },
     { item: "]a", close: "{}" },
+    { open: '@property --a{syntax:"', item: "a+|", close: '"}' },
     { open: "a{b:x(", item: "c]", close: ")}" },
     { open: "a{unicode-range:", item: "U+2", close: 'url(a")/*")}' },
     { open: "a{unicode-range:", item: "U+2", close: 'url(a")")/*\n*/' },

@@ -1523,7 +1523,7 @@ A missing class name and missing attribute matcher keep the following selector a
     body: (block)))
 
 ==================
-Unmatched closers and a broken escape retain their attribute operands, modifiers and following selector
+Unmatched closers and a broken escape take no position among attribute operands and modifiers
 :language(css)
 ==================
 [)=} i], [x=y ) s], [a=\
@@ -1539,12 +1539,12 @@ Unmatched closers and a broken escape retain their attribute operands, modifiers
           (attribute_selector
             issue: (syntax_issue
               (invalid_syntax
-                (invalid_attribute_name)))
+                (unexpected_closing_delimiter)))
             operator: (attribute_matcher)
             issue: (syntax_issue
               (invalid_syntax
-                (invalid_attribute_value)))
-            modifier: (identifier
+                (unexpected_closing_delimiter)))
+            value: (identifier
               (identifier_content)))))
       (complex_selector
         (compound_selector
@@ -1556,7 +1556,7 @@ Unmatched closers and a broken escape retain their attribute operands, modifiers
               (identifier_content))
             issue: (syntax_issue
               (invalid_syntax
-                (invalid_attribute_modifier)))
+                (unexpected_closing_delimiter)))
             modifier: (identifier
               (identifier_content)))))
       (complex_selector
@@ -1567,11 +1567,8 @@ Unmatched closers and a broken escape retain their attribute operands, modifiers
             operator: (attribute_matcher)
             issue: (syntax_issue
               (invalid_syntax
-                (invalid_attribute_value
-                  issue: (syntax_issue
-                    (invalid_syntax
-                      (invalid_escape
-                        (delimiter))))))))))
+                (invalid_escape
+                        (delimiter)))))))
       (complex_selector
         (compound_selector
           (type_selector

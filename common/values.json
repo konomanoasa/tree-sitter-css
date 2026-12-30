@@ -1,2789 +1,864 @@
 {
-  "definitions": {
-    "cssWide": ["choice", "inherit", "initial", "unset", "revert", "revert-layer"],
-    "number": ["choice", "<zero>", "<integer>", "<number>", "<math>"],
-    "percent": ["choice", "<percent>", "<math>"],
-    "fraction": ["choice", "$number", "$percent"],
-    "angle": ["choice", "<angle>", "<math>"],
-    "lengthValue": ["choice", "<zero>", "<length>", "<math>"],
-    "distance": ["choice", "$lengthValue", "$percent"],
-    "integer": ["choice", "<integer>", "<zero>", "<math>"],
-    "containerName": ["choice", "none", ["oneOrMore", "<container-name>"]],
-    "containerType": [
-      "choice",
-      "normal",
-      ["unordered", ["choice", "size", "inline-size"], "scroll-state", "anchored"]
-    ],
-    "color": [
-      "choice",
-      "<color>",
-      "<hex>",
-      [
-        "choice", "rgb()", "rgba()", "hsl()", "hsla()", "hwb()", "lab()", "lch()", "oklab()",
-        "oklch()", "color()", "color-mix()", "light-dark()", "contrast-color()", "device-cmyk()"
-      ]
-    ],
-    "alpha": ["choice", "$fraction", "none"],
-    "hue": ["choice", "$angle", "$number", "none"],
-    "slashAlpha": ["optional", "/", "$alpha"],
-    "rgbChannels": ["times", "$alpha", 3],
-    "space": [
-      "choice", "srgb", "srgb-linear", "display-p3", "display-p3-linear", "a98-rgb",
-      "prophoto-rgb", "rec2020", "xyz", "xyz-d50", "xyz-d65", "rec2100-pq", "rec2100-hlg"
-    ],
-    "interpolation": [
-      "sequence",
-      "in",
-      [
-        "choice",
-        "$space",
-        ["choice", "lab", "oklab", "<dashed>"],
-        [
-          "sequence",
-          ["choice", "hsl", "hwb", "lch", "oklch"],
-          ["optional", ["choice", "shorter", "longer", "increasing", "decreasing"], "hue"]
-        ]
-      ]
-    ],
-    "dynamicRange": [
-      "choice", "standard", "no-limit", "constrained", "dynamic-range-limit-mix()"
-    ],
-    "url": ["choice", "<url>", "src()"],
-    "concreteImage": [
-      "choice",
-      "$url",
-      [
-        "choice", "linear-gradient()", "radial-gradient()", "conic-gradient()",
-        "repeating-linear-gradient()", "repeating-radial-gradient()",
-        "repeating-conic-gradient()", "image()", "image-set()", "cross-fade()", "paint()",
-        "filter()", "stripes()"
-      ]
-    ],
-    "image": ["choice", "$concreteImage", "element()"],
-    "bgImage": ["choice", "$image", "none"],
-    "horizontal": ["choice", "left", "right", "x-start", "x-end", "inline-start", "inline-end"],
-    "vertical": ["choice", "top", "bottom", "y-start", "y-end", "block-start", "block-end"],
-    "coord": ["choice", "$distance", "center"],
-    "position": [
-      "choice",
-      [
-        "sequence",
-        ["choice", "$horizontal", "$coord"],
-        ["optional", ["choice", "$vertical", "$coord"]]
-      ],
-      ["sequence", "$vertical", ["optional", ["choice", "$horizontal", "center"]]],
-      [
-        "sequence",
-        "$horizontal",
-        ["optional", "$distance"],
-        "$vertical",
-        ["optional", "$distance"]
-      ],
-      [
-        "sequence",
-        "$vertical",
-        ["optional", "$distance"],
-        "$horizontal",
-        ["optional", "$distance"]
-      ]
-    ],
-    "direction": [
-      "choice",
-      "$angle",
-      "<zero>",
-      [
-        "sequence",
-        "to",
-        [
-          "choice",
-          ["sequence", "$horizontal", ["optional", "$vertical"]],
-          ["sequence", "$vertical", ["optional", "$horizontal"]]
-        ]
-      ]
-    ],
-    "polar": ["choice", "$angle", "$percent", "<zero>"],
-    "atPosition": ["sequence", "at", "$position"],
-    "radial": [
-      "choice",
-      [
-        "choice", "circle", "ellipse", "closest-side", "farthest-side", "closest-corner",
-        "farthest-corner"
-      ],
-      "$distance"
-    ],
-    "box": ["choice", "border-box", "padding-box", "content-box"],
-    "visual": ["choice", "$box", ["choice", "fill-box", "stroke-box", "view-box"]],
-    "bgSize": [
-      "choice",
-      ["choice", "cover", "contain"],
-      ["times", ["choice", "auto", "$distance"], 1, 2]
-    ],
-    "repeatStyle": [
-      "choice",
-      ["choice", "repeat-x", "repeat-y"],
-      ["times", ["choice", "repeat", "no-repeat", "round", "space"], 1, 2]
-    ],
-    "attachment": ["choice", "scroll", "fixed", "local"],
-    "positionSize": ["sequence", "$position", ["optional", "/", "$bgSize"]],
-    "backgroundLayer": [
-      "oneOrMore",
-      ["choice", "$positionSize", "$bgImage", "$repeatStyle", "$attachment", "$box", "text"]
-    ],
-    "borderStyle": [
-      "choice", "none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge",
-      "inset", "outset"
-    ],
-    "borderWidth": ["choice", ["choice", "thin", "medium", "thick"], "$lengthValue"],
-    "border": ["unordered", "$borderStyle", "$borderWidth", "$color"],
-    "corner": [
-      "choice", "round", "scoop", "bevel", "notch", "square", "squircle", "superellipse()"
-    ],
-    "sideRadius": [
-      "sequence",
-      ["times", "$distance", 1, 2],
-      ["optional", "/", ["times", "$distance", 1, 2]]
-    ],
-    "borderSlice": [
-      "choice",
-      ["sequence", ["times", "$fraction", 1, 4], ["optional", "fill"]],
-      ["sequence", "fill", ["times", "$fraction", 1, 4]]
-    ],
-    "borderExtent": ["times", ["choice", "$distance", "$number", "auto"], 1, 4],
-    "outset": ["times", ["choice", "$lengthValue", "$number"], 1, 4],
-    "borderRepeat": ["times", ["choice", "stretch", "repeat", "round", "space"], 1, 2],
-    "textShadow": [
-      "choice",
-      ["sequence", "$color", ["times", "$lengthValue", 2, 3]],
-      ["sequence", ["times", "$lengthValue", 2, 3], ["optional", "$color"]]
-    ],
-    "gapInset": ["choice", "$distance", "overlap-join"],
-    "insetPair": ["times", "$gapInset", 1, 2],
-    "blend": [
-      "choice", "normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge",
-      "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation",
-      "color", "luminosity"
-    ],
-    "composite": ["choice", "add", "subtract", "intersect", "exclude"],
-    "mode": ["choice", "alpha", "luminance", "match-source"],
-    "filtering": [
-      "oneOrMore",
-      [
-        "choice",
-        "$url",
-        [
-          "choice", "blur()", "brightness()", "contrast()", "drop-shadow()", "grayscale()",
-          "hue-rotate()", "invert()", "opacity()", "saturate()", "sepia()"
-        ]
-      ]
-    ],
-    "paint": [
-      "choice",
-      ["choice", "none", "context-fill", "context-stroke", "child", "child()"],
-      "$color"
-    ],
-    "time": ["choice", "<time>", "<math>"],
-    "family": ["choice", "<string>", ["oneOrMore", "<custom>"]],
-    "families": ["list", "$family"],
-    "fontStyle": [
-      "choice",
-      ["choice", "normal", "italic"],
-      ["sequence", "oblique", ["optional", "$angle"]]
-    ],
-    "weight": ["choice", "$number", ["choice", "normal", "bold"]],
-    "width": [
-      "choice",
-      "$percent",
-      [
-        "choice", "normal", "ultra-condensed", "extra-condensed", "condensed", "semi-condensed",
-        "semi-expanded", "expanded", "extra-expanded", "ultra-expanded"
-      ]
-    ],
-    "fontSize": [
-      "choice",
-      "$distance",
-      [
-        "choice", "xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large",
-        "xxx-large", "smaller", "larger", "math"
-      ]
-    ],
-    "lineHeight": ["choice", "normal", "$number", "$distance"],
-    "settings": [
-      "choice",
-      "normal",
-      ["list", ["sequence", "<string>", ["optional", ["choice", "$integer", "on", "off"]]]]
-    ],
-    "variations": ["choice", "normal", ["list", ["sequence", "<string>", "$number"]]],
-    "weightValue": ["choice", "$weight", ["choice", "bolder", "lighter"]],
-    "caps": [
-      "choice", "small-caps", "all-small-caps", "petite-caps", "all-petite-caps", "unicase",
-      "titling-caps"
-    ],
-    "numericVariants": [
-      "unordered",
-      ["choice", "lining-nums", "oldstyle-nums"],
-      ["choice", "proportional-nums", "tabular-nums"],
-      ["choice", "diagonal-fractions", "stacked-fractions"],
-      "ordinal",
-      "slashed-zero"
-    ],
-    "eastAsian": [
-      "unordered",
-      ["choice", "jis78", "jis83", "jis90", "jis04", "simplified", "traditional"],
-      ["choice", "full-width", "proportional-width"],
-      "ruby"
-    ],
-    "ligatures": [
-      "unordered",
-      ["choice", "common-ligatures", "no-common-ligatures"],
-      ["choice", "discretionary-ligatures", "no-discretionary-ligatures"],
-      ["choice", "historical-ligatures", "no-historical-ligatures"],
-      ["choice", "contextual", "no-contextual"]
-    ],
-    "alternates": [
-      "choice", "stylistic()", "historical-forms", "styleset()", "character-variant()",
-      "swash()", "ornaments()", "annotation()"
-    ],
-    "collapse": [
-      "choice", "collapse", "preserve", "preserve-breaks", "preserve-spaces", "break-spaces",
-      "discard"
-    ],
-    "wrapMode": ["choice", "wrap", "nowrap"],
-    "wrapStyle": ["choice", "auto", "balance", "stable", "pretty", "avoid-short-last-line"],
-    "alignment": [
-      "choice", "start", "end", "left", "right", "center", "justify", "match-parent"
-    ],
-    "spacingTrim": [
-      "choice", "space-all", "normal", "space-first", "trim-start", "trim-both", "trim-all"
-    ],
-    "autospace": [
-      "choice",
-      "no-autospace",
-      [
-        "unordered",
-        "ideograph-alpha",
-        "ideograph-numeric",
-        "punctuation",
-        ["choice", "insert", "replace"]
-      ]
-    ],
-    "decorationLine": [
-      "choice",
-      ["choice", "none", "spelling-error", "grammar-error"],
-      ["oneOrMore", ["choice", "underline", "overline", "line-through", "blink"]]
-    ],
-    "decorationStyle": ["choice", "solid", "double", "dotted", "dashed", "wavy"],
-    "thickness": ["choice", "$distance", ["choice", "auto", "from-font"]],
-    "emphasis": [
-      "choice",
-      "none",
-      "<string>",
-      [
-        "eitherOrder",
-        ["choice", "filled", "open"],
-        ["choice", "dot", "circle", "double-circle", "triangle", "sesame"]
-      ]
-    ],
-    "counterStyle": ["choice", "<custom>", "symbols()"],
-    "symbol": ["choice", "<string>", "<custom>", "$image"],
-    "running": [
-      "sequence",
-      "<custom>",
-      ["optional", ",", ["choice", "first", "start", "last", "first-except"]]
-    ],
-    "counters": ["choice", "counter()", "counters()", "target-counter()", "target-counters()"],
-    "generated": [
-      "choice",
-      "$concreteImage",
-      "element()@running-element",
-      "<string>",
-      "$counters",
-      [
-        "choice", "contents", "open-quote", "close-quote", "no-open-quote", "no-close-quote",
-        "leader()", "target-text()", "string()", "content()"
-      ]
-    ],
-    "marker": ["choice", "$counterStyle", "<string>", "none"],
-    "indexedSymbol": [
-      "choice",
-      ["sequence", "$integer", "$symbol"],
-      ["sequence", "$symbol", "$integer"]
-    ],
-    "pause": [
-      "choice",
-      "$time",
-      ["choice", "none", "x-weak", "weak", "medium", "strong", "x-strong"]
-    ],
-    "cue": ["choice", "none", ["sequence", "$url", ["optional", "<decibel>"]]],
-    "pageSize": [
-      "choice", "a5", "a4", "a3", "b5", "b4", "jis-b5", "jis-b4", "letter", "legal", "ledger"
-    ],
-    "intrinsic": [
-      "choice", "stretch", "contain", "min-content", "max-content", "fit-content",
-      "fit-content()", "calc-size()"
-    ],
-    "boxSize": ["choice", "$distance", "$intrinsic", "anchor-size()"],
-    "preferred": ["choice", "auto", "$boxSize"],
-    "outside": ["choice", "block", "inline", "run-in"],
-    "inside": [
-      "choice", "flow", "flow-root", "table", "flex", "grid", "grid-lanes", "ruby", "math",
-      "layout()"
-    ],
-    "listItem": [
-      "choice",
-      "list-item",
-      ["sequence", "list-item", ["eitherOrder", "$outside", ["choice", "flow", "flow-root"]]],
-      ["sequence", ["eitherOrder", "$outside", ["choice", "flow", "flow-root"]], "list-item"],
-      ["sequence", "$outside", "list-item", ["choice", "flow", "flow-root"]],
-      ["sequence", ["choice", "flow", "flow-root"], "list-item", "$outside"]
-    ],
-    "margin": ["choice", "$distance", "auto", "anchor-size()"],
-    "inset": ["choice", "$margin", "anchor()"],
-    "ratio": ["sequence", "$number", ["optional", "/", "$number"]],
-    "contained": ["sequence", ["optional", "auto"], ["choice", "none", "$lengthValue"]],
-    "baseline": ["sequence", ["optional", ["choice", "first", "last"]], "baseline"],
-    "safety": ["choice", "safe", "unsafe"],
-    "alignPosition": ["choice", "center", "start", "end", "flex-start", "flex-end"],
-    "alignSelfPosition": ["choice", "$alignPosition", ["choice", "self-start", "self-end"]],
-    "alignContent": [
-      "choice",
-      [
-        "choice",
-        ["choice", "normal", "stretch", "space-between", "space-around", "space-evenly"],
-        ["sequence", ["optional", "$safety"], "$alignPosition"]
-      ],
-      "$baseline"
-    ],
-    "justifyContent": [
-      "choice",
-      ["choice", "normal", "stretch", "space-between", "space-around", "space-evenly"],
-      ["sequence", ["optional", "$safety"], ["choice", "$alignPosition", "left", "right"]]
-    ],
-    "alignItems": [
-      "choice",
-      ["choice", "normal", "stretch", "anchor-center", "dialog"],
-      "$baseline",
-      ["sequence", ["optional", "$safety"], "$alignSelfPosition"]
-    ],
-    "justifyItems": [
-      "choice",
-      [
-        "choice",
-        ["choice", "normal", "stretch", "anchor-center", "dialog"],
-        "$baseline",
-        ["sequence", ["optional", "$safety"], ["choice", "$alignSelfPosition", "left", "right"]]
-      ],
-      ["sequence", "legacy", ["optional", ["choice", "left", "right", "center"]]],
-      ["sequence", ["choice", "left", "right", "center"], "legacy"]
-    ],
-    "alignSelf": ["choice", "auto", "$alignItems"],
-    "justifySelf": [
-      "choice",
-      "auto",
-      [
-        "choice",
-        ["choice", "normal", "stretch", "anchor-center", "dialog"],
-        "$baseline",
-        ["sequence", ["optional", "$safety"], ["choice", "$alignSelfPosition", "left", "right"]]
-      ]
-    ],
-    "zItems": [
-      "sequence",
-      ["optional", "$safety"],
-      ["choice", "normal", "front", "center", "back"]
-    ],
-    "zSelf": ["choice", "auto", "$zItems"],
-    "gap": ["choice", "normal", "$distance"],
-    "anchorSide": [
-      "choice",
-      "$percent",
-      [
-        "choice", "inside", "outside", "top", "left", "right", "bottom", "start", "end",
-        "self-start", "self-end", "center"
-      ]
-    ],
-    "anchorAxis": ["choice", "width", "height", "block", "inline", "self-block", "self-inline"],
-    "area": [
-      "choice",
-      [
-        "eitherOrder",
-        [
-          "choice", "center", "span-all", "left", "span-left", "right", "span-right", "x-start",
-          "span-x-start", "x-end", "span-x-end", "self-x-start", "span-self-x-start",
-          "self-x-end", "span-self-x-end"
-        ],
-        [
-          "choice", "center", "span-all", "top", "span-top", "bottom", "span-bottom", "y-start",
-          "span-y-start", "y-end", "span-y-end", "self-y-start", "span-self-y-start",
-          "self-y-end", "span-self-y-end"
-        ]
-      ],
-      [
-        "eitherOrder",
-        [
-          "choice", "center", "span-all", "block-start", "span-block-start", "block-end",
-          "span-block-end", "self-block-start", "span-self-block-start", "self-block-end",
-          "span-self-block-end"
-        ],
-        [
-          "choice", "center", "span-all", "inline-start", "span-inline-start", "inline-end",
-          "span-inline-end", "self-inline-start", "span-self-inline-start", "self-inline-end",
-          "span-self-inline-end"
-        ]
-      ],
-      [
-        "times",
-        [
-          "choice", "center", "span-all", "start", "span-start", "end", "span-end", "self-start",
-          "span-self-start", "self-end", "span-self-end"
-        ],
-        1,
-        2
-      ]
-    ],
-    "tactics": [
-      "times",
-      ["choice", "flip-block", "flip-inline", "flip-start", "flip-x", "flip-y"],
-      1,
-      3
-    ],
-    "fallbacks": [
-      "choice",
-      "none",
-      ["list", ["choice", ["eitherOrder", "<dashed>", "$tactics"], "$area"]]
-    ],
-    "tryOrder": [
-      "choice", "normal", "most-width", "most-height", "most-block-size", "most-inline-size"
-    ],
-    "axis": ["choice", ["choice", "x", "y", "z"], ["times", "$number", 3]],
-    "rotation": [
-      "choice",
-      ["sequence", ["optional", "$axis"], "$angle"],
-      ["sequence", "$angle", "$axis"]
-    ],
-    "flexDirection": ["choice", "row", "row-reverse", "column", "column-reverse"],
-    "wrap": ["choice", "nowrap", "wrap", "wrap-reverse"],
-    "basis": ["choice", "$preferred", "content"],
-    "breadth": ["choice", "$distance", ["choice", "auto", "min-content", "max-content"]],
-    "trackBreadth": ["choice", "$breadth", "<flex>"],
-    "track": ["choice", "$trackBreadth", "minmax()", "fit-content()"],
-    "tracks": [
-      "choice",
-      "none",
-      [
-        "sequence",
-        ["optional", "<brackets>"],
-        ["oneOrMore", ["choice", "$track", "repeat()"], ["optional", "<brackets>"]]
-      ],
-      ["sequence", "subgrid", ["repeat", ["choice", "<brackets>", "repeat()@name-repeat"]]]
-    ],
-    "areas": [
-      "oneOrMore",
-      ["optional", "<brackets>"],
-      "<string>",
-      ["optional", "$track"],
-      ["optional", "<brackets>"]
-    ],
-    "template": [
-      "choice",
-      "none",
-      ["sequence", "$tracks", "/", "$tracks"],
-      ["sequence", "$areas", ["optional", "/", "$tracks"]]
-    ],
-    "autoFlow": [
-      "choice",
-      "auto-flow",
-      ["sequence", "auto-flow", "dense"],
-      ["sequence", "dense", "auto-flow"]
-    ],
-    "gridLine": [
-      "choice",
-      "auto",
-      ["eitherOrder", "$integer", "<custom>"],
-      ["sequence", "span", ["eitherOrder", "$integer", "<custom>"]],
-      ["sequence", ["eitherOrder", "$integer", "<custom>"], "span"],
-      ["sequence", "$integer", "span", "<custom>"],
-      ["sequence", "<custom>", "span", "$integer"]
-    ],
-    "itemDirection": ["choice", "auto", "$flexDirection"],
-    "itemWrap": [
-      "choice",
-      "wrap-reverse",
-      ["eitherOrder", ["choice", "auto", "nowrap", "wrap"], ["choice", "normal", "reverse"]]
-    ],
-    "itemPack": ["choice", "normal", ["eitherOrder", "dense", "balance"]],
-    "tolerance": ["choice", "$gap", "infinite"],
-    "columnWidth": ["choice", "auto", "$lengthValue"],
-    "columnCount": ["choice", "auto", "$integer"],
-    "edge": [
-      "choice",
-      "text",
-      [
-        "sequence",
-        ["choice", "text", "ideographic", "ideographic-ink", "cap", "ex"],
-        ["optional", ["choice", "text", "ideographic", "ideographic-ink", "alphabetic"]]
-      ]
-    ],
-    "trim": ["choice", "none", "trim-start", "trim-end", "trim-both"],
-    "baselineShift": [
-      "choice",
-      "$distance",
-      ["choice", "baseline", "sub", "super", "top", "center", "bottom"]
-    ],
-    "alignmentBaseline": [
-      "choice", "baseline", "text-bottom", "alphabetic", "ideographic", "middle", "central",
-      "mathematical", "text-top", "bottom", "top", "before-edge", "text-before-edge",
-      "after-edge", "text-after-edge", "auto", "hanging"
-    ],
-    "geometry": ["choice", "$visual", "margin-box"],
-    "shape": [
-      "choice", "inset()", "rect()", "xywh()", "circle()", "ellipse()", "polygon()", "path()",
-      "shape()"
-    ],
-    "rounding": [
-      "optional",
-      "round",
-      ["times", "$distance", 1, 4],
-      ["optional", "/", ["times", "$distance", 1, 4]]
-    ],
-    "radius": ["choice", "$distance", ["choice", "closest-side", "farthest-side"]],
-    "fillRule": ["choice", "nonzero", "evenodd"],
-    "turn": ["choice", "$angle", "<zero>"],
-    "perspective": ["choice", "none", "$lengthValue"],
-    "transforms": [
-      "choice", "matrix()", "matrix3d()", "translate()", "translatex()", "translatey()",
-      "translatez()", "translate3d()", "scale()", "scalex()", "scaley()", "scalez()",
-      "scale3d()", "rotate()", "rotatex()", "rotatey()", "rotatez()", "rotate3d()", "skew()",
-      "skewx()", "skewy()", "perspective()"
-    ],
-    "modal": ["choice", "auto", "$lengthValue"],
-    "raySize": [
-      "choice", "closest-side", "closest-corner", "farthest-side", "farthest-corner", "sides"
-    ],
-    "path": [
-      "choice",
-      "none",
-      ["eitherOrder", ["choice", "$shape", "ray()", "$url"], "$visual"]
-    ],
-    "offsetAnchor": ["choice", "auto", "$position"],
-    "offsetPosition": ["choice", "normal", "$offsetAnchor"],
-    "offsetRotate": ["eitherOrder", ["choice", "auto", "reverse"], "$angle"],
-    "easing": [
-      "choice", "linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end",
-      "linear()", "cubic-bezier()", "steps()"
-    ],
-    "linearStop": [
-      "choice",
-      ["sequence", "$number", ["times", "$percent", 0, 2]],
-      ["sequence", ["times", "$percent", 1, 2], "$number"]
-    ],
-    "iterations": ["choice", "infinite", "$number"],
-    "playState": ["choice", "running", "paused"],
-    "animationDirection": ["choice", "normal", "reverse", "alternate", "alternate-reverse"],
-    "fillMode": ["choice", "none", "forwards", "backwards", "both"],
-    "animationName": ["choice", "<string>", "<custom>"],
-    "composition": ["choice", "replace", "add", "accumulate"],
-    "duration": ["choice", "auto", "$time"],
-    "transitionBehavior": ["choice", "normal", "allow-discrete"],
-    "timelineAxis": ["choice", "block", "inline", "x", "y"],
-    "timelineSource": ["choice", "root", "nearest", "self"],
-    "timelineName": ["choice", "none", "<dashed>"],
-    "timelineInset": ["times", ["choice", "auto", "$distance"], 1, 2],
-    "timeline": [
-      "choice",
-      "$timelineName",
-      ["choice", "auto", "scroll()", "view()", "pointer()"]
-    ],
-    "rangeName": [
-      "choice", "cover", "contain", "entry", "exit", "entry-crossing", "exit-crossing", "fill",
-      "fit"
-    ],
-    "rangeEdge": [
-      "choice",
-      "normal",
-      "$distance",
-      ["sequence", "$rangeName", ["optional", "$distance"]]
-    ],
-    "rangePair": ["times", "$rangeEdge", 1, 2],
-    "animationAction": [
-      "choice", "none", "play", "play-once", "play-forwards", "play-backwards", "pause", "reset",
-      "replay"
-    ],
-    "activeEdge": ["choice", "auto", "$rangeEdge"],
-    "triggerSource": [
-      "choice",
-      "none",
-      "auto",
-      ["oneOrMore", ["choice", "<dashed>", ["choice", "scroll()", "view()", "pointer()"]]]
-    ],
-    "overflow": ["choice", "visible", "hidden", "clip", "scroll", "auto", "overlay"],
-    "ellipsis": ["choice", "auto", "none", "<string>"],
-    "overscroll": ["choice", "auto", "contain", "none"],
-    "cursor": [
-      "choice", "auto", "default", "none", "context-menu", "help", "pointer", "progress", "wait",
-      "cell", "crosshair", "text", "vertical-text", "alias", "copy", "move", "no-drop",
-      "not-allowed", "grab", "grabbing", "e-resize", "n-resize", "ne-resize", "nw-resize",
-      "s-resize", "se-resize", "sw-resize", "w-resize", "ew-resize", "ns-resize", "nesw-resize",
-      "nwse-resize", "col-resize", "row-resize", "all-scroll", "zoom-in", "zoom-out"
-    ],
-    "events": [
-      "oneOrMore",
-      [
-        "choice",
-        [
-          "choice", "click()", "dblclick()", "pointerenter()", "pointerleave()", "pointerup()",
-          "pointerdown()", "focusin()", "focusout()", "input()", "change()"
-        ],
-        "keypress()"
-      ]
-    ],
-    "eventSource": ["choice", "none", ["sequence", "$events", ["optional", "/", "$events"]]]
+  "types": {
+    "3d-position": "<position> [/ [front | center | back | <length-percentage> | [front | back] <length-percentage>]]?",
+    "absolute-size": "xx-small | x-small | small | medium | large | x-large | xx-large | xxx-large",
+    "alpha-value": "<number> | <percentage>",
+    "anchor-name": "<dashed-ident>",
+    "anchor-side": "inside | outside | top | left | right | bottom | start | end | self-start | self-end | <percentage> | center | front | back | origin",
+    "anchor-size": "width | height | block | inline | self-block | self-inline | depth",
+    "angle-percentage": "<angle> | <percentage>",
+    "angular-color-hint": "<angle-percentage> | <zero>",
+    "angular-color-stop": "<color> <color-stop-angle>?",
+    "angular-color-stop-list": "<angular-color-stop>, [<angular-color-hint>?, <angular-color-stop>]#?",
+    "animateable-feature": "scroll-position | contents | <custom-ident except will-change none all auto>",
+    "animation-action": "none | play | play-once | play-forwards | play-backwards | pause | reset | replay",
+    "arc-command": "arc <command-end-point> [of <length-percentage>{1,2} && <arc-sweep>? && <arc-size>? && [rotate <angle>]?]",
+    "arc-size": "large | small",
+    "arc-sweep": "cw | ccw",
+    "attachment": "scroll | fixed | local",
+    "auto-line-color-list": "<line-color-or-repeat>#?, <auto-repeat-line-color>, <line-color-or-repeat>#?",
+    "auto-line-style-list": "<line-style-or-repeat>#?, <auto-repeat-line-style>, <line-style-or-repeat>#?",
+    "auto-line-width-list": "<line-width-or-repeat>#?, <auto-repeat-line-width>, <line-width-or-repeat>#?",
+    "auto-repeat": "repeat([auto-fill | auto-fit], [<line-names>? <track-size>]+ <line-names>?)",
+    "auto-repeat-line-color": "repeat(auto, <color>#)",
+    "auto-repeat-line-style": "repeat(auto, <line-style>#)",
+    "auto-repeat-line-width": "repeat(auto, <line-width>#)",
+    "auto-track-list": "[<line-names>? [<fixed-size> | <fixed-repeat>]]* <line-names>? <auto-repeat> [<line-names>? [<fixed-size> | <fixed-repeat>]]* <line-names>?",
+    "autospace": "no-autospace | [ideograph-alpha || ideograph-numeric || punctuation] || [insert | replace]",
+    "axis": "block | inline | x | y",
+    "baseline-position": "[first | last]? && baseline",
+    "basic-shape": "<inset()> | <xywh()> | <rect()> | <circle()> | <ellipse()> | <polygon()> | <path()> | <shape()>",
+    "bg-clip": "<visual-box> | border-area || text",
+    "bg-image": "<image> | none",
+    "bg-layer": "<bg-image> || <bg-position> [/ <bg-size>]? || <repeat-style> || <attachment> || <bg-clip> || <visual-box>",
+    "bg-position": "<position> | <position-three>",
+    "bg-size": "[<length-percentage> | auto]{1,2} | cover | contain",
+    "blend-mode": "normal | darken | multiply | color-burn | lighten | screen | color-dodge | overlay | soft-light | hard-light | difference | exclusion | hue | saturation | color | luminosity",
+    "border-radius": "<slash-separated-border-radius-syntax> | <legacy-border-radius-syntax>",
+    "box-size": "<length-percentage> | <box-size-keyword>",
+    "box-size-keyword": "stretch | contain | min-content | max-content | fit-content | <fit-content()> | <calc-size()> | <anchor-size()>",
+    "calc-size-basis": "<calc-size()> | any | auto | content | stretch | contain | min-content | max-content | fit-content | <anchor-size()> | <calc-sum>",
+    "cf-image": "[<image> | <color>] && <percentage>?",
+    "clip-source": "<url>",
+    "color": "<color-base> | currentcolor | <system-color> | <contrast-color()> | <device-cmyk()> | light-dark(<color>, <color>)",
+    "color-base": "<hex-color> | <color-function> | <named-color> | <color-mix()> | transparent",
+    "color-font-tech": "color-colrv0 | color-colrv1 | color-svg | color-sbix | color-cbdt",
+    "color-function": "<rgb()> | <rgba()> | <hsl()> | <hsla()> | <hwb()> | <lab()> | <lch()> | <oklab()> | <oklch()> | <ictcp()> | <jzazbz()> | <jzczhz()> | <alpha()> | <color()> | <hdr-color()> | <color-hdr()>",
+    "color-interpolation-method": "in [<rectangular-color-space> | <polar-color-space> <hue-interpolation-method>? | <custom-color-space>]",
+    "color-stop-angle": "[<angle-percentage> | <zero>]{1,2}",
+    "color-stop-length": "<length-percentage>{1,2}",
+    "color-stop-list": "<linear-color-stop>, [<linear-color-hint>?, <linear-color-stop>]#?",
+    "color-stripe": "<color> && [<length-percentage> | <flex>]?",
+    "command-end-point": "to <position> | by <coordinate-pair>",
+    "common-lig-values": "common-ligatures | no-common-ligatures",
+    "compat-auto": "searchfield | textarea | checkbox | radio | menulist | listbox | meter | progress-bar | button",
+    "compat-special": "textfield | menulist-button",
+    "compositing-operator": "add | subtract | intersect | exclude",
+    "conic-gradient-syntax": "[[from [<angle> | <zero>]]? [at <position>]? || <color-interpolation-method>]?, <angular-color-stop-list>",
+    "container-name": "<custom-ident except none and not or>",
+    "content-distribution": "space-between | space-around | space-evenly | stretch",
+    "content-list": "[<string> | <image> | contents | <quote> | <leader()> | <target> | <string()> | <content()> | <counter> | element(<custom-ident>, [first | start | last | first-except]?)]+",
+    "content-position": "center | start | end | flex-start | flex-end",
+    "content-replacement": "<image>",
+    "contextual-alt-values": "contextual | no-contextual",
+    "control-point": "<position> | <relative-control-point>",
+    "coord-box": "<paint-box> | view-box",
+    "coordinate-pair": "<length-percentage>{2}",
+    "corner-shape-value": "round | scoop | bevel | notch | square | squircle | <superellipse()>",
+    "counter": "<counter()> | <counters()>",
+    "counter-name": "<custom-ident except none>",
+    "counter-style": "<counter-style-name> | <symbols()>",
+    "counter-style-name": "<custom-ident except none>",
+    "css-wide-keyword": "initial | inherit | unset | revert | revert-layer",
+    "cubic-bezier-easing-function": "ease | ease-in | ease-out | ease-in-out | cubic-bezier(<number>, <number>, <number>, <number>)",
+    "cursor-image": "<image> [<number>{2}]?",
+    "cursor-predefined": "auto | default | none | context-menu | help | pointer | progress | wait | cell | crosshair | text | vertical-text | alias | copy | move | no-drop | not-allowed | grab | grabbing | e-resize | n-resize | ne-resize | nw-resize | s-resize | se-resize | sw-resize | w-resize | ew-resize | ns-resize | nesw-resize | nwse-resize | col-resize | row-resize | all-scroll | zoom-in | zoom-out",
+    "curve-command": "curve [to <position> with <control-point> [/ <control-point>]? | by <coordinate-pair> with <relative-control-point> [/ <relative-control-point>]?]",
+    "custom-color-space": "<dashed-ident>",
+    "declaration-value": "<component>+ | <block>",
+    "discretionary-lig-values": "discretionary-ligatures | no-discretionary-ligatures",
+    "display-box": "contents | none",
+    "display-inside": "flow | flow-root | table | flex | grid | grid-lanes | ruby | math | layout(<ident>)",
+    "display-internal": "table-row-group | table-header-group | table-footer-group | table-row | table-cell | table-column-group | table-column | table-caption | ruby-base | ruby-text | ruby-base-container | ruby-text-container",
+    "display-legacy": "inline-block | inline-table | inline-flex | inline-grid",
+    "display-listitem": "<display-outside>? && [flow | flow-root]? && list-item",
+    "display-outside": "block | inline | run-in",
+    "easing-function": "linear | <linear-easing-function> | <cubic-bezier-easing-function> | <step-easing-function>",
+    "east-asian-variant-values": "jis78 | jis83 | jis90 | jis04 | simplified | traditional",
+    "east-asian-width-values": "full-width | proportional-width",
+    "event-function": "<click()> | <dblclick()> | <pointerenter()> | <pointerleave()> | <pointerup()> | <pointerdown()> | <keypress()> | <focusin()> | <focusout()> | <input()> | <change()>",
+    "explicit-track-list": "[<line-names>? <track-size>]+ <line-names>?",
+    "family-name": "<string> | <custom-ident except male female neutral preserve> | <custom-ident>{2,}",
+    "feature-tag-value": "<opentype-tag> [<integer> | on | off]?",
+    "fill-box": "match-parent | fill-box | stroke-box | content-box | padding-box | border-box",
+    "fill-image": "none | <image> | child | child(<integer>)",
+    "fill-layer": "<fill-image> || <position> [/ <bg-size>]? || <repeat-style> || <fill-box>",
+    "filter-function": "<blur()> | <brightness()> | <contrast()> | <drop-shadow()> | <grayscale()> | <hue-rotate()> | <invert()> | <opacity()> | <sepia()> | <saturate()>",
+    "filter-value-list": "[<filter-function> | <url>]+",
+    "final-bg-layer": "<bg-image> || <bg-position> [/ <bg-size>]? || <repeat-style> || <attachment> || <bg-clip> || <visual-box> || <'background-color'>",
+    "fixed-breadth": "<length-percentage>",
+    "fixed-repeat": "repeat(<integer>, [<line-names>? <fixed-size>]+ <line-names>?)",
+    "fixed-size": "<fixed-breadth> | minmax(<fixed-breadth>, <track-breadth>) | minmax(<inflexible-breadth>, <fixed-breadth>)",
+    "flex-factors": "<'flex-grow'> <'flex-shrink'>?",
+    "font-family-name": "<string> | <custom-ident except serif sans-serif system-ui cursive fantasy math monospace ui-serif ui-sans-serif ui-monospace ui-rounded caption icon menu message-box small-caption status-bar> | <custom-ident>{2,}",
+    "font-feature-value-name": "<ident>",
+    "font-features-tech": "features-opentype | features-aat | features-graphite",
+    "font-format": "<string> | collection | embedded-opentype | opentype | svg | truetype | woff | woff2",
+    "font-src": "<url> format(<font-format>)? tech(<font-tech>#)? | local(<font-family-name>)",
+    "font-src-list": "<font-src>#",
+    "font-tech": "<font-features-tech> | <color-font-tech> | variations | palettes | incremental",
+    "font-variant-css2": "normal | small-caps",
+    "font-weight-absolute": "normal | bold | <number>",
+    "font-width-css3": "normal | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded",
+    "gap-auto-repeat-rule": "repeat(auto, <gap-rule>#)",
+    "gap-auto-rule-list": "<gap-rule-or-repeat>#?, <gap-auto-repeat-rule>, <gap-rule-or-repeat>#?",
+    "gap-repeat-rule": "repeat(<integer>, <gap-rule>#)",
+    "gap-rule": "<line-width> || <line-style> || <color>",
+    "gap-rule-list": "<gap-rule-or-repeat>#",
+    "gap-rule-or-repeat": "<gap-rule> | <gap-repeat-rule>",
+    "generic-font-complete": "serif | sans-serif | system-ui | cursive | fantasy | math | monospace",
+    "generic-font-family": "<generic-font-script-specific> | <generic-font-complete> | <generic-font-incomplete>",
+    "generic-font-incomplete": "ui-serif | ui-sans-serif | ui-monospace | ui-rounded",
+    "generic-font-script-specific": "generic(fangsong) | generic(kai) | generic(khmer-mul) | generic(nastaliq)",
+    "generic-voice": "[child | young | old]? [male | female | neutral] <integer>?",
+    "geometry-box": "<shape-box> | fill-box | stroke-box | view-box",
+    "gradient": "<linear-gradient()> | <repeating-linear-gradient()> | <radial-gradient()> | <repeating-radial-gradient()> | <conic-gradient()> | <repeating-conic-gradient()>",
+    "grid-line": "auto | <custom-ident except span auto> | <integer> && <custom-ident except span auto>? | span && [<integer> || <custom-ident except span auto>]",
+    "historical-lig-values": "historical-ligatures | no-historical-ligatures",
+    "horizontal-line-command": "hline [to [<length-percentage> | left | center | right | x-start | x-end] | by <length-percentage>]",
+    "hue": "<number> | <angle>",
+    "hue-interpolation-method": "[shorter | longer | increasing | decreasing] hue",
+    "id": "<hash>",
+    "image": "<url> | <image()> | <image-set()> | <-webkit-image-set()> | <cross-fade()> | <element()> | <gradient> | <paint()> | <filter()> | light-dark([<image> | none], [<image> | none])",
+    "image-1d": "<stripes()>",
+    "image-set-option": "[<image> | <string>] [<resolution> || type(<string>)]?",
+    "image-src": "<url> | <string>",
+    "image-tags": "ltr | rtl",
+    "inflexible-breadth": "<length-percentage> | min-content | max-content | auto",
+    "inset-value": "<length-percentage> | overlap-join",
+    "isolation-mode": "auto | isolate",
+    "keyframes-name": "<custom-ident except none> | <string>",
+    "leader-type": "dotted | solid | space | <string>",
+    "legacy-border-radius-syntax": "<length-percentage>{1,2}",
+    "length-percentage": "<length> | <percentage>",
+    "line-color-list": "<line-color-or-repeat>#",
+    "line-color-or-repeat": "<color> | <repeat-line-color>",
+    "line-command": "line <command-end-point>",
+    "line-name-list": "[<line-names> | <name-repeat>]+",
+    "line-style": "none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset",
+    "line-style-list": "<line-style-or-repeat>#",
+    "line-style-or-repeat": "<line-style> | <repeat-line-style>",
+    "line-width": "<length> | thin | medium | thick",
+    "line-width-list": "<line-width-or-repeat>#",
+    "line-width-or-repeat": "<line-width> | <repeat-line-width>",
+    "linear-color-hint": "<length-percentage>",
+    "linear-color-stop": "<color> <color-stop-length>?",
+    "linear-easing-function": "linear(<linear-stop>, <linear-stop>#)",
+    "linear-gradient-syntax": "[[<angle> | <zero> | to <side-or-corner>] || <color-interpolation-method>]?, <color-stop-list>",
+    "linear-stop": "<number> && <linear-stop-length>?",
+    "linear-stop-length": "<percentage>{1,2}",
+    "marker-ref": "<url>",
+    "mask-layer": "<mask-reference> || <position> [/ <bg-size>]? || <repeat-style> || <geometry-box> || [<geometry-box> | no-clip] || <compositing-operator> || <masking-mode>",
+    "mask-reference": "none | <image> | <mask-source>",
+    "mask-source": "<url>",
+    "masking-mode": "alpha | luminance | match-source",
+    "move-command": "move <command-end-point>",
+    "name-repeat": "repeat([<integer> | auto-fill], <line-names>+)",
+    "named-color": "aliceblue | antiquewhite | aqua | aquamarine | azure | beige | bisque | black | blanchedalmond | blue | blueviolet | brown | burlywood | cadetblue | chartreuse | chocolate | coral | cornflowerblue | cornsilk | crimson | cyan | darkblue | darkcyan | darkgoldenrod | darkgray | darkgreen | darkgrey | darkkhaki | darkmagenta | darkolivegreen | darkorange | darkorchid | darkred | darksalmon | darkseagreen | darkslateblue | darkslategray | darkslategrey | darkturquoise | darkviolet | deeppink | deepskyblue | dimgray | dimgrey | dodgerblue | firebrick | floralwhite | forestgreen | fuchsia | gainsboro | ghostwhite | gold | goldenrod | gray | green | greenyellow | grey | honeydew | hotpink | indianred | indigo | ivory | khaki | lavender | lavenderblush | lawngreen | lemonchiffon | lightblue | lightcoral | lightcyan | lightgoldenrodyellow | lightgray | lightgreen | lightgrey | lightpink | lightsalmon | lightseagreen | lightskyblue | lightslategray | lightslategrey | lightsteelblue | lightyellow | lime | limegreen | linen | magenta | maroon | mediumaquamarine | mediumblue | mediumorchid | mediumpurple | mediumseagreen | mediumslateblue | mediumspringgreen | mediumturquoise | mediumvioletred | midnightblue | mintcream | mistyrose | moccasin | navajowhite | navy | oldlace | olive | olivedrab | orange | orangered | orchid | palegoldenrod | palegreen | paleturquoise | palevioletred | papayawhip | peachpuff | peru | pink | plum | powderblue | purple | rebeccapurple | red | rosybrown | royalblue | saddlebrown | salmon | sandybrown | seagreen | seashell | sienna | silver | skyblue | slateblue | slategray | slategrey | snow | springgreen | steelblue | tan | teal | thistle | tomato | turquoise | violet | wheat | white | whitesmoke | yellow | yellowgreen",
+    "number-percentage": "<number> | <percentage>",
+    "numeric-figure-values": "lining-nums | oldstyle-nums",
+    "numeric-fraction-values": "diagonal-fractions | stacked-fractions",
+    "numeric-spacing-values": "proportional-nums | tabular-nums",
+    "offset-path": "<ray()> | <url> | <basic-shape>",
+    "opacity-value": "<number> | <percentage>",
+    "opentype-tag": "<string>",
+    "outline-line-style": "none | dotted | dashed | solid | double | groove | ridge | inset | outset",
+    "overflow-position": "unsafe | safe",
+    "page-size": "a5 | a4 | a3 | b5 | b4 | jis-b5 | jis-b4 | letter | legal | ledger",
+    "paint-box": "<visual-box> | fill-box | stroke-box",
+    "palette-identifier": "<dashed-ident>",
+    "polar-color-space": "hsl | hwb | lch | oklch",
+    "position": "<position-one> | <position-two> | <position-four>",
+    "position-area": "[[left | center | right | span-left | span-right | x-start | x-end | span-x-start | span-x-end | self-x-start | self-x-end | span-self-x-start | span-self-x-end | span-all | origin] && [top | center | bottom | span-top | span-bottom | y-start | y-end | span-y-start | span-y-end | self-y-start | self-y-end | span-self-y-start | span-self-y-end | span-all | origin] | [block-start | center | block-end | span-block-start | span-block-end | span-all | origin] && [inline-start | center | inline-end | span-inline-start | span-inline-end | span-all | origin] | [self-block-start | center | self-block-end | span-self-block-start | span-self-block-end | span-all | origin] && [self-inline-start | center | self-inline-end | span-self-inline-start | span-self-inline-end | span-all | origin] | [start | center | end | span-start | span-end | span-all | origin]{2} | [self-start | center | self-end | span-self-start | span-self-end | span-all | origin]{2}] [/ <position-area-z>]? | left | center | right | span-left | span-right | x-start | x-end | span-x-start | span-x-end | self-x-start | self-x-end | span-self-x-start | span-self-x-end | span-all | origin | top | bottom | span-top | span-bottom | y-start | y-end | span-y-start | span-y-end | self-y-start | self-y-end | span-self-y-start | span-self-y-end | block-start | block-end | span-block-start | span-block-end | inline-start | inline-end | span-inline-start | span-inline-end | self-block-start | self-block-end | span-self-block-start | span-self-block-end | self-inline-start | self-inline-end | span-self-inline-start | span-self-inline-end | start | end | span-start | span-end | self-start | self-end | span-self-start | span-self-end | <position-area-z>",
+    "position-area-z": "front | center | back | span-front | span-back | span-all",
+    "position-four": "[left | right | x-start | x-end] <length-percentage> && [top | bottom | y-start | y-end] <length-percentage> | [block-start | block-end] <length-percentage> && [inline-start | inline-end] <length-percentage> | [[start | end] <length-percentage>]{2}",
+    "position-one": "left | center | right | top | bottom | x-start | x-end | y-start | y-end | block-start | block-end | inline-start | inline-end | <length-percentage>",
+    "position-three": "[left | center | right] && [top | bottom] <length-percentage> | [left | right] <length-percentage> && [top | center | bottom]",
+    "position-two": "[left | center | right | x-start | x-end] && [top | center | bottom | y-start | y-end] | [left | center | right | x-start | x-end | <length-percentage>] [top | center | bottom | y-start | y-end | <length-percentage>] | [block-start | center | block-end] && [inline-start | center | inline-end] | [start | center | end]{2}",
+    "predefined-rgb": "srgb | srgb-linear | display-p3 | display-p3-linear | a98-rgb | prophoto-rgb | rec2020 | rec2100-pq | rec2100-hlg | rec2100-linear",
+    "progress": "[<percentage> | <number> | <custom-ident except none auto> | <scroll()> | <view()> | <pointer()>] && [by <easing-function>]?",
+    "quote": "open-quote | close-quote | no-open-quote | no-close-quote",
+    "radial-extent": "closest-corner | closest-side | farthest-corner | farthest-side",
+    "radial-gradient-syntax": "[[circle || [<radial-extent> | <length-percentage>] | ellipse || <radial-size>]? [at <position>]? || <color-interpolation-method>]?, <color-stop-list>",
+    "radial-size": "<radial-extent>{1,2} | <length-percentage>{1,2}",
+    "ratio": "<number> [/ <number>]?",
+    "ray-size": "closest-side | closest-corner | farthest-side | farthest-corner | sides",
+    "rectangular-color-space": "srgb | srgb-linear | display-p3 | display-p3-linear | a98-rgb | prophoto-rgb | rec2020 | lab | oklab | <xyz-space>",
+    "relative-control-point": "<coordinate-pair> [from [start | end | origin]]?",
+    "relative-size": "larger | smaller",
+    "repeat-line-color": "repeat(<integer>, <color>#)",
+    "repeat-line-style": "repeat(<integer>, <line-style>#)",
+    "repeat-line-width": "repeat(<integer>, <line-width>#)",
+    "repeat-style": "repeat-x | repeat-y | repeat-block | repeat-inline | <repetition>{1,2}",
+    "repetition": "repeat | space | round | no-repeat",
+    "scroller": "root | nearest | self",
+    "self-position": "center | start | end | self-start | self-end | flex-start | flex-end",
+    "semitones": "<semitone>",
+    "shadow": "<color>? && <length>{2,4} && inset?",
+    "shape-box": "<visual-box> | margin-box",
+    "shape-command": "<move-command> | <line-command> | close | <horizontal-line-command> | <vertical-line-command> | <curve-command> | <smooth-command> | <arc-command>",
+    "side-or-corner": "[left | right] || [top | bottom]",
+    "single-animation": "<'animation-duration'> || <easing-function> || <'animation-delay'> || <single-animation-iteration-count> || <single-animation-direction> || <single-animation-fill-mode> || <single-animation-play-state> || [none | <keyframes-name>] || <single-animation-timeline>",
+    "single-animation-composition": "replace | add | accumulate",
+    "single-animation-direction": "normal | reverse | alternate | alternate-reverse",
+    "single-animation-fill-mode": "none | forwards | backwards | both",
+    "single-animation-iteration-count": "infinite | <number>",
+    "single-animation-play-state": "running | paused",
+    "single-animation-timeline": "auto | none | <custom-ident> | <scroll()> | <view()> | <pointer()>",
+    "single-transition-property": "all | <custom-ident except none>",
+    "slash-separated-border-radius-syntax": "<length-percentage> [/ <length-percentage>]?",
+    "smooth-command": "smooth [to <position> [with <control-point>]? | by <coordinate-pair> [with <relative-control-point>]?]",
+    "source": "root | nearest | self",
+    "spacing-trim": "space-all | normal | space-first | trim-start | trim-both | trim-all",
+    "spread-shadow": "<'box-shadow-color'>? && [none | <length>{2}] [<'box-shadow-blur'> <'box-shadow-spread'>?]? && <'box-shadow-position'>?",
+    "step-easing-function": "step-start | step-end | steps(<integer>, <step-position>?)",
+    "step-position": "jump-start | jump-end | jump-none | jump-both | start | end",
+    "svg-paint-2": "none | <color> | <url> [none | <color>]? | context-fill | context-stroke",
+    "symbol": "<string> | <image> | <custom-ident>",
+    "symbols-type": "cyclic | numeric | alphabetic | symbolic | fixed",
+    "system-color": "accentcolor | accentcolortext | activeborder | activecaption | activetext | appworkspace | background | buttonborder | buttonface | buttonhighlight | buttonshadow | buttontext | canvas | canvastext | captiontext | field | fieldtext | graytext | highlight | highlighttext | inactiveborder | inactivecaption | inactivecaptiontext | infobackground | infotext | linktext | mark | marktext | menu | menutext | scrollbar | selecteditem | selecteditemtext | threeddarkshadow | threedface | threedhighlight | threedlightshadow | threedshadow | visitedtext | window | windowframe | windowtext",
+    "system-font-family-name": "caption | icon | menu | message-box | small-caption | status-bar",
+    "target": "<target-counter()> | <target-counters()> | <target-text()>",
+    "target-name": "<string>",
+    "text-edge": "[text | ideographic | ideographic-ink] | [text | ideographic | ideographic-ink | cap | ex] [text | ideographic | ideographic-ink | alphabetic]",
+    "timeline-range-center-subject": "source | target",
+    "timeline-range-name": "cover | contain | entry | exit | entry-crossing | exit-crossing | fill | fit",
+    "track-breadth": "<length-percentage> | <flex> | min-content | max-content | auto",
+    "track-list": "[<line-names>? [<track-size> | <track-repeat>]]+ <line-names>?",
+    "track-repeat": "repeat(<integer>, [<line-names>? <track-size>]+ <line-names>?)",
+    "track-size": "<track-breadth> | minmax(<inflexible-breadth>, <track-breadth>) | fit-content(<length-percentage>)",
+    "transform-function": "<matrix()> | <translate()> | <translatex()> | <translatey()> | <scale()> | <scalex()> | <scaley()> | <rotate()> | <skew()> | <skewx()> | <skewy()> | <matrix3d()> | <translate3d()> | <translatez()> | <scale3d()> | <scalez()> | <rotate3d()> | <rotatex()> | <rotatey()> | <rotatez()> | <perspective()> | <transform-mix()>",
+    "transform-list": "<transform-function>+",
+    "transition-behavior-value": "normal | allow-discrete",
+    "try-size": "most-width | most-height | most-block-size | most-inline-size",
+    "try-tactic": "flip-block || flip-inline || flip-start || flip-x || flip-y",
+    "url": "<url-token> | <url()> | <src()>",
+    "url-modifier": "<ident> | <function> | crossorigin(anonymous | use-credentials) | integrity(<string>) | referrerpolicy(no-referrer | no-referrer-when-downgrade | same-origin | origin | strict-origin | origin-when-cross-origin | strict-origin-when-cross-origin | unsafe-url)",
+    "vertical-line-command": "vline [to [<length-percentage> | top | center | bottom | y-start | y-end] | by <length-percentage>]",
+    "visual-box": "content-box | padding-box | border-box",
+    "xyz-space": "xyz | xyz-d50 | xyz-d65"
   },
-  "properties": [
-    ["all", "$cssWide"],
-    ["container-name", "$containerName"],
-    ["container-type", "$containerType"],
-    ["container", ["sequence", "$containerName", ["optional", "/", "$containerType"]]],
-    [
-      "contain",
-      [
-        "choice",
-        ["choice", "none", "strict", "content"],
-        ["unordered", ["choice", "size", "inline-size"], "layout", "style", "paint"]
-      ]
-    ],
-    ["content-visibility", ["choice", "visible", "auto", "hidden"]],
-    [
-      [
-        "color", "background-color", "border-top-color", "border-right-color",
-        "border-bottom-color", "border-left-color", "border-inline-start-color",
-        "border-inline-end-color", "border-block-start-color", "border-block-end-color",
-        "text-decoration-color", "text-emphasis-color", "fill-color"
-      ],
-      "$color"
-    ],
-    [["accent-color", "caret-color"], ["choice", "auto", "$color"]],
-    ["outline-color", ["choice", "invert", "auto", "$color"]],
-    ["border-color", ["times", "$color", 1, 4]],
-    [["border-inline-color", "border-block-color"], ["times", "$color", 1, 2]],
-    [
-      ["opacity", "fill-opacity", "stroke-opacity", "flood-opacity", "stop-opacity"],
-      "$fraction"
-    ],
-    [
-      "color-scheme",
-      [
-        "choice",
-        "normal",
-        ["sequence", ["optional", "only"], ["oneOrMore", "<ident>"], ["optional", "only"]]
-      ]
-    ],
-    ["forced-color-adjust", ["choice", "auto", "none", "preserve-parent-color"]],
-    [["print-color-adjust", "color-adjust"], ["choice", "economy", "exact"]],
-    ["dynamic-range-limit", "$dynamicRange"],
-    [["background-image", "mask-image"], ["list", "$bgImage"]],
-    [["list-style-image", "border-image-source", "mask-border-source"], "$bgImage"],
-    ["object-fit", ["choice", "fill", "contain", "cover", "none", "scale-down"]],
-    ["object-position", "$position"],
-    [
-      "image-rendering",
-      ["choice", "auto", "smooth", "high-quality", "crisp-edges", "pixelated"]
-    ],
-    [
-      "image-orientation",
-      [
-        "choice",
-        ["choice", "from-image", "none", "flip"],
-        ["sequence", "$angle", ["optional", "flip"]]
-      ]
-    ],
-    ["image-resolution", ["eitherOrder", ["choice", "<resolution>", "from-image"], "snap"]],
-    ["image-animation", ["choice", "normal", "running", "paused", "stopped"]],
-    [
-      "background",
-      [
-        "sequence",
-        ["repeat", "$backgroundLayer", ","],
-        [
-          "choice",
-          "$backgroundLayer",
-          [
-            "sequence",
-            ["optional", "$backgroundLayer"],
-            "$color",
-            ["optional", "$backgroundLayer"]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["background-position", "mask-position", "fill-position", "stroke-position"],
-      ["list", "$position"]
-    ],
-    ["background-tbd", ["list", "$backgroundLayer"]],
-    [
-      [
-        "background-repeat-x", "background-repeat-y", "background-repeat-block",
-        "background-repeat-inline"
-      ],
-      ["list", ["choice", "repeat", "space", "round", "no-repeat"]]
-    ],
-    [
-      ["background-position-inline", "background-position-block"],
-      [
-        "list",
-        [
-          "choice",
-          "$coord",
-          ["sequence", ["choice", "start", "end"], ["optional", "$distance"]]
-        ]
-      ]
-    ],
-    [
-      "background-position-x",
-      ["list", ["choice", "$coord", ["sequence", "$horizontal", ["optional", "$distance"]]]]
-    ],
-    [
-      "background-position-y",
-      ["list", ["choice", "$coord", ["sequence", "$vertical", ["optional", "$distance"]]]]
-    ],
-    [["background-size", "mask-size", "fill-size", "stroke-size"], ["list", "$bgSize"]],
-    [
-      ["background-repeat", "mask-repeat", "fill-repeat", "stroke-repeat"],
-      ["list", "$repeatStyle"]
-    ],
-    ["background-attachment", ["list", "$attachment"]],
-    ["background-origin", ["list", "$box"]],
-    ["background-clip", ["list", ["choice", "$box", ["choice", "text", "border-area"]]]],
-    [
-      [
-        "border", "border-top", "border-right", "border-bottom", "border-left", "border-inline",
-        "border-block", "border-inline-start", "border-inline-end", "border-block-start",
-        "border-block-end"
-      ],
-      "$border"
-    ],
-    [
-      "outline",
-      [
-        "unordered",
-        ["choice", "$borderStyle", "auto"],
-        "$borderWidth",
-        ["choice", "$color", "invert"]
-      ]
-    ],
-    ["border-width", ["times", "$borderWidth", 1, 4]],
-    ["border-style", ["times", "$borderStyle", 1, 4]],
-    [["border-inline-width", "border-block-width"], ["times", "$borderWidth", 1, 2]],
-    [["border-inline-style", "border-block-style"], ["times", "$borderStyle", 1, 2]],
-    [
-      [
-        "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
-        "border-inline-start-width", "border-inline-end-width", "border-block-start-width",
-        "border-block-end-width", "outline-width"
-      ],
-      "$borderWidth"
-    ],
-    [
-      [
-        "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
-        "border-inline-start-style", "border-inline-end-style", "border-block-start-style",
-        "border-block-end-style"
-      ],
-      "$borderStyle"
-    ],
-    [
-      "border-radius",
-      [
-        "sequence",
-        ["times", "$distance", 1, 4],
-        ["optional", "/", ["times", "$distance", 1, 4]]
-      ]
-    ],
-    [
-      [
-        "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius",
-        "border-bottom-right-radius", "border-start-start-radius", "border-start-end-radius",
-        "border-end-start-radius", "border-end-end-radius"
-      ],
-      ["times", "$distance", 1, 2]
-    ],
-    ["corner-shape", ["times", "$corner", 1, 4]],
-    [
-      [
-        "corner-top-left-shape", "corner-top-right-shape", "corner-bottom-left-shape",
-        "corner-bottom-right-shape", "corner-start-start-shape", "corner-start-end-shape",
-        "corner-end-start-shape", "corner-end-end-shape"
-      ],
-      "$corner"
-    ],
-    [
-      [
-        "border-top-radius", "border-right-radius", "border-bottom-radius", "border-left-radius",
-        "border-block-start-radius", "border-block-end-radius", "border-inline-start-radius",
-        "border-inline-end-radius"
-      ],
-      "$sideRadius"
-    ],
-    [
-      [
-        "corner-top-shape", "corner-right-shape", "corner-bottom-shape", "corner-left-shape",
-        "corner-block-start-shape", "corner-block-end-shape", "corner-inline-start-shape",
-        "corner-inline-end-shape"
-      ],
-      ["times", "$corner", 1, 2]
-    ],
-    [
-      [
-        "corner-top-left", "corner-top-right", "corner-bottom-left", "corner-bottom-right",
-        "corner-start-start", "corner-start-end", "corner-end-start", "corner-end-end"
-      ],
-      ["eitherOrder", ["times", "$distance", 1, 2], "$corner"]
-    ],
-    [
-      [
-        "corner-top", "corner-right", "corner-bottom", "corner-left", "corner-block-start",
-        "corner-block-end", "corner-inline-start", "corner-inline-end"
-      ],
-      ["eitherOrder", "$sideRadius", ["times", "$corner", 1, 2]]
-    ],
-    [
-      "corner",
-      [
-        "eitherOrder",
-        [
-          "sequence",
-          ["times", "$distance", 1, 4],
-          ["optional", "/", ["times", "$distance", 1, 4]]
-        ],
-        ["times", "$corner", 1, 4]
-      ]
-    ],
-    [
-      "border-limit",
-      [
-        "choice",
-        "all",
-        ["sequence", ["choice", "sides", "corners"], ["optional", "$distance"]],
-        ["sequence", ["choice", "top", "right", "bottom", "left"], "$distance"]
-      ]
-    ],
-    [
-      [
-        "border-top-clip", "border-right-clip", "border-bottom-clip", "border-left-clip",
-        "border-block-start-clip", "border-block-end-clip", "border-inline-start-clip",
-        "border-inline-end-clip", "border-block-clip", "border-inline-clip", "border-clip"
-      ],
-      ["choice", "none", ["oneOrMore", ["choice", "$distance", "<flex>"]]]
-    ],
-    [["border-image-slice", "mask-border-slice"], "$borderSlice"],
-    [["border-image-width", "mask-border-width"], "$borderExtent"],
-    [["border-image-outset", "mask-border-outset"], "$outset"],
-    [["border-image-repeat", "mask-border-repeat"], "$borderRepeat"],
-    [
-      ["border-image", "mask-border"],
-      [
-        "oneOrMore",
-        [
-          "choice",
-          "$bgImage",
-          "$borderRepeat",
-          [
-            "sequence",
-            "$borderSlice",
-            [
-              "optional",
-              "/",
-              [
-                "choice",
-                ["sequence", "$borderExtent", ["optional", "/", "$outset"]],
-                ["sequence", "/", "$outset"]
-              ]
-            ]
-          ]
-        ]
-      ]
-    ],
-    [
-      "box-shadow",
-      [
-        "choice",
-        "none",
-        [
-          "list",
-          [
-            "choice",
-            [
-              "sequence",
-              ["optional", "inset"],
-              ["optional", "$color"],
-              ["times", "$lengthValue", 2, 4],
-              ["optional", "$color"],
-              ["optional", "inset"]
-            ],
-            ["sequence", "$color", "inset", ["times", "$lengthValue", 2, 4]]
-          ]
-        ]
-      ]
-    ],
-    ["text-shadow", ["choice", "none", ["list", "$textShadow"]]],
-    ["outline-offset", "$lengthValue"],
-    ["outline-style", ["choice", "$borderStyle", "auto"]],
-    [["box-shadow-color", "stroke-color"], ["list", "$color"]],
-    ["box-shadow-offset", ["list", ["choice", "none", ["times", "$lengthValue", 1, 2]]]],
-    [["box-shadow-blur", "box-shadow-spread"], ["list", "$lengthValue"]],
-    ["box-shadow-position", ["list", ["choice", "outset", "inset"]]],
-    [["column-rule", "row-rule", "rule"], ["list", ["choice", "$border", "repeat()@gap-rule"]]],
-    [
-      ["column-rule-width", "row-rule-width", "rule-width"],
-      ["list", ["choice", "$borderWidth", "repeat()@gap-rule-width"]]
-    ],
-    [
-      ["column-rule-style", "row-rule-style", "rule-style"],
-      ["list", ["choice", "$borderStyle", "repeat()@gap-rule-style"]]
-    ],
-    [
-      ["column-rule-color", "row-rule-color", "rule-color"],
-      ["list", ["choice", "$color", "repeat()@gap-rule-color"]]
-    ],
-    ["row-rule-break", ["choice", "none", "normal", "intersection"]],
-    ["row-rule-visibility-items", ["choice", "normal", "all", "around", "between"]],
-    ["row-rule-inset", ["sequence", "$insetPair", ["optional", "/", "$insetPair"]]],
-    [["row-rule-inset-start", "row-rule-inset-end"], "$gapInset"],
-    ["row-rule-inset-cap", "$insetPair"],
-    [["row-rule-inset-cap-start", "row-rule-inset-cap-end"], "$gapInset"],
-    ["row-rule-inset-junction", "$insetPair"],
-    [["row-rule-inset-junction-start", "row-rule-inset-junction-end"], "$gapInset"],
-    ["column-rule-break", ["choice", "none", "normal", "intersection"]],
-    ["column-rule-visibility-items", ["choice", "normal", "all", "around", "between"]],
-    ["column-rule-inset", ["sequence", "$insetPair", ["optional", "/", "$insetPair"]]],
-    [["column-rule-inset-start", "column-rule-inset-end"], "$gapInset"],
-    ["column-rule-inset-cap", "$insetPair"],
-    [["column-rule-inset-cap-start", "column-rule-inset-cap-end"], "$gapInset"],
-    ["column-rule-inset-junction", "$insetPair"],
-    [["column-rule-inset-junction-start", "column-rule-inset-junction-end"], "$gapInset"],
-    ["rule-break", ["choice", "none", "normal", "intersection"]],
-    ["rule-visibility-items", ["choice", "normal", "all", "around", "between"]],
-    ["rule-inset", ["sequence", "$insetPair", ["optional", "/", "$insetPair"]]],
-    [["rule-inset-start", "rule-inset-end"], "$gapInset"],
-    ["rule-inset-cap", "$insetPair"],
-    ["rule-inset-junction", "$insetPair"],
-    ["rule-overlap", ["choice", "row-over-column", "column-over-row"]],
-    ["mix-blend-mode", ["choice", "$blend", ["choice", "plus-lighter", "plus-darker"]]],
-    ["background-blend-mode", ["list", "$blend"]],
-    ["isolation", ["choice", "auto", "isolate"]],
-    [
-      "mask",
-      [
-        "list",
-        [
-          "oneOrMore",
-          [
-            "choice", "$bgImage", "$positionSize", "$repeatStyle", "$visual", "no-clip", "$mode",
-            "$composite"
-          ]
-        ]
-      ]
-    ],
-    ["mask-mode", ["list", "$mode"]],
-    ["mask-composite", ["list", "$composite"]],
-    ["mask-clip", ["list", ["choice", "$visual", "no-clip"]]],
-    ["mask-origin", ["list", "$visual"]],
-    [["mask-type", "mask-border-mode"], ["choice", "alpha", "luminance"]],
-    [["filter", "backdrop-filter"], ["choice", "none", "$filtering"]],
-    [
-      ["fill", "stroke", "fill-image", "stroke-image"],
-      ["list", ["choice", "$paint", ["sequence", "$image", ["optional", "$paint"]]]]
-    ],
-    [
-      ["fill-origin", "stroke-origin"],
-      ["choice", "match-parent", "$box", "fill-box", "stroke-box"]
-    ],
-    [["fill-break", "stroke-break"], ["choice", "bounding-box", "slice", "clone"]],
-    ["stroke-align", ["choice", "center", "inset", "outset"]],
-    ["stroke-dash-corner", ["choice", "none", "$lengthValue"]],
-    [
-      "stroke-dash-justify",
-      [
-        "choice",
-        "none",
-        ["eitherOrder", ["choice", "stretch", "compress"], ["eitherOrder", "dashes", "gaps"]]
-      ]
-    ],
-    ["text-anchor", ["choice", "start", "middle", "end"]],
-    [["fill-rule", "clip-rule"], ["choice", "nonzero", "evenodd"]],
-    [["stroke-width", "stroke-dashoffset"], ["choice", "$number", "$distance"]],
-    ["stroke-linecap", ["choice", "butt", "round", "square"]],
-    ["stroke-linejoin", ["choice", "miter", "miter-clip", "round", "bevel", "arcs"]],
-    ["stroke-miterlimit", "$number"],
-    [
-      "stroke-dasharray",
-      [
-        "choice",
-        "none",
-        [
-          "sequence",
-          ["choice", "$number", "$distance"],
-          ["repeat", ["optional", ","], ["choice", "$number", "$distance"]]
-        ]
-      ]
-    ],
-    [
-      "paint-order",
-      ["choice", "normal", ["times", ["choice", "fill", "stroke", "markers"], 1, 3]]
-    ],
-    [["flood-color", "lighting-color", "stop-color"], "$color"],
-    ["font-family", "$families"],
-    ["font-size", "$fontSize"],
-    ["font-weight", "$weightValue"],
-    ["font-style", "$fontStyle"],
-    [["font-width", "font-stretch"], "$width"],
-    ["font-feature-settings", "$settings"],
-    ["font-variation-settings", "$variations"],
-    [
-      "font",
-      [
-        "choice",
-        ["choice", "caption", "icon", "menu", "message-box", "small-caption", "status-bar"],
-        [
-          "sequence",
-          [
-            "times",
-            [
-              "choice",
-              "$fontStyle",
-              "small-caps",
-              "$weightValue",
-              [
-                "choice", "ultra-condensed", "extra-condensed", "condensed", "semi-condensed",
-                "semi-expanded", "expanded", "extra-expanded", "ultra-expanded"
-              ]
-            ],
-            0,
-            4
-          ],
-          "$fontSize",
-          ["optional", "/", "$lineHeight"],
-          "$families"
-        ]
-      ]
-    ],
-    ["font-optical-sizing", ["choice", "auto", "none"]],
-    ["font-kerning", ["choice", "auto", "normal", "none"]],
-    [
-      "font-size-adjust",
-      [
-        "choice",
-        "none",
-        [
-          "sequence",
-          [
-            "optional",
-            ["choice", "ex-height", "cap-height", "ch-width", "ic-width", "ic-height"]
-          ],
-          ["choice", "$number", "from-font"]
-        ]
-      ]
-    ],
-    ["font-palette", ["choice", "normal", "light", "dark", "<dashed>", "palette-mix()"]],
-    ["font-language-override", ["choice", "normal", "<string>"]],
-    ["font-variant-position", ["choice", "normal", "sub", "super"]],
-    ["font-variant-caps", ["choice", "normal", "$caps"]],
-    ["font-variant-numeric", ["choice", "normal", "$numericVariants"]],
-    ["font-variant-east-asian", ["choice", "normal", "$eastAsian"]],
-    ["font-variant-ligatures", ["choice", "none", "normal", "$ligatures"]],
-    ["font-variant-emoji", ["choice", "normal", "text", "emoji", "unicode"]],
-    ["font-variant-alternates", ["choice", "normal", ["oneOrMore", "$alternates"]]],
-    [
-      "font-variant",
-      [
-        "choice",
-        ["choice", "normal", "none"],
-        [
-          "oneOrMore",
-          [
-            "choice",
-            "$caps",
-            "$numericVariants",
-            "$eastAsian",
-            "$ligatures",
-            "$alternates",
-            ["choice", "sub", "super", "text", "emoji", "unicode"]
-          ]
-        ]
-      ]
-    ],
-    [
-      "font-synthesis",
-      [
-        "choice",
-        "none",
-        ["unordered", "weight", ["choice", "style", "oblique-only"], "small-caps", "position"]
-      ]
-    ],
-    [
-      ["font-synthesis-weight", "font-synthesis-small-caps", "font-synthesis-position"],
-      ["choice", "auto", "none"]
-    ],
-    ["font-synthesis-style", ["choice", "auto", "none", "oblique-only"]],
-    ["line-height", "$lineHeight"],
-    ["glyph-orientation-vertical", ["choice", "auto", "$angle", "$number"]],
-    ["direction", ["choice", "ltr", "rtl"]],
-    [
-      "writing-mode",
-      ["choice", "horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"]
-    ],
-    [
-      "unicode-bidi",
-      ["choice", "normal", "embed", "isolate", "bidi-override", "isolate-override", "plaintext"]
-    ],
-    [
-      "text-orientation",
-      ["choice", "mixed", "upright", "sideways", "sideways-right", "use-glyph-orientation"]
-    ],
-    [
-      "text-combine-upright",
-      ["choice", "none", "all", ["sequence", "digits", ["optional", "$integer"]]]
-    ],
-    ["ruby-align", ["choice", "start", "center", "space-between", "space-around"]],
-    ["ruby-merge", ["choice", "separate", "merge", "auto"]],
-    [
-      "ruby-position",
-      ["choice", "inter-character", ["eitherOrder", "alternate", ["choice", "over", "under"]]]
-    ],
-    ["ruby-overhang", ["choice", "auto", "none"]],
-    ["white-space-collapse", "$collapse"],
-    [
-      "white-space-trim",
-      [
-        "choice",
-        "none",
-        ["oneOrMore", ["choice", "discard-before", "discard-after", "discard-inner"]]
-      ]
-    ],
-    [
-      "white-space",
-      [
-        "choice",
-        ["choice", "normal", "pre", "pre-wrap", "pre-line"],
-        [
-          "oneOrMore",
-          [
-            "choice",
-            "$collapse",
-            "$wrapMode",
-            ["choice", "discard-before", "discard-after", "discard-inner"]
-          ]
-        ]
-      ]
-    ],
-    ["text-wrap", ["eitherOrder", "$wrapMode", "$wrapStyle"]],
-    ["text-wrap-mode", "$wrapMode"],
-    ["text-wrap-style", "$wrapStyle"],
-    ["line-break", ["choice", "auto", "loose", "normal", "strict", "anywhere"]],
-    [
-      "word-break",
-      ["choice", "normal", "break-all", "keep-all", "manual", "auto-phrase", "break-word"]
-    ],
-    [["overflow-wrap", "word-wrap"], ["choice", "normal", "break-word", "anywhere"]],
-    ["hyphens", ["choice", "none", "manual", "auto"]],
-    ["hyphenate-character", ["choice", "auto", "<string>"]],
-    ["hyphenate-limit-chars", ["times", ["choice", "auto", "$integer"], 1, 3]],
-    [["letter-spacing", "word-spacing"], ["choice", "normal", "$distance"]],
-    ["tab-size", ["choice", "$number", "$lengthValue"]],
-    [
-      "text-transform",
-      [
-        "choice",
-        ["choice", "none", "math-auto", "math-script"],
-        [
-          "oneOrMore",
-          ["choice", "capitalize", "uppercase", "lowercase", "full-width", "full-size-kana"]
-        ]
-      ]
-    ],
-    [
-      "text-align",
-      [
-        "choice",
-        "$alignment",
-        "justify-all",
-        ["sequence", "<string>", ["optional", "$alignment"]]
-      ]
-    ],
-    ["text-align-all", ["choice", "$alignment", "<string>"]],
-    ["text-group-align", ["choice", "none", "start", "end", "left", "right", "center"]],
-    [
-      "word-space-transform",
-      [
-        "choice",
-        "none",
-        ["sequence", ["choice", "space", "ideographic-space"], ["optional", "auto-phrase"]],
-        ["sequence", "auto-phrase", ["choice", "space", "ideographic-space"]]
-      ]
-    ],
-    ["wrap-inside", ["choice", "auto", "avoid"]],
-    [
-      ["wrap-before", "wrap-after"],
-      ["choice", "auto", "avoid", "avoid-line", "avoid-flex", "line", "flex"]
-    ],
-    ["hyphenate-limit-zone", "$distance"],
-    ["hyphenate-limit-lines", ["choice", "no-limit", "$integer"]],
-    ["hyphenate-limit-last", ["choice", "none", "always", "column", "page", "spread"]],
-    ["line-padding", "$lengthValue"],
-    ["text-autospace", ["choice", "normal", "auto", "$autospace"]],
-    ["text-spacing-trim", ["choice", "auto", "$spacingTrim"]],
-    ["text-spacing", ["choice", "none", "auto", ["eitherOrder", "$spacingTrim", "$autospace"]]],
-    [["text-decoration-skip", "text-decoration-skip-inset"], ["choice", "none", "auto"]],
-    ["text-decoration-skip-self", ["choice", "none", "objects"]],
-    ["text-decoration-skip-box", ["choice", "none", "all"]],
-    ["text-decoration-skip-spaces", ["choice", "none", "all", ["eitherOrder", "start", "end"]]],
-    ["text-emphasis-skip", ["unordered", "spaces", "punctuation", "symbols", "narrow"]],
-    ["text-align-last", ["choice", "auto", "$alignment"]],
-    ["text-justify", ["choice", "auto", "none", "inter-word", "inter-character", "distribute"]],
-    [
-      "text-indent",
-      [
-        "choice",
-        ["sequence", "$distance", ["optional", ["eitherOrder", "hanging", "each-line"]]],
-        ["sequence", ["eitherOrder", "hanging", "each-line"], "$distance"]
-      ]
-    ],
-    [
-      "hanging-punctuation",
-      ["choice", "none", ["unordered", "first", "last", ["choice", "allow-end", "force-end"]]]
-    ],
-    ["text-decoration-line", "$decorationLine"],
-    ["text-decoration-style", "$decorationStyle"],
-    ["text-decoration-thickness", "$thickness"],
-    [
-      "text-decoration",
-      ["unordered", "$decorationLine", "$decorationStyle", "$thickness", "$color"]
-    ],
-    ["text-underline-offset", ["choice", "auto", "$distance"]],
-    [
-      "text-underline-position",
-      [
-        "choice",
-        "auto",
-        ["eitherOrder", ["choice", "from-font", "under"], ["choice", "left", "right"]]
-      ]
-    ],
-    ["text-decoration-skip-ink", ["choice", "auto", "none", "all"]],
-    ["text-emphasis-style", "$emphasis"],
-    ["text-emphasis", ["eitherOrder", "$emphasis", "$color"]],
-    [
-      "text-emphasis-position",
-      [
-        "choice",
-        ["sequence", ["choice", "over", "under"], ["optional", ["choice", "left", "right"]]],
-        ["sequence", ["choice", "left", "right"], ["choice", "over", "under"]]
-      ]
-    ],
-    [
-      "content",
-      [
-        "choice",
-        ["choice", "normal", "none"],
-        [
-          "sequence",
-          ["oneOrMore", "$generated"],
-          ["optional", "/", ["oneOrMore", ["choice", "$counters", "<string>"]]]
-        ]
-      ]
-    ],
-    ["bookmark-level", ["choice", "none", "$integer"]],
-    ["bookmark-label", ["oneOrMore", "$generated"]],
-    ["bookmark-state", ["choice", "open", "closed"]],
-    ["footnote-display", ["choice", "block", "inline", "compact"]],
-    ["footnote-policy", ["choice", "auto", "line", "block"]],
-    [
-      "string-set",
-      ["choice", "none", ["list", ["sequence", "<custom>", ["oneOrMore", "$generated"]]]]
-    ],
-    ["quotes", ["choice", ["choice", "auto", "none"], ["oneOrMore", "<string>", "<string>"]]],
-    [
-      "counter-reset",
-      [
-        "choice",
-        "none",
-        ["oneOrMore", ["choice", "<custom>", "reversed()"], ["optional", "$integer"]]
-      ]
-    ],
-    [
-      ["counter-increment", "counter-set"],
-      ["choice", "none", ["oneOrMore", "<custom>", ["optional", "$integer"]]]
-    ],
-    ["list-style-type", "$marker"],
-    ["list-style-position", ["choice", "inside", "outside"]],
-    ["list-style", ["unordered", ["choice", "inside", "outside"], "$marker", "$bgImage"]],
-    ["marker-side", ["choice", "match-self", "match-parent"]],
-    ["speak", ["choice", "auto", "never", "always"]],
-    [
-      "speak-as",
-      [
-        "choice",
-        "normal",
-        [
-          "oneOrMore",
-          ["choice", "spell-out", "digits", "literal-punctuation", "no-punctuation"]
-        ]
-      ]
-    ],
-    [
-      "voice-volume",
-      [
-        "choice",
-        "silent",
-        ["eitherOrder", ["choice", "x-soft", "soft", "medium", "loud", "x-loud"], "<decibel>"]
-      ]
-    ],
-    [
-      "voice-balance",
-      ["choice", "$number", ["choice", "left", "center", "right", "leftwards", "rightwards"]]
-    ],
-    ["voice-duration", ["choice", "auto", "$time"]],
-    [
-      "voice-rate",
-      [
-        "eitherOrder",
-        ["choice", "normal", "x-slow", "slow", "medium", "fast", "x-fast"],
-        "$percent"
-      ]
-    ],
-    ["voice-stress", ["choice", "normal", "strong", "moderate", "none", "reduced"]],
-    [
-      ["voice-pitch", "voice-range"],
-      [
-        "choice",
-        ["sequence", "absolute", "<frequency>"],
-        ["sequence", "<frequency>", "absolute"],
-        [
-          "eitherOrder",
-          ["choice", "x-low", "low", "medium", "high", "x-high"],
-          ["choice", "<frequency>", "<semitone>", "$percent"]
-        ]
-      ]
-    ],
-    [
-      "voice-family",
-      [
-        "choice",
-        "preserve",
-        [
-          "list",
-          [
-            "choice",
-            "$family",
-            [
-              "sequence",
-              ["optional", ["choice", "child", "young", "old"]],
-              ["choice", "male", "female", "neutral"],
-              ["optional", "$integer"]
-            ]
-          ]
-        ]
-      ]
-    ],
-    [["pause-before", "pause-after", "rest-before", "rest-after"], "$pause"],
-    [["pause", "rest"], ["times", "$pause", 1, 2]],
-    [["cue-before", "cue-after"], "$cue"],
-    ["cue", ["times", "$cue", 1, 2]],
-    ["page", ["choice", "auto", "<custom>"]],
-    ["float-reference", ["choice", "inline", "column", "region", "page"]],
-    ["float-defer", ["choice", "none", "last", "$integer"]],
-    ["float-offset", "$distance"],
-    [
-      "float",
-      [
-        "choice",
-        [
-          "choice", "left", "right", "none", "inline-start", "inline-end", "block-start",
-          "block-end", "top", "bottom", "snap-block", "snap-inline", "snap-block()",
-          "snap-inline()", "footnote"
-        ],
-        [
-          "sequence",
-          ["choice", "inline-start", "inline-end"],
-          ["choice", "block-start", "block-end"]
-        ]
-      ]
-    ],
-    [
-      "clear",
-      [
-        "choice", "none", "left", "right", "both", "inline-start", "inline-end", "block-start",
-        "block-end"
-      ]
-    ],
-    [
-      ["break-before", "break-after"],
-      [
-        "choice", "auto", "avoid", "always", "avoid-page", "page", "left", "right", "recto",
-        "verso", "avoid-column", "column", "avoid-region", "region", "all"
-      ]
-    ],
-    ["break-inside", ["choice", "auto", "avoid", "avoid-page", "avoid-column", "avoid-region"]],
-    [
-      ["page-break-before", "page-break-after"],
-      ["choice", "auto", "always", "avoid", "left", "right"]
-    ],
-    ["page-break-inside", ["choice", "auto", "avoid"]],
-    [["orphans", "widows"], "$integer"],
-    ["box-decoration-break", ["choice", "slice", "clone"]],
-    ["margin-break", ["choice", "auto", "keep", "discard"]],
-    [
-      [
-        "width", "height", "inline-size", "block-size", "min-width", "min-height",
-        "min-inline-size", "min-block-size"
-      ],
-      "$preferred"
-    ],
-    [
-      ["max-width", "max-height", "max-inline-size", "max-block-size"],
-      ["choice", "none", "$boxSize"]
-    ],
-    [
-      "display",
-      [
-        "choice",
-        ["eitherOrder", "$outside", "$inside"],
-        "$listItem",
-        [
-          "choice", "none", "contents", "inline-block", "inline-table", "inline-flex",
-          "inline-grid", "inline-grid-lanes", "inline-list-item", "inline-layout()",
-          "table-row-group", "table-header-group", "table-footer-group", "table-row",
-          "table-cell", "table-column-group", "table-column", "table-caption", "ruby-base",
-          "ruby-text", "ruby-base-container", "ruby-text-container"
-        ]
-      ]
-    ],
-    ["display-visibility", ["choice", "normal", "none"]],
-    ["min-size", ["times", "$preferred", 1, 2]],
-    ["max-size", ["times", ["choice", "none", "$boxSize"], 1, 2]],
-    [
-      "frame-sizing",
-      [
-        "choice", "auto", "content-width", "content-height", "content-block-size",
-        "content-inline-size"
-      ]
-    ],
-    [
-      "min-intrinsic-sizing",
-      ["choice", "legacy", ["eitherOrder", "zero-if-scroll", "zero-if-extrinsic"]]
-    ],
-    ["visibility", ["choice", "visible", "hidden", "force-hidden", "collapse"]],
-    [
-      "reading-flow",
-      [
-        "choice", "normal", "source-order", "flex-visual", "flex-flow", "grid-rows",
-        "grid-columns", "grid-order"
-      ]
-    ],
-    ["reading-order", "$integer"],
-    ["box-sizing", ["choice", "border-box", "content-box"]],
-    [
-      "margin-trim",
-      [
-        "choice",
-        "none",
-        ["choice", "block", "inline"],
-        ["oneOrMore", ["choice", "block-start", "block-end", "inline-start", "inline-end"]]
-      ]
-    ],
-    ["margin", ["times", "$margin", 1, 4]],
-    [["margin-inline", "margin-block"], ["times", "$margin", 1, 2]],
-    [
-      [
-        "margin-inline-start", "margin-inline-end", "margin-block-start", "margin-block-end",
-        "margin-top", "margin-right", "margin-bottom", "margin-left"
-      ],
-      "$margin"
-    ],
-    ["padding", ["times", "$distance", 1, 4]],
-    [["padding-inline", "padding-block"], ["times", "$distance", 1, 2]],
-    [
-      [
-        "padding-inline-start", "padding-inline-end", "padding-block-start", "padding-block-end",
-        "padding-top", "padding-right", "padding-bottom", "padding-left"
-      ],
-      "$distance"
-    ],
-    ["inset", ["times", "$inset", 1, 4]],
-    [["inset-inline", "inset-block"], ["times", "$inset", 1, 2]],
-    [
-      [
-        "inset-inline-start", "inset-inline-end", "inset-block-start", "inset-block-end",
-        "inset-top", "inset-right", "inset-bottom", "inset-left"
-      ],
-      "$inset"
-    ],
-    [["left", "top", "right", "bottom", "inset-front", "inset-back"], "$inset"],
-    ["aspect-ratio", ["eitherOrder", "auto", "$ratio"]],
-    ["interpolate-size", ["choice", "numeric-only", "allow-keywords"]],
-    [
-      [
-        "contain-intrinsic-width", "contain-intrinsic-height", "contain-intrinsic-block-size",
-        "contain-intrinsic-inline-size"
-      ],
-      "$contained"
-    ],
-    ["contain-intrinsic-size", ["times", "$contained", 1, 2]],
-    ["position", ["choice", "static", "relative", "absolute", "sticky", "fixed", "running()"]],
-    ["z-index", ["choice", "auto", "$integer"]],
-    ["overlay", ["choice", "none", "auto"]],
-    ["align-content", "$alignContent"],
-    ["justify-content", "$justifyContent"],
-    ["place-content", ["sequence", "$alignContent", ["optional", "$justifyContent"]]],
-    ["align-items", "$alignItems"],
-    ["justify-items", "$justifyItems"],
-    [
-      "place-items",
-      ["sequence", "$alignItems", ["optional", "$justifyItems", ["optional", "$zItems"]]]
-    ],
-    ["align-self", "$alignSelf"],
-    ["justify-self", "$justifySelf"],
-    [
-      "place-self",
-      ["sequence", "$alignSelf", ["optional", "$justifySelf", ["optional", "$zSelf"]]]
-    ],
-    [["gap", "grid-gap"], ["times", "$gap", 1, 2]],
-    [["row-gap", "column-gap", "grid-row-gap", "grid-column-gap"], "$gap"],
-    ["anchor-name", ["choice", "none", ["list", "<dashed>"]]],
-    ["anchor-scope", ["choice", ["choice", "none", "all"], ["list", "<dashed>"]]],
-    [
-      "position-anchor",
-      ["choice", "<dashed>", ["choice", "normal", "none", "auto", "match-parent"]]
-    ],
-    ["position-area", ["choice", "none", "$area"]],
-    ["position-try-fallbacks", "$fallbacks"],
-    ["position-try-order", "$tryOrder"],
-    ["position-try", ["sequence", ["optional", "$tryOrder"], "$fallbacks"]],
-    [
-      "position-visibility",
-      [
-        "choice",
-        "always",
-        ["oneOrMore", ["choice", "anchors-valid", "anchors-visible", "no-overflow"]]
-      ]
-    ],
-    ["spatial", ["choice", "none", "page", "portal"]],
-    ["front-limit", ["choice", "max", "$lengthValue"]],
-    ["z-align-items", "$zItems"],
-    ["z-align-self", "$zSelf"],
-    ["position-context", ["choice", "container", "anchor"]],
-    ["environment-intensity", ["list", "$number"]],
-    ["environment-rotate", ["list", "$rotation"]],
-    ["flex-direction", "$flexDirection"],
-    ["flex-wrap", "$wrap"],
-    ["flex-flow", ["eitherOrder", "$flexDirection", "$wrap"]],
-    [["flex-grow", "flex-shrink"], "$number"],
-    ["flex-basis", "$basis"],
-    ["flex", ["choice", "none", ["eitherOrder", ["times", "$number", 1, 2], "$basis"]]],
-    ["order", "$integer"],
-    [["grid-template-columns", "grid-template-rows"], "$tracks"],
-    [["grid-auto-columns", "grid-auto-rows"], ["oneOrMore", "$track"]],
-    ["grid-template-areas", ["choice", "none", ["oneOrMore", "<string>"]]],
-    ["grid-template", "$template"],
-    [
-      "grid",
-      [
-        "choice",
-        "$template",
-        ["sequence", "$tracks", "/", "$autoFlow", ["repeat", "$track"]],
-        ["sequence", "$autoFlow", ["repeat", "$track"], "/", "$tracks"]
-      ]
-    ],
-    ["grid-auto-flow", ["eitherOrder", ["choice", "row", "column"], "dense"]],
-    [["grid-column-start", "grid-column-end", "grid-row-start", "grid-row-end"], "$gridLine"],
-    [["grid-row", "grid-column"], ["sequence", "$gridLine", ["optional", "/", "$gridLine"]]],
-    ["grid-area", ["sequence", "$gridLine", ["times", ["sequence", "/", "$gridLine"], 0, 3]]],
-    ["flow-tolerance", "$tolerance"],
-    [["item-direction", "item-track"], "$itemDirection"],
-    [["item-wrap", "item-cross"], "$itemWrap"],
-    ["item-pack", "$itemPack"],
-    [
-      "item-flow",
-      ["oneOrMore", ["choice", "$itemDirection", "$itemWrap", "$itemPack", "$tolerance"]]
-    ],
-    ["column-width", "$columnWidth"],
-    ["column-count", "$columnCount"],
-    ["columns", ["eitherOrder", "$columnWidth", "$columnCount"]],
-    ["column-span", ["choice", "none", "auto", "all", "$integer"]],
-    ["column-fill", ["choice", "auto", "balance", "balance-all"]],
-    ["table-layout", ["choice", "auto", "fixed"]],
-    ["border-collapse", ["choice", "collapse", "separate"]],
-    ["border-spacing", ["times", "$lengthValue", 1, 2]],
-    [
-      "caption-side",
-      ["choice", "top", "bottom", "block-start", "block-end", "inline-start", "inline-end"]
-    ],
-    ["empty-cells", ["choice", "show", "hide"]],
-    ["text-box-edge", ["choice", "auto", "$edge"]],
-    ["text-box-trim", "$trim"],
-    ["text-box", ["choice", "normal", ["eitherOrder", "$trim", "$edge"]]],
-    ["line-fit-edge", ["choice", "leading", "$edge"]],
-    ["line-height-step", "$lengthValue"],
-    ["baseline-source", ["choice", "auto", "first", "last"]],
-    ["inline-sizing", ["choice", "normal", "stretch"]],
-    [
-      "box-snap",
-      [
-        "choice", "none", "block-start", "block-end", "center", "first-baseline",
-        "last-baseline"
-      ]
-    ],
-    ["line-grid", ["choice", "match-parent", "create"]],
-    ["line-snap", ["choice", "none", "baseline", "contain"]],
-    ["block-step-size", ["choice", "none", "$lengthValue"]],
-    ["block-step-insert", ["choice", "margin-box", "padding-box", "content-box"]],
-    ["block-step-align", ["choice", "auto", "center", "start", "end"]],
-    ["block-step-round", ["choice", "up", "down", "nearest"]],
-    [
-      "block-step",
-      [
-        "oneOrMore",
-        [
-          "choice",
-          "$lengthValue",
-          [
-            "choice", "none", "margin-box", "padding-box", "content-box", "auto", "center",
-            "start", "end", "up", "down", "nearest"
-          ]
-        ]
-      ]
-    ],
-    ["alignment-baseline", "$alignmentBaseline"],
-    ["baseline-shift", "$baselineShift"],
-    [
-      "dominant-baseline",
-      ["choice", "$alignmentBaseline", ["choice", "use-script", "no-change", "reset-size"]]
-    ],
-    [
-      "vertical-align",
-      ["unordered", ["choice", "first", "last"], "$alignmentBaseline", "$baselineShift"]
-    ],
-    [
-      "initial-letter",
-      [
-        "choice",
-        "normal",
-        ["sequence", "$number", ["optional", ["choice", "$integer", "drop", "raise"]]]
-      ]
-    ],
-    [
-      "initial-letter-align",
-      ["choice", "auto", "alphabetic", "ideographic", "hanging", "leading", "border-box"]
-    ],
-    ["initial-letter-wrap", ["choice", "none", "first", "all", "grid"]],
-    [
-      "flow-into",
-      [
-        "choice",
-        "none",
-        ["sequence", "<custom>", ["optional", ["choice", "element", "content"]]]
-      ]
-    ],
-    ["flow-from", ["choice", "none", "<custom>"]],
-    ["region-fragment", ["choice", "auto", "break"]],
-    ["wrap-flow", ["choice", "auto", "both", "start", "end", "minimum", "maximum", "clear"]],
-    ["wrap-through", ["choice", "wrap", "none"]],
-    [
-      "shape-outside",
-      ["choice", "none", "$image", ["eitherOrder", "$shape", ["choice", "$box", "margin-box"]]]
-    ],
-    ["shape-margin", "$distance"],
-    ["shape-image-threshold", "$fraction"],
-    ["clip-path", ["choice", "none", "$url", ["eitherOrder", "$shape", "$geometry"]]],
-    ["clip", ["choice", "auto", "rect()"]],
-    [
-      "border-shape",
-      ["choice", "none", ["times", ["eitherOrder", "$shape", "$geometry"], 1, 2]]
-    ],
-    ["transform", ["choice", "none", ["oneOrMore", "$transforms"]]],
-    [
-      "portal-stage",
-      ["sequence", ["times", "$modal", 1, 4], ["optional", "/", ["times", "$modal", 1, 2]]]
-    ],
-    [
-      "portal-transform",
-      [
-        "choice",
-        "none",
-        ["oneOrMore", "$transforms"],
-        ["sequence", ["repeat", "$transforms"], "auto", ["repeat", "$transforms"]]
-      ]
-    ],
-    [
-      "portal-action",
-      [
-        "choice",
-        "none",
-        [
-          "unordered",
-          "orbit",
-          "resize",
-          [
-            "choice",
-            "pan",
-            ["oneOrMore", ["choice", "pan-inline", "pan-block", "pan-x", "pan-y", "pan-z"]]
-          ]
-        ]
-      ]
-    ],
-    ["environment-map", ["choice", "auto", "none", ["list", "<dashed>"]]],
-    [
-      "environment",
-      ["choice", "auto", "none", ["list", ["unordered", "<dashed>", "$number", "$rotation"]]]
-    ],
-    ["transform-origin", ["sequence", "$position", ["optional", "$lengthValue"]]],
-    ["transform-style", ["choice", "flat", "preserve-3d"]],
-    ["transform-box", "$visual"],
-    ["perspective", "$perspective"],
-    ["perspective-origin", "$position"],
-    ["backface-visibility", ["choice", "visible", "hidden"]],
-    [
-      "translate",
-      [
-        "choice",
-        "none",
-        ["sequence", "$distance", ["optional", "$distance", ["optional", "$lengthValue"]]]
-      ]
-    ],
-    ["rotate", ["choice", "none", "$rotation"]],
-    ["scale", ["choice", "none", ["times", "$fraction", 1, 3]]],
-    ["offset-path", "$path"],
-    ["offset-distance", "$distance"],
-    ["offset-anchor", "$offsetAnchor"],
-    ["offset-position", "$offsetPosition"],
-    ["offset-rotate", "$offsetRotate"],
-    [
-      "offset",
-      [
-        "sequence",
-        [
-          "choice",
-          "$offsetPosition",
-          [
-            "sequence",
-            ["optional", "$offsetPosition"],
-            "$path",
-            ["optional", ["eitherOrder", "$distance", "$offsetRotate"]]
-          ]
-        ],
-        ["optional", "/", "$offsetAnchor"]
-      ]
-    ],
-    ["will-change", ["choice", "auto", ["list", "<custom>"]]],
-    ["animation-name", ["list", "$animationName"]],
-    ["animation-duration", ["list", "$duration"]],
-    [["animation-delay", "transition-delay", "transition-duration"], ["list", "$time"]],
-    [["animation-timing-function", "transition-timing-function"], ["list", "$easing"]],
-    ["animation-iteration-count", ["list", "$iterations"]],
-    ["animation-direction", ["list", "$animationDirection"]],
-    ["animation-fill-mode", ["list", "$fillMode"]],
-    ["animation-play-state", ["list", "$playState"]],
-    ["animation-composition", ["list", "$composition"]],
-    [
-      "animation",
-      [
-        "list",
-        [
-          "unordered", "$duration", "$time", "$easing", "$iterations", "$animationDirection",
-          "$fillMode", "$playState", "$animationName"
-        ]
-      ]
-    ],
-    ["transition-behavior", ["list", "$transitionBehavior"]],
-    ["transition-property", ["choice", "none", ["list", "<custom>"]]],
-    [
-      "transition",
-      ["list", ["unordered", "<custom>", "$time", "$time", "$easing", "$transitionBehavior"]]
-    ],
-    ["view-transition-name", ["choice", "none", "match-element", "<custom>"]],
-    ["view-transition-class", ["choice", "none", ["oneOrMore", "<custom>"]]],
-    ["view-transition-group", ["choice", "normal", "contain", "nearest", "<custom>"]],
-    ["animation-timeline", ["list", "$timeline"]],
-    [["timeline-scope", "trigger-scope"], ["choice", "none", "all", ["list", "<dashed>"]]],
-    [
-      ["scroll-timeline-name", "view-timeline-name", "pointer-timeline-name"],
-      ["list", "$timelineName"]
-    ],
-    [
-      ["scroll-timeline-axis", "view-timeline-axis", "pointer-timeline-axis"],
-      ["list", "$timelineAxis"]
-    ],
-    [
-      ["scroll-timeline", "pointer-timeline"],
-      ["list", ["sequence", "$timelineName", ["optional", "$timelineAxis"]]]
-    ],
-    [
-      "view-timeline",
-      [
-        "list",
-        [
-          "sequence",
-          "$timelineName",
-          ["optional", ["eitherOrder", "$timelineAxis", "$timelineInset"]]
-        ]
-      ]
-    ],
-    ["view-timeline-inset", ["list", "$timelineInset"]],
-    [["animation-range", "timeline-trigger-activation-range"], ["list", "$rangePair"]],
-    [
-      [
-        "animation-range-start", "animation-range-end",
-        "timeline-trigger-activation-range-start", "timeline-trigger-activation-range-end"
-      ],
-      ["list", "$rangeEdge"]
-    ],
-    [
-      "animation-range-center",
-      [
-        "list",
-        [
-          "choice",
-          "normal",
-          "$distance",
-          ["sequence", ["choice", "source", "target"], ["optional", "$distance"]]
-        ]
-      ]
-    ],
-    [
-      "animation-trigger",
-      ["list", ["choice", "none", ["oneOrMore", "<dashed>", ["oneOrMore", "$animationAction"]]]]
-    ],
-    ["timeline-trigger-name", ["choice", "none", ["list", "<dashed>"]]],
-    ["timeline-trigger-source", ["list", "$triggerSource"]],
-    ["timeline-trigger-active-range", ["list", ["times", "$activeEdge", 1, 2]]],
-    [
-      ["timeline-trigger-active-range-start", "timeline-trigger-active-range-end"],
-      ["list", "$activeEdge"]
-    ],
-    [
-      "timeline-trigger",
-      [
-        "list",
-        [
-          "sequence",
-          "$timelineName",
-          ["optional", "$triggerSource"],
-          ["optional", "$rangePair"],
-          ["optional", "/", ["times", "$activeEdge", 1, 2]]
-        ]
-      ]
-    ],
-    ["overflow", ["times", "$overflow", 1, 2]],
-    [["overflow-x", "overflow-y", "overflow-block", "overflow-inline"], "$overflow"],
-    [
-      [
-        "overflow-clip-margin", "overflow-clip-margin-top", "overflow-clip-margin-bottom",
-        "overflow-clip-margin-right", "overflow-clip-margin-left", "overflow-clip-margin-block",
-        "overflow-clip-margin-inline", "overflow-clip-margin-block-start",
-        "overflow-clip-margin-block-end", "overflow-clip-margin-inline-start",
-        "overflow-clip-margin-inline-end"
-      ],
-      ["eitherOrder", "$box", "$lengthValue"]
-    ],
-    [
-      "text-overflow",
-      ["times", ["choice", ["choice", "clip", "ellipsis", "fade", "fade()"], "<string>"], 1, 2]
-    ],
-    ["block-ellipsis", "$ellipsis"],
-    ["line-clamp", ["choice", "none", ["sequence", "$integer", ["optional", "$ellipsis"]]]],
-    [["max-lines", "-webkit-line-clamp"], ["choice", "none", "$integer"]],
-    [
-      "continue",
-      ["choice", "auto", "discard", "-webkit-discard", "overflow", "paginate", "fragments"]
-    ],
-    ["scroll-marker-group", ["choice", "none", "before", "after"]],
-    ["overscroll-behavior", ["times", "$overscroll", 1, 2]],
-    [
-      [
-        "overscroll-behavior-x", "overscroll-behavior-y", "overscroll-behavior-inline",
-        "overscroll-behavior-block"
-      ],
-      "$overscroll"
-    ],
-    ["scroll-behavior", ["choice", "auto", "smooth"]],
-    [
-      "scroll-snap-type",
-      [
-        "choice",
-        "none",
-        [
-          "sequence",
-          ["choice", "$timelineAxis", "both"],
-          ["optional", ["choice", "mandatory", "proximity"]]
-        ]
-      ]
-    ],
-    ["scroll-snap-align", ["times", ["choice", "none", "start", "end", "center"], 1, 2]],
-    ["scroll-snap-stop", ["choice", "normal", "always"]],
-    ["scroll-padding", ["times", ["choice", "auto", "$distance"], 1, 4]],
-    [
-      ["scroll-padding-inline", "scroll-padding-block"],
-      ["times", ["choice", "auto", "$distance"], 1, 2]
-    ],
-    [
-      [
-        "scroll-padding-inline-start", "scroll-padding-inline-end", "scroll-padding-block-start",
-        "scroll-padding-block-end", "scroll-padding-top", "scroll-padding-right",
-        "scroll-padding-bottom", "scroll-padding-left"
-      ],
-      ["choice", "auto", "$distance"]
-    ],
-    ["scroll-margin", ["times", "$lengthValue", 1, 4]],
-    [["scroll-margin-inline", "scroll-margin-block"], ["times", "$lengthValue", 1, 2]],
-    [
-      [
-        "scroll-margin-inline-start", "scroll-margin-inline-end", "scroll-margin-block-start",
-        "scroll-margin-block-end", "scroll-margin-top", "scroll-margin-right",
-        "scroll-margin-bottom", "scroll-margin-left"
-      ],
-      "$lengthValue"
-    ],
-    [["overflow-anchor", "scroll-start-target"], ["choice", "auto", "none"]],
-    [
-      "scrollbar-gutter",
-      [
-        "choice",
-        "auto",
-        [
-          "eitherOrder",
-          "match-parent",
-          [
-            "choice",
-            [
-              "sequence",
-              ["choice", "stable", "always"],
-              ["optional", ["eitherOrder", "both-edges", "force"]]
-            ],
-            ["sequence", ["eitherOrder", "both-edges", "force"], ["choice", "stable", "always"]]
-          ]
-        ]
-      ]
-    ],
-    ["scrollbar-width", ["choice", "auto", "thin", "none"]],
-    ["scrollbar-color", ["choice", "auto", ["sequence", "$color", "$color"]]],
-    [
-      "cursor",
-      [
-        "sequence",
-        ["repeat", ["choice", "$url", "image-set()"], ["optional", "$number", "$number"], ","],
-        "$cursor"
-      ]
-    ],
-    ["resize", ["choice", "none", "both", "horizontal", "vertical", "block", "inline"]],
-    ["user-select", ["choice", "auto", "text", "none", "contain", "all"]],
-    [
-      "appearance",
-      [
-        "choice", "none", "auto", "base", "base-select", "textfield", "menulist-button",
-        "button", "checkbox", "listbox", "menulist", "meter", "progress-bar", "push-button",
-        "radio", "searchfield", "slider-horizontal", "square-button", "textarea"
-      ]
-    ],
-    ["caret-shape", ["choice", "auto", "bar", "block", "underscore"]],
-    ["caret-animation", ["choice", "auto", "manual"]],
-    [
-      "caret",
-      [
-        "unordered",
-        ["choice", "auto", "$color"],
-        ["choice", "auto", "bar", "block", "underscore"],
-        "manual"
-      ]
-    ],
-    [
-      "pointer-events",
-      [
-        "choice", "auto", "none", "visiblepainted", "visiblefill", "visiblestroke", "visible",
-        "painted", "fill", "stroke", "all", "bounding-box"
-      ]
-    ],
-    ["interactivity", ["choice", "auto", "inert"]],
-    ["spatial-navigation-contain", ["choice", "auto", "contain"]],
-    ["spatial-navigation-function", ["choice", "normal", "grid"]],
-    ["spatial-navigation-action", ["choice", "auto", "focus", "scroll"]],
-    [
-      "shape-inside",
-      [
-        "choice",
-        ["choice", "auto", "outside-shape", "display"],
-        "$image",
-        ["eitherOrder", "$shape", "$geometry"]
-      ]
-    ],
-    [
-      "touch-action",
-      [
-        "choice",
-        ["choice", "auto", "none", "manipulation"],
-        [
-          "unordered",
-          ["choice", "pan-x", "pan-left", "pan-right"],
-          ["choice", "pan-y", "pan-up", "pan-down"],
-          "pinch-zoom"
-        ]
-      ]
-    ],
-    ["math-style", ["choice", "normal", "compact"]],
-    ["math-depth", ["choice", "$integer", "auto-add", "add()"]],
-    ["math-shift", ["choice", "normal", "compact"]],
-    [["x", "y", "cx", "cy", "r"], "$distance"],
-    [["rx", "ry"], ["choice", "auto", "$distance"]],
-    ["d", ["choice", "none", "path()"]],
-    ["path-length", ["choice", "none", "$lengthValue"]],
-    [
-      "vector-effect",
-      [
-        "choice", "none", "non-scaling-stroke", "non-scaling-size", "non-rotation",
-        "fixed-position"
-      ]
-    ],
-    [
-      ["color-interpolation", "color-interpolation-filters"],
-      ["choice", "auto", "srgb", "linearrgb"]
-    ],
-    ["shape-rendering", ["choice", "auto", "optimizespeed", "crispedges", "geometricprecision"]],
-    [
-      "text-rendering",
-      ["choice", "auto", "optimizespeed", "optimizelegibility", "geometricprecision"]
-    ],
-    [["marker", "marker-start", "marker-mid", "marker-end"], ["choice", "none", "$url"]],
-    [
-      "timeline-trigger-range",
-      ["list", ["sequence", "$rangePair", ["optional", "/", ["times", "$activeEdge", 1, 2]]]]
-    ],
-    ["event-trigger-name", ["choice", "none", ["list", "<dashed>"]]],
-    ["event-trigger-source", ["list", "$eventSource"]],
-    ["event-trigger", ["choice", "none", ["list", ["sequence", "<dashed>", "$eventSource"]]]],
-    [
-      ["nav-up", "nav-right", "nav-down", "nav-left"],
-      [
-        "choice",
-        "auto",
-        [
-          "sequence",
-          ["choice", "<hash>", "<hex>"],
-          ["optional", ["choice", "current", "root", "<string>"]]
-        ]
-      ]
-    ],
-    [["interest-delay-start", "interest-delay-end"], ["choice", "normal", "$time"]],
-    ["interest-delay", ["times", ["choice", "normal", "$time"], 1, 2]],
-    [
-      "slider-orientation",
-      ["choice", "auto", "left-to-right", "right-to-left", "top-to-bottom", "bottom-to-top"]
-    ],
-    ["border-boundary", ["choice", "none", "parent", "display"]]
-  ],
-  "functions": [
-    [
-      ["rgb", "rgba"],
-      [
-        "choice",
-        ["sequence", "$rgbChannels", "$slashAlpha"],
-        ["sequence", "$number", ",", "$number", ",", "$number", ["optional", ",", "$fraction"]],
-        [
-          "sequence",
-          "$percent",
-          ",",
-          "$percent",
-          ",",
-          "$percent",
-          ["optional", ",", "$fraction"]
-        ],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "r", "g", "b"]], 3],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "r", "g", "b"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["hsl", "hsla"],
-      [
-        "choice",
-        ["sequence", "$hue", "$alpha", "$alpha", "$slashAlpha"],
-        [
-          "sequence",
-          ["choice", "$angle", "$number"],
-          ",",
-          "$fraction",
-          ",",
-          "$fraction",
-          ["optional", ",", "$fraction"]
-        ],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "h", "s", "l"]], 3],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "h", "s", "l"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      "hwb",
-      [
-        "choice",
-        ["sequence", "$hue", "$alpha", "$alpha", "$slashAlpha"],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "h", "w", "b"]], 3],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "h", "w", "b"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["lab", "oklab"],
-      [
-        "choice",
-        ["sequence", "$rgbChannels", "$slashAlpha"],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "l", "a", "b"]], 3],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "l", "a", "b"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["lch", "oklch"],
-      [
-        "choice",
-        ["sequence", "$alpha", "$alpha", "$hue", "$slashAlpha"],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "l", "c", "h"]], 3],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "l", "c", "h"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      "color",
-      [
-        "choice",
-        ["sequence", "$space", "$rgbChannels", "$slashAlpha"],
-        ["sequence", "<dashed>", ["oneOrMore", "$alpha"], "$slashAlpha"],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["choice", "$space", "<dashed>"],
-          ["oneOrMore", ["choice", "$alpha", ["choice", "r", "g", "b", "x", "y", "z"]]],
-          ["optional", "/", ["choice", "$alpha", "alpha"]]
-        ]
-      ]
-    ],
-    [
-      "color-mix",
-      [
-        "sequence",
-        ["optional", "$interpolation", ","],
-        [
-          "list",
-          [
-            "choice",
-            ["sequence", "$color", ["optional", "$percent"]],
-            ["sequence", "$percent", "$color"]
-          ]
-        ]
-      ]
-    ],
-    ["light-dark", ["sequence", "$color", ",", "$color"]],
-    ["contrast-color", "$color"],
-    [
-      "device-cmyk",
-      [
-        "choice",
-        ["sequence", ["times", "$alpha", 4], "$slashAlpha", ["optional", ",", "$color"]],
-        [
-          "sequence",
-          "from",
-          "$color",
-          ["times", ["choice", "$alpha", "$angle", ["choice", "c", "m", "y", "k"]], 4],
-          [
-            "optional",
-            "/",
-            ["choice", ["choice", "$alpha", "$angle", ["choice", "c", "m", "y", "k"]], "alpha"]
-          ]
-        ]
-      ]
-    ],
-    [
-      "dynamic-range-limit-mix",
-      [
-        "list",
-        [
-          "choice",
-          ["sequence", "$dynamicRange", "$percent"],
-          ["sequence", "$percent", "$dynamicRange"]
-        ]
-      ]
-    ],
-    [
-      ["linear-gradient", "repeating-linear-gradient"],
-      [
-        "sequence",
-        ["optional", ["eitherOrder", "$direction", "$interpolation"], ","],
-        [
-          "sequence",
-          ["sequence", "$color", ["times", "$distance", 0, 2]],
-          [
-            "repeat",
-            ",",
-            ["optional", "$distance", ","],
-            ["sequence", "$color", ["times", "$distance", 0, 2]]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["radial-gradient", "repeating-radial-gradient"],
-      [
-        "sequence",
-        [
-          "optional",
-          [
-            "choice",
-            [
-              "sequence",
-              ["times", "$radial", 1, 3],
-              ["optional", "$atPosition"],
-              ["optional", "$interpolation"]
-            ],
-            ["sequence", "$atPosition", ["optional", "$interpolation"]],
-            [
-              "sequence",
-              "$interpolation",
-              ["times", "$radial", 0, 3],
-              ["optional", "$atPosition"]
-            ]
-          ],
-          ","
-        ],
-        [
-          "sequence",
-          ["sequence", "$color", ["times", "$distance", 0, 2]],
-          [
-            "repeat",
-            ",",
-            ["optional", "$distance", ","],
-            ["sequence", "$color", ["times", "$distance", 0, 2]]
-          ]
-        ]
-      ]
-    ],
-    [
-      ["conic-gradient", "repeating-conic-gradient"],
-      [
-        "sequence",
-        [
-          "optional",
-          [
-            "choice",
-            [
-              "sequence",
-              "from",
-              "$polar",
-              ["optional", "$atPosition"],
-              ["optional", "$interpolation"]
-            ],
-            ["sequence", "$atPosition", ["optional", "$interpolation"]],
-            [
-              "sequence",
-              "$interpolation",
-              ["optional", "from", "$polar"],
-              ["optional", "$atPosition"]
-            ]
-          ],
-          ","
-        ],
-        [
-          "sequence",
-          ["sequence", "$color", ["times", "$polar", 0, 2]],
-          [
-            "repeat",
-            ",",
-            ["optional", "$polar", ","],
-            ["sequence", "$color", ["times", "$polar", 0, 2]]
-          ]
-        ]
-      ]
-    ],
-    [
-      "image-set",
-      [
-        "list",
-        [
-          "sequence",
-          ["choice", "$image", "<string>"],
-          ["optional", ["eitherOrder", ["choice", "<resolution>", "<math>"], "type()"]]
-        ]
-      ]
-    ],
-    ["type", "<string>"],
-    [
-      "image",
-      [
-        "sequence",
-        ["optional", ["choice", "ltr", "rtl"]],
-        [
-          "choice",
-          ["sequence", ["choice", "$url", "<string>"], ["optional", ",", "$color"]],
-          "$color"
-        ]
-      ]
-    ],
-    [
-      "cross-fade",
-      [
-        "list",
-        [
-          "choice",
-          ["sequence", ["choice", "$image", "$color"], ["optional", "$percent"]],
-          ["sequence", "$percent", ["choice", "$image", "$color"]]
-        ]
-      ]
-    ],
-    ["element", ["choice", "<hash>", "<hex>"]],
-    ["paint", ["sequence", "<custom>", ["repeat", ",", ["oneOrMore", "<component>"]]]],
-    ["stripes", ["list", ["eitherOrder", "$color", ["choice", "$distance", "<flex>"]]]],
-    [["src", "url"], ["sequence", "<string>", ["repeat", ["choice", "<ident>", "<function>"]]]],
-    ["superellipse", ["choice", "$number", ["choice", "infinity", "-infinity"]]],
-    ["gap-rule", ["sequence", ["choice", "$integer", "auto"], ",", ["list", "$border"]]],
-    [
-      "gap-rule-width",
-      ["sequence", ["choice", "$integer", "auto"], ",", ["list", "$borderWidth"]]
-    ],
-    [
-      "gap-rule-style",
-      ["sequence", ["choice", "$integer", "auto"], ",", ["list", "$borderStyle"]]
-    ],
-    ["gap-rule-color", ["sequence", ["choice", "$integer", "auto"], ",", ["list", "$color"]]],
-    ["blur", ["optional", "$lengthValue"]],
-    [
-      ["brightness", "contrast", "grayscale", "invert", "opacity", "saturate", "sepia"],
-      ["optional", "$fraction"]
-    ],
-    ["hue-rotate", ["optional", ["choice", "$angle", "<zero>"]]],
-    ["drop-shadow", "$textShadow"],
-    ["filter", ["sequence", ["choice", "$image", "<string>"], ",", "$filtering"]],
-    ["child", "$integer"],
-    [
-      "palette-mix",
-      [
-        "sequence",
-        "$interpolation",
-        ",",
-        [
-          "list",
-          [
-            "choice",
-            [
-              "sequence",
-              ["choice", "normal", "light", "dark", "<dashed>", "palette-mix()"],
-              ["optional", "$percent"]
-            ],
-            [
-              "sequence",
-              "$percent",
-              ["choice", "normal", "light", "dark", "<dashed>", "palette-mix()"]
-            ]
-          ]
-        ]
-      ]
-    ],
-    [["stylistic", "swash", "ornaments", "annotation"], "<custom>"],
-    [["styleset", "character-variant"], ["list", "<custom>"]],
-    ["local", "$family"],
-    [
-      "format",
-      [
-        "choice",
-        "<string>",
-        [
-          "choice", "collection", "embedded-opentype", "opentype", "svg", "truetype", "woff",
-          "woff2"
-        ]
-      ]
-    ],
-    [
-      "tech",
-      [
-        "list",
-        [
-          "choice", "features-opentype", "features-aat", "features-graphite", "color-colrv0",
-          "color-colrv1", "color-svg", "color-sbix", "color-cbdt", "variations", "palettes",
-          "incremental", "incremental-patch", "incremental-range", "incremental-auto"
-        ]
-      ]
-    ],
-    [
-      "symbols",
-      [
-        "sequence",
-        ["optional", ["choice", "cyclic", "numeric", "alphabetic", "symbolic", "fixed"]],
-        ["oneOrMore", ["choice", "<string>", "$image"]]
-      ]
-    ],
-    [
-      "counter",
-      ["sequence", "<custom>", ["optional", ",", ["choice", "$counterStyle", "none"]]]
-    ],
-    [
-      "counters",
-      [
-        "sequence",
-        "<custom>",
-        ",",
-        "<string>",
-        ["optional", ",", ["choice", "$counterStyle", "none"]]
-      ]
-    ],
-    [["reversed", "running"], "<custom>"],
-    ["leader", ["choice", "<string>", ["choice", "dotted", "solid", "space"]]],
-    [
-      "target-counter",
-      [
-        "sequence",
-        ["choice", "$url", "<string>"],
-        ",",
-        "<custom>",
-        ["optional", ",", "$counterStyle"]
-      ]
-    ],
-    [
-      "target-counters",
-      [
-        "sequence",
-        ["choice", "$url", "<string>"],
-        ",",
-        "<custom>",
-        ",",
-        "<string>",
-        ["optional", ",", "$counterStyle"]
-      ]
-    ],
-    [
-      "target-text",
-      [
-        "sequence",
-        ["choice", "$url", "<string>"],
-        ["optional", ",", ["choice", "content", "before", "after", "first-letter"]]
-      ]
-    ],
-    ["content", ["optional", ["choice", "text", "before", "after", "first-letter", "marker"]]],
-    ["string", "$running"],
-    ["running-element", "$running"],
-    [
-      "snap-block",
-      [
-        "sequence",
-        "$distance",
-        ["optional", ",", ["choice", "start", "end", "near", "block-start", "block-end"]]
-      ]
-    ],
-    [
-      "snap-inline",
-      [
-        "sequence",
-        "$distance",
-        ["optional", ",", ["choice", "start", "end", "near", "inline-start", "inline-end"]]
-      ]
-    ],
-    ["fit-content", "$distance"],
-    [["layout", "inline-layout"], "<custom>"],
-    [
-      "calc-size",
-      [
-        "sequence",
-        ["choice", "any", "auto", "$intrinsic", "anchor-size()", "<sum>"],
-        ",",
-        "<sum>"
-      ]
-    ],
-    [
-      "anchor",
-      [
-        "sequence",
-        [
-          "choice",
-          ["sequence", ["optional", "<dashed>"], "$anchorSide"],
-          ["sequence", "$anchorSide", "<dashed>"]
-        ],
-        ["optional", ",", "$distance"]
-      ]
-    ],
-    [
-      "anchor-size",
-      [
-        "choice",
-        ["optional", ["eitherOrder", "<dashed>", "$anchorAxis"], ["optional", ",", "$distance"]],
-        "$distance"
-      ]
-    ],
-    ["minmax", ["sequence", "$breadth", ",", "$trackBreadth"]],
-    [
-      "repeat",
-      [
-        "sequence",
-        ["choice", "$integer", "auto-fill", "auto-fit"],
-        ",",
-        [
-          "sequence",
-          ["optional", "<brackets>"],
-          ["oneOrMore", "$track", ["optional", "<brackets>"]]
-        ]
-      ]
-    ],
-    [
-      "name-repeat",
-      ["sequence", ["choice", "$integer", "auto-fill"], ",", ["oneOrMore", "<brackets>"]]
-    ],
-    ["inset", ["sequence", ["times", "$distance", 1, 4], "$rounding"]],
-    ["xywh", ["sequence", ["times", "$distance", 4], "$rounding"]],
-    [
-      "rect",
-      [
-        "choice",
-        ["sequence", ["times", ["choice", "$distance", "auto"], 4], "$rounding"],
-        [
-          "sequence",
-          ["choice", "$lengthValue", "auto"],
-          ["times", ["sequence", ",", ["choice", "$lengthValue", "auto"]], 3]
-        ]
-      ]
-    ],
-    ["circle", ["sequence", ["optional", "$radius"], ["optional", "$atPosition"]]],
-    ["ellipse", ["sequence", ["optional", "$radius", "$radius"], ["optional", "$atPosition"]]],
-    [
-      "polygon",
-      [
-        "sequence",
-        ["optional", "$fillRule", ","],
-        ["list", ["sequence", "$distance", "$distance"]]
-      ]
-    ],
-    ["path", ["sequence", ["optional", "$fillRule", ","], "<string>"]],
-    ["matrix", ["sequence", "$number", ["times", ["sequence", ",", "$number"], 5]]],
-    ["matrix3d", ["sequence", "$number", ["times", ["sequence", ",", "$number"], 15]]],
-    ["translate", ["sequence", "$distance", ["optional", ",", "$distance"]]],
-    [["translatex", "translatey"], "$distance"],
-    ["translatez", "$lengthValue"],
-    ["translate3d", ["sequence", "$distance", ",", "$distance", ",", "$lengthValue"]],
-    ["scale", ["sequence", "$fraction", ["optional", ",", "$fraction"]]],
-    [["scalex", "scaley", "scalez"], "$fraction"],
-    ["scale3d", ["sequence", "$fraction", ["times", ["sequence", ",", "$fraction"], 2]]],
-    [["rotate", "rotatex", "rotatey", "rotatez", "skewx", "skewy"], "$turn"],
-    [
-      "rotate3d",
-      [
-        "sequence",
-        ["sequence", "$number", ["times", ["sequence", ",", "$number"], 2]],
-        ",",
-        "$turn"
-      ]
-    ],
-    ["skew", ["sequence", "$turn", ["optional", ",", "$turn"]]],
-    ["perspective", "$perspective"],
-    [
-      "ray",
-      [
-        "sequence",
-        [
-          "choice",
-          ["sequence", "$angle", ["optional", ["eitherOrder", "$raySize", "contain"]]],
-          ["sequence", ["eitherOrder", "$raySize", "contain"], "$angle"]
-        ],
-        ["optional", "$atPosition"]
-      ]
-    ],
-    ["linear", ["sequence", "$linearStop", ["oneOrMore", ",", "$linearStop"]]],
-    ["cubic-bezier", ["sequence", "$number", ["times", ["sequence", ",", "$number"], 3]]],
-    [
-      "steps",
-      [
-        "sequence",
-        "$integer",
-        [
-          "optional",
-          ",",
-          ["choice", "jump-start", "jump-end", "jump-none", "jump-both", "start", "end"]
-        ]
-      ]
-    ],
-    [["scroll", "pointer"], ["optional", ["eitherOrder", "$timelineAxis", "$timelineSource"]]],
-    ["view", ["optional", ["eitherOrder", "$timelineAxis", "$timelineInset"]]],
-    ["fade", "$distance"],
-    ["add", "$integer"],
-    [
-      [
-        "click", "dblclick", "pointerenter", "pointerleave", "pointerup", "pointerdown",
-        "focusin", "focusout", "input", "change"
-      ],
-      ["sequence"]
-    ],
-    ["keypress", ["optional", "<string>"]]
-  ],
+  "functions": {
+    "-webkit-image-set, image-set": "<image-set-option>#",
+    "alpha": "from <color> / [<alpha-value> | none | <calc-keyword alpha>]",
+    "anchor": "<anchor-name>? && <anchor-side>, <length-percentage>?",
+    "anchor-size": "[<anchor-name> || <anchor-size>]?, <length-percentage>?",
+    "blur": "<length>?",
+    "brightness, contrast, grayscale, invert, opacity, saturate, sepia": "<number-percentage>?",
+    "calc-mix": "<progress>, <calc-sum>, <calc-sum>",
+    "calc-size": "<calc-size-basis>, <calc-sum size>",
+    "change, click, dblclick, focusin, focusout, input, pointerdown, pointerenter, pointerleave, pointerup": "",
+    "circle": "[<radial-extent>{1,2} | <length-percentage>]? [at <position>]?",
+    "color": "[<predefined-rgb> | <xyz-space>] [<number> | <percentage> | none]{3} [/ [<alpha-value> | none]]? | <dashed-ident> [<number> | <percentage> | none]+ [/ [<alpha-value> | none]]? | from <color> [<predefined-rgb> [<number> | <percentage> | none | <calc-keyword r g b alpha>]{3} [/ [<alpha-value> | none | <calc-keyword r g b alpha>]]? | <xyz-space> [<number> | <percentage> | none | <calc-keyword x y z alpha>]{3} [/ [<alpha-value> | none | <calc-keyword x y z alpha>]]? | <dashed-ident> [<number> | <percentage> | none | <calc-keyword>]+ [/ [<alpha-value> | none | <calc-keyword>]]?]",
+    "color-hdr, hdr-color": "[<color> && <number>?]#{2}",
+    "color-mix": "[<progress> && <color-interpolation-method>?], <color>, <color> | <color-interpolation-method>?, [<color> && <percentage>?]#",
+    "conic-gradient, repeating-conic-gradient": "<conic-gradient-syntax>",
+    "content": "[text | before | after | first-letter | marker]?",
+    "contrast-color": "<color>",
+    "counter": "<counter-name>, <counter-style>?",
+    "counters": "<counter-name>, <string>, <counter-style>?",
+    "cross-fade": "<progress>, [<image> | <color>], [<image> | <color>] | <cf-image>#",
+    "device-cmyk": "<number>#{4} | [<number> | <percentage> | none]{4} [/ [<alpha-value> | none]]?",
+    "drop-shadow": "<color>? && <length>{2,3}",
+    "dynamic-range-limit-mix": "[<'dynamic-range-limit'> && <percentage>]#",
+    "element": "<id>",
+    "ellipse": "<radial-size>? [at <position>]?",
+    "fade, fit-content, translatex, translatey": "<length-percentage>",
+    "filter": "[<image> | <string>], <filter-value-list>",
+    "first-valid": "<declaration-value>#",
+    "hsl, hsla": "<hue>, <percentage>, <percentage>, <alpha-value>? | [<hue> | none] [<number> | <percentage> | none]{2} [/ [<alpha-value> | none]]? | from <color> [<hue> | none | <calc-keyword h s l alpha>] [<number> | <percentage> | none | <calc-keyword h s l alpha>]{2} [/ [<alpha-value> | none | <calc-keyword h s l alpha>]]?",
+    "hue-rotate": "[<angle> | <zero>]?",
+    "hwb": "[<hue> | none] [<number> | <percentage> | none]{2} [/ [<alpha-value> | none]]? | from <color> [<hue> | none | <calc-keyword h w b alpha>] [<number> | <percentage> | none | <calc-keyword h w b alpha>]{2} [/ [<alpha-value> | none | <calc-keyword h w b alpha>]]?",
+    "ictcp": "[<number> | <percentage> | none]{3} [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword i ct cp alpha>]{3} [/ [<alpha-value> | none | <calc-keyword i ct cp alpha>]]?",
+    "image": "<image-tags>? [<image-src>?, <color>?]!",
+    "inset": "<length-percentage>{1,4} [round <'border-radius'>]?",
+    "jzazbz": "[<number> | <percentage> | none]{3} [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword j a b alpha>]{3} [/ [<alpha-value> | none | <calc-keyword j a b alpha>]]?",
+    "jzczhz": "[<number> | <percentage> | none]{2} [<hue> | none] [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword j c h alpha>]{2} [<hue> | none | <calc-keyword j c h alpha>] [/ [<alpha-value> | none | <calc-keyword j c h alpha>]]?",
+    "keypress": "<string>?",
+    "lab, oklab": "[<number> | <percentage> | none]{3} [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword l a b alpha>]{3} [/ [<alpha-value> | none | <calc-keyword l a b alpha>]]?",
+    "lch, oklch": "[<number> | <percentage> | none]{2} [<hue> | none] [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword l c h alpha>]{2} [<hue> | none | <calc-keyword l c h alpha>] [/ [<alpha-value> | none | <calc-keyword l c h alpha>]]?",
+    "leader": "<leader-type>",
+    "linear-gradient, repeating-linear-gradient": "<linear-gradient-syntax>",
+    "matrix": "<number>#{6}",
+    "matrix3d": "<number>#{16}",
+    "mix": "<progress>, <whole-value>, <whole-value> | <progress> && of <keyframes-name>",
+    "paint": "<ident>, [<any-component>+]?",
+    "palette-mix": "<color-interpolation-method>?, [<'font-palette'> && <percentage>?]#",
+    "path": "<'fill-rule'>?, <string>",
+    "perspective": "<length> | none",
+    "pointer": "[<source> || <axis>]?",
+    "polygon": "<'fill-rule'>? [round <length>]?, [<length-percentage> <length-percentage>]#",
+    "radial-gradient, repeating-radial-gradient": "<radial-gradient-syntax>",
+    "ray": "<angle> && <ray-size>? && contain? && [at <position>]?",
+    "rect": "[<length-percentage> | auto]{4} [round <'border-radius'>]?",
+    "rgb, rgba": "<percentage>#{3}, <alpha-value>? | <number>#{3}, <alpha-value>? | [<number> | <percentage> | none]{3} [/ [<alpha-value> | none]]? | from <color> [<number> | <percentage> | none | <calc-keyword r g b alpha>]{3} [/ [<alpha-value> | none | <calc-keyword r g b alpha>]]?",
+    "rotate, rotatex, rotatey, rotatez, skewx, skewy": "<angle> | <zero>",
+    "rotate3d": "<number>, <number>, <number>, [<angle> | <zero>]",
+    "scale": "[<number> | <percentage>]#{1,2}",
+    "scale3d": "[<number> | <percentage>]#{3}",
+    "scalex, scaley, scalez": "<number> | <percentage>",
+    "scroll": "[<scroller> || <axis>]?",
+    "shape": "<'fill-rule'>? from <position> <shape-command>#",
+    "skew": "[<angle> | <zero>]#{1,2}",
+    "src, url": "<string> <url-modifier>*",
+    "string": "<custom-ident>, [first | start | last | first-except]?",
+    "stripes": "<color-stripe>#",
+    "superellipse": "<number> | infinity | -infinity",
+    "symbols": "<symbols-type>? [<string> | <image>]+",
+    "target-counter": "[<string> | <url>], <custom-ident>, <counter-style>?",
+    "target-counters": "[<string> | <url>], <custom-ident>, <string>, <counter-style>?",
+    "target-text": "[<string> | <url>], [content | before | after | first-letter]?",
+    "toggle": "<whole-value>#",
+    "transform-mix": "<progress>, <transform-list>, <transform-list>",
+    "translate": "<length-percentage>#{1,2}",
+    "translate3d": "<length-percentage>, <length-percentage>, <length>",
+    "translatez": "<length>",
+    "view": "[<axis> || <'view-timeline-inset'>]?",
+    "xywh": "<length-percentage>{2} <length-percentage>{2} [round <'border-radius'>]?"
+  },
+  "properties": {
+    "-webkit-align-content, align-content": "normal | <baseline-position> | <content-distribution> | <overflow-position>? <content-position>",
+    "-webkit-align-items, align-items": "normal | stretch | <baseline-position> | <overflow-position>? <self-position> | anchor-origin",
+    "-webkit-align-self, align-self": "auto | <overflow-position>? [normal | <self-position>] | stretch | <baseline-position> | anchor-center | anchor-origin",
+    "-webkit-appearance, appearance": "none | auto | base | base-select | <compat-auto> | <compat-special>",
+    "-webkit-flex, flex": "none | <flex-factors> <'flex-basis'>? | [content | auto | <nonzero-length> | <percentage> | <box-size-keyword>] <flex-factors>?",
+    "-webkit-flex-basis, flex-basis": "content | <'width'>",
+    "-webkit-flex-direction, flex-direction": "row | row-reverse | column | column-reverse",
+    "-webkit-flex-flow, flex-flow": "<'flex-direction'> || <'flex-wrap'>",
+    "-webkit-flex-grow, -webkit-flex-shrink, flex-grow, flex-shrink, stroke-miterlimit": "<number>",
+    "-webkit-flex-wrap, flex-wrap": "nowrap | wrap | wrap-reverse",
+    "-webkit-justify-content, justify-content": "normal | <content-distribution> | <overflow-position>? [<content-position> | left | right]",
+    "-webkit-line-clamp, bookmark-level, max-lines": "none | <integer>",
+    "-webkit-order, order, orphans, reading-order, widows": "<integer>",
+    "-webkit-user-select, user-select": "auto | text | none | contain | all",
+    "accent-color, caret-color": "auto | <color>",
+    "alignment-baseline": "baseline | text-bottom | alphabetic | ideographic | middle | central | mathematical | text-top",
+    "all": "initial | inherit | unset | revert | revert-layer",
+    "anchor-name": "none | <anchor-name>#",
+    "anchor-scope": "none | all | <anchor-name>#",
+    "animation": "<single-animation>#",
+    "animation-composition": "<single-animation-composition>#",
+    "animation-delay, transition-delay, transition-duration": "<time>#",
+    "animation-direction": "<single-animation-direction>#",
+    "animation-duration": "[auto | <time>]#",
+    "animation-fill-mode": "<single-animation-fill-mode>#",
+    "animation-iteration-count": "<single-animation-iteration-count>#",
+    "animation-name": "[none | <keyframes-name>]#",
+    "animation-play-state": "<single-animation-play-state>#",
+    "animation-range": "[<'animation-range-start'> <'animation-range-end'>?]#",
+    "animation-range-center": "[normal | [<length-percentage> | <timeline-range-center-subject> <length-percentage>?]]#",
+    "animation-range-end, animation-range-start, timeline-trigger-activation-range-end, timeline-trigger-activation-range-start": "[normal | <length-percentage> | <timeline-range-name> <length-percentage>?]#",
+    "animation-timeline": "<single-animation-timeline>#",
+    "animation-timing-function, transition-timing-function": "<easing-function>#",
+    "animation-trigger": "[none | [<dashed-ident> <animation-action>+]+]#",
+    "aspect-ratio": "auto || <ratio>",
+    "backdrop-filter, filter": "none | <filter-value-list>",
+    "backface-visibility": "visible | hidden",
+    "background": "<bg-layer>#?, <final-bg-layer>",
+    "background-attachment": "<attachment>#",
+    "background-blend-mode": "<blend-mode>#",
+    "background-clip": "<bg-clip>#",
+    "background-color, color, fill-color, flood-color, lighting-color, stop-color, text-decoration-color, text-emphasis-color": "<color>",
+    "background-image": "<bg-image>#",
+    "background-origin": "<visual-box>#",
+    "background-position": "<bg-position>#",
+    "background-position-block, background-position-inline": "[center | [[start | end]? <length-percentage>?]!]#",
+    "background-position-x": "[center | [[left | right | x-start | x-end]? <length-percentage>?]!]#",
+    "background-position-y": "[center | [[top | bottom | y-start | y-end]? <length-percentage>?]!]#",
+    "background-repeat, fill-repeat, mask-repeat, stroke-repeat": "<repeat-style>#",
+    "background-repeat-block, background-repeat-inline, background-repeat-x, background-repeat-y": "<repetition>#",
+    "background-size, fill-size, mask-size, stroke-size": "<bg-size>#",
+    "background-tbd": "<bg-layer>#",
+    "baseline-shift": "<length-percentage> | sub | super | top | center | bottom",
+    "baseline-source": "auto | first | last",
+    "block-ellipsis": "none | auto | <string>",
+    "block-size, inline-size": "<'width'>",
+    "block-step": "<'block-step-size'> || <'block-step-insert'> || <'block-step-align'> || <'block-step-round'>",
+    "block-step-align": "auto | center | start | end",
+    "block-step-insert": "margin-box | padding-box | content-box",
+    "block-step-round": "up | down | nearest",
+    "block-step-size, path-length, perspective, stroke-dash-corner": "none | <length>",
+    "bookmark-label": "<content-list>",
+    "bookmark-state": "open | closed",
+    "border, border-block-end, border-block-start, border-bottom, border-inline-end, border-inline-start, border-left, border-right, border-top": "<line-width> || <line-style> || <color>",
+    "border-block, border-inline": "<'border-block-start'>",
+    "border-block-clip, border-clip, border-inline-clip": "<'border-top-clip'>",
+    "border-block-color, border-inline-color": "<'border-top-color'>{1,2}",
+    "border-block-end-clip, border-block-start-clip, border-bottom-clip, border-inline-end-clip, border-inline-start-clip, border-left-clip, border-right-clip, border-top-clip": "none | [<length-percentage> | <flex>]+",
+    "border-block-end-color, border-block-start-color, border-bottom-color, border-inline-end-color, border-inline-start-color, border-left-color, border-right-color, border-top-color": "<color> | <image-1d>",
+    "border-block-end-radius, border-block-start-radius, border-bottom-radius, border-inline-end-radius, border-inline-start-radius, border-left-radius, border-right-radius, border-top-radius": "<length-percentage>{1,2} [/ <length-percentage>{1,2}]?",
+    "border-block-end-style, border-block-start-style, border-bottom-style, border-inline-end-style, border-inline-start-style, border-left-style, border-right-style, border-top-style": "<line-style>",
+    "border-block-end-width, border-block-start-width, border-bottom-width, border-inline-end-width, border-inline-start-width, border-left-width, border-right-width, border-top-width, outline-width": "<line-width>",
+    "border-block-style, border-inline-style": "<'border-top-style'>{1,2}",
+    "border-block-width, border-inline-width": "<'border-top-width'>{1,2}",
+    "border-bottom-left-radius, border-bottom-right-radius, border-end-end-radius, border-end-start-radius, border-start-end-radius, border-start-start-radius, border-top-left-radius, border-top-right-radius": "<border-radius>",
+    "border-boundary": "none | parent | display",
+    "border-collapse": "separate | collapse",
+    "border-color": "[<color> | <image-1d>]{1,4}",
+    "border-image": "<'border-image-source'> || <'border-image-slice'> [/ <'border-image-width'> | / <'border-image-width'>? / <'border-image-outset'>]? || <'border-image-repeat'>",
+    "border-image-outset, mask-border-outset": "[<length> | <number>]{1,4}",
+    "border-image-repeat, mask-border-repeat": "[stretch | repeat | round | space]{1,2}",
+    "border-image-slice": "[<number> | <percentage>]{1,4} && fill?",
+    "border-image-source, mask-border-source": "none | <image>",
+    "border-image-width, mask-border-width": "[<length-percentage> | <number> | auto]{1,4}",
+    "border-limit": "all | [sides | corners] <length-percentage>? | [top | right | bottom | left] <length-percentage>",
+    "border-radius": "<length-percentage>{1,4} [/ <length-percentage>{1,4}]?",
+    "border-shape": "none | [<basic-shape> <geometry-box>?]{1,2}",
+    "border-spacing, scroll-margin-block, scroll-margin-inline": "<length>{1,2}",
+    "border-style": "<'border-top-style'>{1,4}",
+    "border-width": "<'border-top-width'>{1,4}",
+    "bottom, inset-back, inset-block-end, inset-block-start, inset-bottom, inset-front, inset-inline-end, inset-inline-start, inset-left, inset-right, inset-top, left, right, top": "auto | <length-percentage> | <anchor()> | <anchor-size()>",
+    "box-decoration-break": "slice | clone",
+    "box-shadow": "<spread-shadow>#",
+    "box-shadow-blur, box-shadow-spread": "<length>#",
+    "box-shadow-color, stroke-color": "<color>#",
+    "box-shadow-offset": "[none | <length>{1,2}]#",
+    "box-shadow-position": "[outset | inset]#",
+    "box-sizing": "content-box | border-box",
+    "box-snap": "none | block-start | block-end | center | first-baseline | last-baseline",
+    "break-after, break-before": "auto | avoid | always | all | avoid-page | page | left | right | recto | verso | avoid-column | column | avoid-region | region",
+    "break-inside": "auto | avoid | avoid-page | avoid-column | avoid-region",
+    "caption-side": "top | bottom | inline-start | inline-end",
+    "caret": "<'caret-color'> || <'caret-animation'> || <'caret-shape'>",
+    "caret-animation": "auto | manual",
+    "caret-shape": "auto | bar | block | underscore",
+    "clear": "none | left | right | both | top | bottom | inline-start | inline-end | block-start | block-end",
+    "clip": "auto | rect([<length> | auto]#{4})",
+    "clip-path": "<clip-source> | <basic-shape> || <geometry-box> | none",
+    "clip-rule, fill-rule": "nonzero | evenodd",
+    "color-adjust": "<'print-color-adjust'>",
+    "color-interpolation, color-interpolation-filters": "auto | srgb | linearrgb",
+    "color-scheme": "normal | [light | dark | <custom-ident except normal light dark only>]+ && only?",
+    "column-count, z-index": "auto | <integer>",
+    "column-fill": "auto | balance | balance-all",
+    "column-gap, grid-column-gap, grid-row-gap, row-gap": "normal | <length-percentage> | <line-width>",
+    "column-rule, row-rule": "<gap-rule-list> | <gap-auto-rule-list>",
+    "column-rule-break, row-rule-break": "none | normal | intersection",
+    "column-rule-color, row-rule-color": "<line-color-list> | <auto-line-color-list>",
+    "column-rule-inset, row-rule-inset": "<'column-rule-inset-cap'> [/ <'column-rule-inset-junction'>]?",
+    "column-rule-inset-cap, column-rule-inset-junction, row-rule-inset-cap, row-rule-inset-junction": "<inset-value> <inset-value>?",
+    "column-rule-inset-cap-end, column-rule-inset-cap-start, column-rule-inset-end, column-rule-inset-junction-end, column-rule-inset-junction-start, column-rule-inset-start, row-rule-inset-cap-end, row-rule-inset-cap-start, row-rule-inset-end, row-rule-inset-junction-end, row-rule-inset-junction-start, row-rule-inset-start": "<inset-value>",
+    "column-rule-style, row-rule-style": "<line-style-list> | <auto-line-style-list>",
+    "column-rule-visibility-items, row-rule-visibility-items": "all | around | between | normal",
+    "column-rule-width, row-rule-width": "<line-width-list> | <auto-line-width-list>",
+    "column-span": "none | <integer> | all | auto",
+    "column-width, height, min-height, min-width, width": "auto | <box-size>",
+    "columns": "<'column-width'> || <'column-count'>",
+    "contain": "none | strict | content | [size | inline-size] || layout || style || paint",
+    "contain-intrinsic-block-size, contain-intrinsic-height, contain-intrinsic-inline-size, contain-intrinsic-width": "auto? [none | <length>]",
+    "contain-intrinsic-size": "[auto? [none | <length>]]{1,2}",
+    "container": "<'container-name'> [/ <'container-type'>]?",
+    "container-name": "none | <container-name>+",
+    "container-type": "normal | [size | inline-size] || scroll-state || anchored",
+    "content": "normal | none | [<content-replacement> | <content-list>] [/ [<string> | <counter>]+]?",
+    "content-visibility": "visible | auto | hidden",
+    "continue": "auto | discard | -webkit-discard | overflow | paginate | fragments",
+    "corner": "<'border-radius'> || <'corner-shape'>",
+    "corner-block-end, corner-block-start, corner-bottom, corner-inline-end, corner-inline-start, corner-left, corner-right, corner-top": "<'border-top-radius'> || <'corner-top-shape'>",
+    "corner-block-end-shape, corner-block-start-shape, corner-bottom-shape, corner-inline-end-shape, corner-inline-start-shape, corner-left-shape, corner-right-shape, corner-top-shape": "<'corner-top-left-shape'>{1,2}",
+    "corner-bottom-left, corner-bottom-right, corner-end-end, corner-end-start, corner-start-end, corner-start-start, corner-top-left, corner-top-right": "<'border-top-left-radius'> || <'corner-top-left-shape'>",
+    "corner-bottom-left-shape, corner-bottom-right-shape, corner-end-end-shape, corner-end-start-shape, corner-start-end-shape, corner-start-start-shape, corner-top-left-shape, corner-top-right-shape": "<corner-shape-value>",
+    "corner-shape": "<'corner-top-left-shape'>{1,4}",
+    "counter-increment, counter-reset, counter-set": "[<counter-name> <integer>?]+ | none",
+    "cue": "<'cue-before'> <'cue-after'>?",
+    "cue-after, cue-before": "<url> <decibel>? | none",
+    "cursor": "[<cursor-image>,]* <cursor-predefined>",
+    "cx, cy, hyphenate-limit-zone, offset-distance, padding-bottom, padding-left, padding-right, padding-top, r, shape-margin, x, y": "<length-percentage>",
+    "d": "none | <string>",
+    "direction": "ltr | rtl",
+    "display": "<display-outside> || <display-inside> | <display-listitem> | <display-internal> | <display-box> | <display-legacy> | inline-grid-lanes",
+    "display-visibility": "normal | none",
+    "dominant-baseline": "auto | text-bottom | alphabetic | ideographic | middle | central | mathematical | hanging | text-top",
+    "dynamic-range-limit": "standard | no-limit | constrained | <dynamic-range-limit-mix()>",
+    "empty-cells": "show | hide",
+    "environment": "auto | none | [<dashed-ident> || <'environment-intensity'> || <'environment-rotate'>]#",
+    "environment-intensity": "<number>#",
+    "environment-map": "auto | none | <dashed-ident>#",
+    "environment-rotate": "[<angle> && [x | y | z | <number>{3}]?]#",
+    "event-trigger": "none | [<'event-trigger-name'> <'event-trigger-source'>]#",
+    "event-trigger-name, scroll-timeline-name, timeline-scope, timeline-trigger-name, view-timeline-name": "none | <dashed-ident>#",
+    "event-trigger-source": "[none | <event-function>+ [/ <event-function>+]?]#",
+    "fill, stroke": "<svg-paint-2> | <fill-layer>#?, [<fill-image> || <position> [/ <bg-size>]? || <repeat-style> || <fill-box> || <color>]",
+    "fill-break, stroke-break": "bounding-box | slice | clone",
+    "fill-image, stroke-image": "<fill-image>#",
+    "fill-opacity, opacity, shape-image-threshold, stop-opacity, stroke-opacity": "<opacity-value>",
+    "fill-origin, stroke-origin": "match-parent | fill-box | stroke-box | content-box | padding-box | border-box",
+    "fill-position, mask-position, stroke-position": "<position>#",
+    "float": "none | left | right | top | bottom | inline-start | inline-end | block-start | block-end | snap-block | snap-inline | snap-block(<length>{1,2}, [start | end | near]?) | snap-inline(<length>{1,2}, [left | right | near]?) | footnote",
+    "float-defer": "<integer> | last | none",
+    "float-offset": "<length> | <percentage>",
+    "float-reference": "inline | column | region | page",
+    "flood-opacity": "<alpha-value>",
+    "flow-from, view-transition-name": "none | <custom-ident except none auto>",
+    "flow-into": "none | <custom-ident except none auto> [element | content]?",
+    "flow-tolerance": "normal | <length-percentage> | infinite",
+    "font": "[<'font-style'> || <font-variant-css2> || <'font-weight'> || <font-width-css3>]? <'font-size'> [/ <'line-height'>]? <'font-family'># | <system-font-family-name>",
+    "font-family": "[<font-family-name> | <generic-font-family>]#",
+    "font-feature-settings": "normal | <feature-tag-value>#",
+    "font-kerning": "auto | normal | none",
+    "font-language-override": "normal | <string>",
+    "font-optical-sizing, font-synthesis-position, font-synthesis-small-caps, font-synthesis-weight, overflow-anchor, ruby-overhang": "auto | none",
+    "font-palette": "normal | light | dark | <palette-identifier> | <palette-mix()>",
+    "font-size": "<absolute-size> | <relative-size> | <length-percentage> | math",
+    "font-size-adjust": "none | [ex-height | cap-height | ch-width | ic-width | ic-height]? [from-font | <number>]",
+    "font-stretch, font-width": "normal | <percentage> | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded",
+    "font-style": "normal | italic | left | right | oblique <angle>?",
+    "font-synthesis": "none | weight || [style | oblique-only] || small-caps || position",
+    "font-synthesis-style": "auto | none | oblique-only",
+    "font-variant": "normal | none | [<common-lig-values> || <discretionary-lig-values> || <historical-lig-values> || <contextual-alt-values>] || [small-caps | all-small-caps | petite-caps | all-petite-caps | unicase | titling-caps] || [stylistic(<font-feature-value-name>) || historical-forms || styleset(<font-feature-value-name>#) || character-variant(<font-feature-value-name>#) || swash(<font-feature-value-name>) || ornaments(<font-feature-value-name>) || annotation(<font-feature-value-name>)] || [<numeric-figure-values> || <numeric-spacing-values> || <numeric-fraction-values> || ordinal || slashed-zero] || [<east-asian-variant-values> || <east-asian-width-values> || ruby] || [sub | super] || [text | emoji | unicode]",
+    "font-variant-alternates": "normal | stylistic(<font-feature-value-name>) || historical-forms || styleset(<font-feature-value-name>#) || character-variant(<font-feature-value-name>#) || swash(<font-feature-value-name>) || ornaments(<font-feature-value-name>) || annotation(<font-feature-value-name>)",
+    "font-variant-caps": "normal | small-caps | all-small-caps | petite-caps | all-petite-caps | unicase | titling-caps",
+    "font-variant-east-asian": "normal | <east-asian-variant-values> || <east-asian-width-values> || ruby",
+    "font-variant-emoji": "normal | text | emoji | unicode",
+    "font-variant-ligatures": "normal | none | <common-lig-values> || <discretionary-lig-values> || <historical-lig-values> || <contextual-alt-values>",
+    "font-variant-numeric": "normal | <numeric-figure-values> || <numeric-spacing-values> || <numeric-fraction-values> || ordinal || slashed-zero",
+    "font-variant-position": "normal | sub | super",
+    "font-variation-settings": "normal | [<opentype-tag> <number>]#",
+    "font-weight": "<font-weight-absolute> | bolder | lighter",
+    "footnote-display": "block | inline | compact",
+    "footnote-policy": "auto | line | block",
+    "forced-color-adjust": "auto | none | preserve-parent-color",
+    "frame-sizing": "auto | content-width | content-height | content-block-size | content-inline-size",
+    "front-limit": "<length> | max",
+    "gap, grid-gap": "<'row-gap'> <'column-gap'>?",
+    "glyph-orientation-vertical": "auto | <angle> | <number>",
+    "grid": "<'grid-template'> | <'grid-template-rows'> / [auto-flow && dense?] <'grid-auto-columns'>? | [auto-flow && dense?] <'grid-auto-rows'>? / <'grid-template-columns'>",
+    "grid-area": "<grid-line> [/ <grid-line>]{0,3}",
+    "grid-auto-columns, grid-auto-rows": "<track-size>+",
+    "grid-auto-flow": "[row | column] || dense",
+    "grid-column, grid-row": "<grid-line> [/ <grid-line>]?",
+    "grid-column-end, grid-column-start, grid-row-end, grid-row-start": "<grid-line>",
+    "grid-template": "none | <'grid-template-rows'> / <'grid-template-columns'> | [<line-names>? <string> <track-size>? <line-names>?]+ [/ <explicit-track-list>]?",
+    "grid-template-areas": "none | <string>+",
+    "grid-template-columns, grid-template-rows": "none | <track-list> | <auto-track-list> | subgrid <line-name-list>?",
+    "hanging-punctuation": "none | first || [force-end | allow-end] || last",
+    "hyphenate-character": "auto | <string>",
+    "hyphenate-limit-chars": "[auto | <integer>]{1,3}",
+    "hyphenate-limit-last": "none | always | column | page | spread",
+    "hyphenate-limit-lines": "no-limit | <integer>",
+    "hyphens": "none | manual | auto",
+    "image-animation": "normal | paused | stopped | running",
+    "image-orientation": "from-image | none | <angle> || flip",
+    "image-rendering": "auto | smooth | high-quality | pixelated | crisp-edges | optimizequality | optimizespeed",
+    "image-resolution": "[from-image || <resolution>] && snap?",
+    "initial-letter": "normal | <number> <integer> | <number> && [drop | raise]?",
+    "initial-letter-align": "[border-box? [alphabetic | ideographic | hanging | leading]?]!",
+    "initial-letter-wrap": "none | first | all | grid | <length-percentage>",
+    "inline-sizing": "normal | stretch",
+    "inset": "<'top'>{1,4} [/ <'inset-back'> <'inset-front'>?]?",
+    "inset-block, inset-inline": "<'top'>{1,2}",
+    "interactivity": "auto | inert",
+    "interest-delay": "<'interest-delay-start'>{1,2}",
+    "interest-delay-end, interest-delay-start": "normal | <time>",
+    "interpolate-size": "numeric-only | allow-keywords",
+    "isolation": "<isolation-mode>",
+    "item-cross, item-wrap": "[auto | nowrap | wrap] || [normal | reverse] | wrap-reverse",
+    "item-direction, item-track": "auto | row | column | row-reverse | column-reverse",
+    "item-flow": "<'item-direction'> || <'item-wrap'> || <'item-pack'> || <'flow-tolerance'>",
+    "item-pack": "normal | dense || balance",
+    "justify-items": "normal | stretch | <baseline-position> | <overflow-position>? [<self-position> | left | right] | legacy | legacy && [left | right | center] | anchor-origin",
+    "justify-self": "auto | <overflow-position>? [normal | <self-position> | left | right] | stretch | <baseline-position> | anchor-center | anchor-origin",
+    "letter-spacing, word-spacing": "normal | <length-percentage>",
+    "line-break": "auto | loose | normal | strict | anywhere",
+    "line-clamp": "none | <integer> <'block-ellipsis'>?",
+    "line-fit-edge": "leading | <text-edge>",
+    "line-grid": "match-parent | create",
+    "line-height": "normal | <number> | <length-percentage>",
+    "line-height-step, line-padding, outline-offset, scroll-margin-block-end, scroll-margin-block-start, scroll-margin-bottom, scroll-margin-inline-end, scroll-margin-inline-start, scroll-margin-left, scroll-margin-right, scroll-margin-top": "<length>",
+    "line-snap": "none | baseline | contain",
+    "link-parameters": "none | <param()>#",
+    "list-style": "<'list-style-position'> || <'list-style-image'> || <'list-style-type'>",
+    "list-style-image": "<image> | none",
+    "list-style-position": "inside | outside",
+    "list-style-type": "<counter-style> | <string> | none",
+    "margin": "<'margin-top'>{1,4}",
+    "margin-block, margin-inline": "<'margin-top'>{1,2}",
+    "margin-block-end, margin-block-start, margin-bottom, margin-inline-end, margin-inline-start, margin-left, margin-right, margin-top": "auto | <length-percentage> | <anchor-size()>",
+    "margin-break": "auto | keep | discard",
+    "margin-trim": "none | block || inline | block-start || inline-start || block-end || inline-end",
+    "marker, marker-end, marker-mid, marker-start": "none | <marker-ref>",
+    "marker-side": "match-self | match-parent",
+    "mask": "<mask-layer>#",
+    "mask-border": "<'mask-border-source'> || <'mask-border-slice'> [/ <'mask-border-width'>? [/ <'mask-border-outset'>]?]? || <'mask-border-repeat'> || <'mask-border-mode'>",
+    "mask-border-mode, mask-type": "luminance | alpha",
+    "mask-border-slice": "<number-percentage>{1,4} fill?",
+    "mask-clip": "[<geometry-box> | no-clip]#",
+    "mask-composite": "<compositing-operator>#",
+    "mask-image": "<mask-reference>#",
+    "mask-mode": "<masking-mode>#",
+    "mask-origin": "<geometry-box>#",
+    "math-depth": "auto-add | add(<integer>) | <integer>",
+    "math-shift, math-style": "normal | compact",
+    "max-block-size, max-inline-size": "<'max-width'>",
+    "max-height, max-width": "none | <box-size>",
+    "max-size": "<'max-width'> <'max-height'>?",
+    "min-block-size, min-inline-size": "<'min-width'>",
+    "min-intrinsic-sizing": "legacy | zero-if-scroll || zero-if-extrinsic",
+    "min-size": "<'min-width'> <'min-height'>?",
+    "mix-blend-mode": "<blend-mode> | plus-lighter",
+    "nav-down, nav-left, nav-right, nav-up": "auto | <id> [current | root | <target-name>]?",
+    "object-fit": "fill | none | [contain | cover] || scale-down",
+    "object-position, perspective-origin": "<position>",
+    "offset": "[<'offset-position'>? [<'offset-path'> [<'offset-distance'> || <'offset-rotate'>]?]?]! [/ <'offset-anchor'>]?",
+    "offset-anchor": "auto | <3d-position>",
+    "offset-path": "none | <offset-path> || <coord-box>",
+    "offset-position": "normal | auto | <position>",
+    "offset-rotate": "[auto | reverse] || <angle>",
+    "outline": "<'outline-width'> || <'outline-style'> || <'outline-color'>",
+    "outline-color": "auto | <'border-top-color'>",
+    "outline-style": "auto | <outline-line-style>",
+    "overflow": "<'overflow-block'>{1,2}",
+    "overflow-block, overflow-inline, overflow-x, overflow-y": "visible | hidden | clip | scroll | auto | overlay",
+    "overflow-clip-margin, overflow-clip-margin-block, overflow-clip-margin-block-end, overflow-clip-margin-block-start, overflow-clip-margin-bottom, overflow-clip-margin-inline, overflow-clip-margin-inline-end, overflow-clip-margin-inline-start, overflow-clip-margin-left, overflow-clip-margin-right, overflow-clip-margin-top": "<visual-box> || <length>",
+    "overflow-wrap, word-wrap": "normal | break-word | anywhere",
+    "overlay, scroll-start-target, text-decoration-skip, text-decoration-skip-inset": "none | auto",
+    "overscroll-behavior": "[contain | none | auto]{1,2}",
+    "overscroll-behavior-block, overscroll-behavior-inline, overscroll-behavior-x, overscroll-behavior-y": "contain | none | auto",
+    "padding": "<'padding-top'>{1,4}",
+    "padding-block, padding-inline": "<'padding-top'>{1,2}",
+    "padding-block-end, padding-block-start, padding-inline-end, padding-inline-start": "<'padding-top'>",
+    "page": "auto | <custom-ident>",
+    "page-break-after, page-break-before": "auto | always | avoid | left | right",
+    "page-break-inside, wrap-inside": "auto | avoid",
+    "paint-order": "normal | fill || stroke || markers",
+    "pause": "<'pause-before'> <'pause-after'>?",
+    "pause-after, pause-before, rest-after, rest-before": "<time> | none | x-weak | weak | medium | strong | x-strong",
+    "place-content": "<'align-content'> <'justify-content'>?",
+    "place-items": "<'align-items'> <'justify-items'>? [/ <'z-align-items'>]?",
+    "place-self": "<'align-self'> <'justify-self'>? [/ <'z-align-self'>]?",
+    "pointer-events": "auto | bounding-box | visiblepainted | visiblefill | visiblestroke | visible | painted | fill | stroke | all | none",
+    "pointer-timeline": "[<'pointer-timeline-name'> <'pointer-timeline-axis'>?]#",
+    "pointer-timeline-axis, scroll-timeline-axis, view-timeline-axis": "[block | inline | x | y]#",
+    "pointer-timeline-name": "[none | <dashed-ident>]#",
+    "portal-action": "none | orbit || resize || [pan | pan-inline || pan-block || pan-x || pan-y || pan-z]",
+    "portal-stage": "[auto | <length>]{1,4} [/ [auto | <length>]{1,2}]?",
+    "portal-transform": "none | auto | auto? <transform-list> | <transform-list> auto <transform-list>?",
+    "position": "static | relative | absolute | sticky | fixed | spatial-absolute | running(<custom-ident>)",
+    "position-anchor": "normal | none | auto | <anchor-name> | match-parent",
+    "position-area": "none | <position-area>",
+    "position-context": "container | anchor",
+    "position-try": "<'position-try-order'>? <'position-try-fallbacks'>",
+    "position-try-fallbacks": "none | [<dashed-ident> || <try-tactic> | <position-area>]#",
+    "position-try-order": "normal | <try-size>",
+    "position-visibility": "always | anchors-valid || anchors-visible || no-overflow",
+    "print-color-adjust": "economy | exact",
+    "quotes": "auto | none | match-parent | [<string> <string>]+",
+    "reading-flow": "normal | source-order | flex-visual | flex-flow | grid-rows | grid-columns | grid-order",
+    "region-fragment": "auto | break",
+    "resize": "none | both | horizontal | vertical | block | inline",
+    "rest": "<'rest-before'> <'rest-after'>?",
+    "rotate": "none | <angle> | [x | y | z | <number>{3}] && <angle>",
+    "ruby-align": "start | center | space-between | space-around",
+    "ruby-merge": "separate | merge | auto",
+    "ruby-position": "alternate || [over | under] | inter-character",
+    "rule": "<'column-rule'>",
+    "rule-break": "<'column-rule-break'>",
+    "rule-color": "<'column-rule-color'>",
+    "rule-inset": "<'column-rule-inset'>",
+    "rule-inset-cap": "<'column-rule-inset-cap'>",
+    "rule-inset-end": "<'column-rule-inset-end'>",
+    "rule-inset-junction": "<'column-rule-inset-junction'>",
+    "rule-inset-start": "<'column-rule-inset-start'>",
+    "rule-overlap": "row-over-column | column-over-row",
+    "rule-style": "<'column-rule-style'>",
+    "rule-visibility-items": "<'column-rule-visibility-items'>",
+    "rule-width": "<'column-rule-width'>",
+    "rx, ry": "<length-percentage> | auto",
+    "scale": "none | [<number> | <percentage>]{1,3}",
+    "scroll-behavior": "auto | smooth",
+    "scroll-margin": "<length>{1,4}",
+    "scroll-marker-group": "none | before | after",
+    "scroll-padding": "[auto | <length-percentage>]{1,4}",
+    "scroll-padding-block, scroll-padding-inline": "[auto | <length-percentage>]{1,2}",
+    "scroll-padding-block-end, scroll-padding-block-start, scroll-padding-bottom, scroll-padding-inline-end, scroll-padding-inline-start, scroll-padding-left, scroll-padding-right, scroll-padding-top": "auto | <length-percentage>",
+    "scroll-snap-align": "[none | start | end | center]{1,2}",
+    "scroll-snap-stop": "normal | always",
+    "scroll-snap-type": "none | [x | y | block | inline | both] [mandatory | proximity]?",
+    "scroll-timeline": "[<'scroll-timeline-name'> <'scroll-timeline-axis'>?]#",
+    "scrollbar-color": "auto | <color>{2}",
+    "scrollbar-gutter": "auto | [stable | always] && both-edges? && force? || match-parent",
+    "scrollbar-width": "auto | thin | none",
+    "shape-inside": "auto | outside-shape | <basic-shape> || <shape-box> | <image> | display",
+    "shape-outside": "none | <basic-shape> || <shape-box> | <image>",
+    "shape-rendering": "auto | optimizespeed | crispedges | geometricprecision",
+    "size": "<'width'> <'height'>?",
+    "slider-orientation": "auto | left-to-right | right-to-left | top-to-bottom | bottom-to-top",
+    "spatial": "none | page | portal",
+    "spatial-navigation-action": "auto | focus | scroll",
+    "spatial-navigation-contain": "auto | contain",
+    "spatial-navigation-function": "normal | grid",
+    "speak": "auto | never | always",
+    "speak-as": "normal | spell-out || digits || [literal-punctuation | no-punctuation]",
+    "string-set": "none | [<custom-ident> <content-list>]#",
+    "stroke-align": "center | inset | outset",
+    "stroke-dash-justify": "none | [stretch | compress] || [dashes || gaps]",
+    "stroke-dasharray": "none | [<length-percentage> | <number>]+#",
+    "stroke-dashoffset": "<length-percentage> | <number>",
+    "stroke-linecap": "butt | round | square",
+    "stroke-linejoin": "[crop | arcs | miter] || [bevel | round | stupid]",
+    "stroke-width": "<length-percentage># | <number>",
+    "tab-size": "<number> | <length>",
+    "table-layout": "auto | fixed",
+    "text-align": "start | end | left | right | center | <string> | justify | match-parent | justify-all",
+    "text-align-all": "start | end | left | right | center | <string> | justify | match-parent",
+    "text-align-last": "auto | start | end | left | right | center | justify | match-parent",
+    "text-anchor": "start | middle | end",
+    "text-autospace": "normal | <autospace> | auto",
+    "text-box": "normal | <'text-box-trim'> || <'text-box-edge'>",
+    "text-box-edge": "auto | <text-edge>",
+    "text-box-trim": "none | trim-start | trim-end | trim-both",
+    "text-combine-upright": "none | all | digits <integer>?",
+    "text-decoration": "<'text-decoration-line'> || <'text-decoration-thickness'> || <'text-decoration-style'> || <'text-decoration-color'>",
+    "text-decoration-line": "none | underline || overline || line-through || blink | spelling-error | grammar-error",
+    "text-decoration-skip-box": "none | all",
+    "text-decoration-skip-ink": "auto | none | all",
+    "text-decoration-skip-self": "none | objects",
+    "text-decoration-skip-spaces": "none | all | start || end",
+    "text-decoration-style": "solid | double | dotted | dashed | wavy",
+    "text-decoration-thickness": "auto | from-font | <length> | <percentage>",
+    "text-emphasis": "<'text-emphasis-style'> || <'text-emphasis-color'>",
+    "text-emphasis-position": "[over | under] && [right | left]?",
+    "text-emphasis-skip": "spaces || punctuation || symbols || narrow",
+    "text-emphasis-style": "none | [filled | open] || [dot | circle | double-circle | triangle | sesame] | <string>",
+    "text-group-align": "none | start | end | left | right | center",
+    "text-indent": "<length-percentage> && hanging? && each-line?",
+    "text-justify": "[auto | none | inter-word | inter-character | distribute | ruby] || no-compress",
+    "text-orientation": "mixed | upright | sideways | sideways-right",
+    "text-overflow": "[clip | ellipsis | <string> | fade | <fade()>]{1,2}",
+    "text-rendering": "auto | optimizespeed | optimizelegibility | geometricprecision",
+    "text-shadow": "none | <shadow>#",
+    "text-spacing": "none | auto | <spacing-trim> || <autospace>",
+    "text-spacing-trim": "<spacing-trim> | auto",
+    "text-transform": "none | [capitalize | uppercase | lowercase] || full-width || full-size-kana | math-auto",
+    "text-underline-offset": "auto | <length> | <percentage>",
+    "text-underline-position": "auto | [from-font | under] || [left | right]",
+    "text-wrap": "<'text-wrap-mode'> || <'text-wrap-style'>",
+    "text-wrap-mode": "wrap | nowrap",
+    "text-wrap-style": "auto | balance | stable | pretty | avoid-short-last-line",
+    "timeline-trigger": "none | [<'timeline-trigger-name'> <'timeline-trigger-source'> <'timeline-trigger-range'>?]#",
+    "timeline-trigger-activation-range": "[<'timeline-trigger-activation-range-start'> <'timeline-trigger-activation-range-end'>?]#",
+    "timeline-trigger-active-range": "[<'timeline-trigger-active-range-start'> <'timeline-trigger-active-range-end'>?]#",
+    "timeline-trigger-active-range-end, timeline-trigger-active-range-start": "[auto | normal | <length-percentage> | <timeline-range-name> <length-percentage>?]#",
+    "timeline-trigger-range": "[<'timeline-trigger-activation-range'> [/ <'timeline-trigger-active-range'>]?]#",
+    "timeline-trigger-source": "[none | auto | [<dashed-ident> | <scroll()> | <view()>]+]#",
+    "touch-action": "auto | none | [pan-x | pan-left | pan-right] || [pan-y | pan-up | pan-down] | manipulation",
+    "transform": "none | <transform-list>",
+    "transform-box": "content-box | border-box | fill-box | stroke-box | view-box",
+    "transform-origin": "auto | <3d-position> | [left | center | right | top | bottom | <length-percentage>] | [left | center | right | <length-percentage>] [top | center | bottom | <length-percentage>] <length>? | [[center | left | right] && [center | top | bottom]] <length>?",
+    "transform-style": "flat | preserve-3d",
+    "transition": "none || <time> || <easing-function> || <time> || <transition-behavior-value> | [<single-transition-property> || <time> || <easing-function> || <time> || <transition-behavior-value>]#",
+    "transition-behavior": "<transition-behavior-value>#",
+    "transition-property": "none | <single-transition-property>#",
+    "translate": "none | <length-percentage> [<length-percentage> <length>?]?",
+    "trigger-scope": "none | all | <dashed-ident>#",
+    "unicode-bidi": "normal | embed | isolate | bidi-override | isolate-override | plaintext",
+    "vector-effect": "none | non-scaling-stroke | non-scaling-size | non-rotation | fixed-position",
+    "vertical-align": "[first | last] || <'alignment-baseline'> || <'baseline-shift'>",
+    "view-timeline": "[<'view-timeline-name'> <'view-timeline-axis'>?]#",
+    "view-timeline-inset": "[[auto | <length-percentage>]{1,2}]#",
+    "view-transition-class": "none | <custom-ident except none>+",
+    "view-transition-group": "normal | contain | nearest | <custom-ident>",
+    "visibility": "visible | hidden | force-hidden | collapse",
+    "voice-balance": "<number> | left | center | right | leftwards | rightwards",
+    "voice-duration": "auto | <time>",
+    "voice-family": "[<family-name> | <generic-voice>]# | preserve",
+    "voice-pitch, voice-range": "<frequency> && absolute | [x-low | low | medium | high | x-high] || [<frequency> | <semitones> | <percentage>]",
+    "voice-rate": "[normal | x-slow | slow | medium | fast | x-fast] || <percentage>",
+    "voice-stress": "normal | strong | moderate | none | reduced",
+    "voice-volume": "silent | [x-soft | soft | medium | loud | x-loud] || <decibel>",
+    "white-space": "normal | pre | pre-wrap | pre-line | <'white-space-collapse'> || <'text-wrap-mode'> || <'white-space-trim'>",
+    "white-space-collapse": "collapse | discard | preserve | preserve-breaks | preserve-spaces | break-spaces",
+    "white-space-trim": "none | discard-before || discard-after || discard-inner",
+    "will-change": "auto | <animateable-feature>#",
+    "word-break": "normal | break-all | keep-all | manual | auto-phrase | break-word",
+    "word-space-transform": "none | [space | ideographic-space] && auto-phrase?",
+    "wrap-after, wrap-before": "auto | avoid | avoid-line | avoid-flex | line | flex",
+    "wrap-flow": "auto | both | start | end | minimum | maximum | clear",
+    "wrap-through": "wrap | none",
+    "writing-mode": "horizontal-tb | vertical-rl | vertical-lr | sideways-rl | sideways-lr",
+    "z-align-items": "<overflow-position>? [normal | front | center | back] | anchor-origin",
+    "z-align-self": "auto | <overflow-position>? [normal | front | center | back] | anchor-origin"
+  },
   "descriptors": {
-    "face": [
-      ["font-named-instance", ["choice", "auto", "<string>"]],
-      [
-        [
-          "superscript-position-override", "subscript-position-override",
-          "superscript-size-override", "subscript-size-override"
-        ],
-        ["times", ["choice", "$percent", "normal", "from-font"], 1, 2]
-      ],
-      [
-        "src",
-        [
-          "list",
-          [
-            "choice",
-            "local()",
-            ["sequence", "$url", ["optional", "format()"], ["optional", "tech()"]]
-          ]
-        ]
-      ],
-      ["font-family", "$family"],
-      ["font-weight", ["choice", "auto", ["times", "$weight", 1, 2]]],
-      [
-        "font-style",
-        ["choice", "auto", "$fontStyle", ["sequence", "oblique", ["times", "$angle", 2]]]
-      ],
-      [["font-width", "font-stretch"], ["choice", "auto", ["times", "$width", 1, 2]]],
-      ["font-display", ["choice", "auto", "block", "swap", "fallback", "optional"]],
-      ["font-feature-settings", "$settings"],
-      ["font-variation-settings", "$variations"],
-      ["size-adjust", "$percent"],
-      [
-        ["ascent-override", "descent-override", "line-gap-override"],
-        ["times", ["choice", "normal", "$percent"], 1, 2]
-      ]
-    ],
-    "profile": [
-      ["components", ["list", "<ident>"]],
-      ["src", "$url"],
-      [
-        "rendering-intent",
-        ["choice", "relative-colorimetric", "absolute-colorimetric", "perceptual", "saturation"]
-      ]
-    ],
-    "palette": [
-      ["font-family", "$families"],
-      ["base-palette", ["choice", "$integer", "light", "dark"]],
-      ["override-colors", ["list", ["sequence", "$integer", "$color"]]]
-    ],
-    "counter": [
-      [
-        "system",
-        [
-          "choice",
-          ["choice", "cyclic", "numeric", "alphabetic", "symbolic", "additive"],
-          ["sequence", "fixed", ["optional", "$integer"]],
-          ["sequence", "extends", "<custom>"]
-        ]
-      ],
-      ["symbols", ["oneOrMore", "$symbol"]],
-      ["negative", ["times", "$symbol", 1, 2]],
-      [["prefix", "suffix"], "$symbol"],
-      ["range", ["choice", "auto", ["list", ["times", ["choice", "$integer", "infinite"], 2]]]],
-      ["pad", "$indexedSymbol"],
-      ["additive-symbols", ["list", "$indexedSymbol"]],
-      ["fallback", "<custom>"],
-      ["speak-as", ["choice", "auto", "bullets", "numbers", "words", "spell-out", "<custom>"]]
-    ],
-    "page": [
-      [
-        "size",
-        [
-          "choice",
-          "auto",
-          ["times", "$lengthValue", 1, 2],
-          ["eitherOrder", "$pageSize", ["choice", "portrait", "landscape"]]
-        ]
-      ],
-      ["page-orientation", ["choice", "upright", "rotate-left", "rotate-right"]],
-      ["marks", ["choice", "none", ["eitherOrder", "crop", "cross"]]],
-      ["bleed", ["choice", "auto", "$lengthValue"]]
-    ],
-    "viewport": [["viewport-fit", ["choice", "auto", "contain", "cover"]]]
-  },
-  "channels": {
-    "calc-size": "size",
-    "rgb": "rgb",
-    "rgba": "rgb",
-    "hsl": "hsl",
-    "hsla": "hsl",
-    "hwb": "hwb",
-    "lab": "lab",
-    "oklab": "lab",
-    "lch": "lch",
-    "oklch": "lch",
-    "color": "rgbxyz",
-    "device-cmyk": "cmyk"
-  },
-  "colors": [
-    "accentcolor", "accentcolortext", "activeborder", "activecaption", "activetext", "aliceblue",
-    "antiquewhite", "appworkspace", "aqua", "aquamarine", "azure", "background", "beige",
-    "bisque", "black", "blanchedalmond", "blue", "blueviolet", "brown", "burlywood",
-    "buttonborder", "buttonface", "buttonhighlight", "buttonshadow", "buttontext", "cadetblue",
-    "canvas", "canvastext", "captiontext", "chartreuse", "chocolate", "coral", "cornflowerblue",
-    "cornsilk", "crimson", "currentcolor", "cyan", "darkblue", "darkcyan", "darkgoldenrod",
-    "darkgray", "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen",
-    "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen", "darkslateblue",
-    "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue",
-    "dimgray", "dimgrey", "dodgerblue", "field", "fieldtext", "firebrick", "floralwhite",
-    "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "graytext",
-    "green", "greenyellow", "grey", "highlight", "highlighttext", "honeydew", "hotpink",
-    "inactiveborder", "inactivecaption", "inactivecaptiontext", "indianred", "indigo",
-    "infobackground", "infotext", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen",
-    "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray",
-    "lightgreen", "lightgrey", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue",
-    "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen",
-    "linen", "linktext", "magenta", "mark", "marktext", "maroon", "mediumaquamarine",
-    "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue",
-    "mediumspringgreen", "mediumturquoise", "mediumvioletred", "menu", "menutext",
-    "midnightblue", "mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace",
-    "olive", "olivedrab", "orange", "orangered", "orchid", "palegoldenrod", "palegreen",
-    "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum",
-    "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown",
-    "salmon", "sandybrown", "scrollbar", "seagreen", "seashell", "selecteditem",
-    "selecteditemtext", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey",
-    "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "threeddarkshadow",
-    "threedface", "threedhighlight", "threedlightshadow", "threedshadow", "tomato",
-    "transparent", "turquoise", "violet", "visitedtext", "wheat", "white", "whitesmoke",
-    "window", "windowframe", "windowtext", "yellow", "yellowgreen"
-  ]
+    "face": {
+      "ascent-override, descent-override, line-gap-override": "[normal | <percentage>]{1,2}",
+      "font-display": "auto | block | swap | fallback | optional",
+      "font-family": "<font-family-name>",
+      "font-feature-settings": "normal | <feature-tag-value>#",
+      "font-language-override": "normal | <string>",
+      "font-named-instance": "auto | <string>",
+      "font-size": "auto | <number>{1,2}",
+      "font-stretch, font-width": "auto | <'font-width'>{1,2}",
+      "font-style": "auto | normal | italic | left | right | oblique [<angle>{1,2}]?",
+      "font-variation-settings": "normal | [<string> <number>]#",
+      "font-weight": "auto | <font-weight-absolute>{1,2}",
+      "size-adjust": "<percentage>",
+      "src": "<font-src-list>",
+      "subscript-position-override, subscript-size-override, superscript-position-override, superscript-size-override": "[normal | from-font | <percentage>]{1,2}"
+    },
+    "features": {
+      "font-display": "auto | block | swap | fallback | optional"
+    },
+    "profile": {
+      "components": "<ident>#",
+      "rendering-intent": "relative-colorimetric | absolute-colorimetric | perceptual | saturation",
+      "src": "<url>"
+    },
+    "palette": {
+      "base-palette": "light | dark | <integer>",
+      "font-family": "<font-family-name>#",
+      "override-colors": "[<integer> <color>]#"
+    },
+    "counter": {
+      "additive-symbols": "[<integer> && <symbol>]#",
+      "fallback": "<counter-style-name>",
+      "negative": "<symbol> <symbol>?",
+      "pad": "<integer> && <symbol>",
+      "prefix, suffix": "<symbol>",
+      "range": "[[<integer> | infinite]{2}]# | auto",
+      "speak-as": "auto | bullets | numbers | words | spell-out | <counter-style-name>",
+      "symbols": "<symbol>+",
+      "system": "cyclic | numeric | alphabetic | symbolic | additive | fixed <integer>? | extends <counter-style-name>"
+    },
+    "page": {
+      "bleed": "auto | <length>",
+      "marks": "none | crop || cross",
+      "page-orientation": "upright | rotate-left | rotate-right",
+      "size": "<length>{1,2} | auto | <page-size> || [portrait | landscape]"
+    },
+    "view": {
+      "navigation": "auto | none",
+      "types": "none | <custom-ident>+"
+    },
+    "viewport": {
+      "viewport-fit": "auto | contain | cover"
+    },
+    "environment": {
+      "format": "equirectangular | cube",
+      "src": "<image>{1,6}"
+    },
+    "registration": {
+      "inherits": "true | false",
+      "syntax": "<syntax-string>"
+    },
+    "single_index": {
+      "*": "<integer>"
+    },
+    "variants": {
+      "*": "<integer>{1,2}"
+    },
+    "styleset": {
+      "*": "<integer>+"
+    }
+  }
 }

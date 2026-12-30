@@ -52,7 +52,7 @@ a{q:-1.2e+2px +.5% 0e4 1e+ 2.}
 A descriptor retokenizes literal Unicode ranges throughout its value
 :language(css)
 ==================
-@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, U+????, var(--r, [U+1F600]); x:U+26 }
+@font-face { UnIcOdE-r\61nge: U+26, u+4??, U+00A0-00FF, U+????, env(--r, [U+1F600]); x:U+26 }
 
 ---
 
@@ -121,14 +121,17 @@ A comment cut off by a retokenized value stays in the block before the next comm
           (unicode_range
             prefix: (unicode_range_prefix)
             value: (hex_digits))
-          (url
-            (url_start
-              name: (identifier
-                (identifier_content)))
-            (url_content)
-            issue: (syntax_issue
-              (invalid_syntax
-                (invalid_url_character))))))
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_value_component
+                (url
+                  (url_start
+                    name: (identifier
+                      (identifier_content)))
+                  (url_content)
+                  issue: (syntax_issue
+                    (invalid_syntax
+                      (invalid_url_character)))))))))
       (comment
         (comment_content)
         issue: (syntax_issue

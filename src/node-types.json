@@ -220,7 +220,7 @@
         ]
       },
       "keyword": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -230,7 +230,7 @@
         ]
       },
       "layer": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -244,7 +244,7 @@
         ]
       },
       "media": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -276,7 +276,7 @@
         ]
       },
       "prefix": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -286,7 +286,7 @@
         ]
       },
       "returns": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -300,7 +300,7 @@
         ]
       },
       "signature": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -310,7 +310,7 @@
         ]
       },
       "source": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -338,7 +338,7 @@
         ]
       },
       "supports": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -348,7 +348,7 @@
         ]
       },
       "uri": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -366,7 +366,7 @@
         ]
       },
       "value": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -605,19 +605,11 @@
       "required": false,
       "types": [
         {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
           "type": "dimension",
           "named": true
         },
         {
           "type": "function",
-          "named": true
-        },
-        {
-          "type": "hash",
           "named": true
         },
         {
@@ -902,28 +894,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
-          "type": "hash",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -1077,10 +1047,6 @@
       "types": [
         {
           "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "calc_sum",
           "named": true
         },
         {
@@ -1259,7 +1225,18 @@
   {
     "type": "family_name",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
@@ -1324,10 +1301,6 @@
           {
             "type": "<!--",
             "named": false
-          },
-          {
-            "type": "an_plus_b",
-            "named": true
           },
           {
             "type": "at_keyword",
@@ -1438,16 +1411,6 @@
         ]
       },
       "feature": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "group": {
         "multiple": false,
         "required": false,
         "types": [
@@ -1956,7 +1919,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -1979,7 +1942,15 @@
       "required": true,
       "types": [
         {
+          "type": "disallowed_declaration",
+          "named": true
+        },
+        {
           "type": "disallowed_pseudo_element",
+          "named": true
+        },
+        {
+          "type": "disallowed_rule",
           "named": true
         },
         {
@@ -2000,6 +1971,14 @@
         },
         {
           "type": "invalid_id_hash",
+          "named": true
+        },
+        {
+          "type": "invalid_keyframe_selector",
+          "named": true
+        },
+        {
+          "type": "invalid_prelude_component",
           "named": true
         },
         {
@@ -2116,6 +2095,10 @@
         },
         {
           "type": "missing_variable_reference",
+          "named": true
+        },
+        {
+          "type": "unexpected_rule_prelude",
           "named": true
         }
       ]
@@ -2351,11 +2334,26 @@
   {
     "type": "invalid_keyframe_selector",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "at_keyword",
+          "named": true
+        },
         {
           "type": "delimiter",
           "named": true
@@ -2428,7 +2426,7 @@
         ]
       },
       "operator": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -2496,6 +2494,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "unicode_range",
           "named": true
         },
         {
@@ -2616,7 +2618,7 @@
     "named": true,
     "fields": {
       "issue": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -2656,6 +2658,10 @@
         },
         {
           "type": "id_selector",
+          "named": true
+        },
+        {
+          "type": "identifier",
           "named": true
         },
         {
@@ -2932,10 +2938,6 @@
           "named": true
         },
         {
-          "type": "calc_sum",
-          "named": true
-        },
-        {
           "type": "delimiter",
           "named": true
         },
@@ -2965,6 +2967,10 @@
         },
         {
           "type": "percentage",
+          "named": true
+        },
+        {
+          "type": "ratio",
           "named": true
         },
         {
@@ -3065,7 +3071,7 @@
     "named": true,
     "fields": {
       "issue": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -3125,18 +3131,6 @@
       "multiple": true,
       "required": false,
       "types": [
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
-          "type": "hash",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
         {
           "type": "keyframe_selector",
           "named": true
@@ -3198,28 +3192,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
-          "type": "hash",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -3349,7 +3321,7 @@
     "named": true,
     "fields": {
       "condition": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -3379,7 +3351,7 @@
         ]
       },
       "operator": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -3398,28 +3370,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
-          "type": "hash",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -3456,13 +3406,40 @@
   {
     "type": "missing_identifier",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "delimiter",
+          "named": true
+        },
+        {
+          "type": "dimension",
+          "named": true
+        },
+        {
+          "type": "hash",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "number",
           "named": true
         }
       ]
@@ -3664,6 +3641,10 @@
             "named": true
           },
           {
+            "type": "number",
+            "named": true
+          },
+          {
             "type": "relative_selector_list",
             "named": true
           },
@@ -3705,6 +3686,10 @@
         "multiple": false,
         "required": false,
         "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
           {
             "type": "selector_list",
             "named": true
@@ -3770,6 +3755,10 @@
             "named": false
           },
           {
+            "type": "an_plus_b",
+            "named": true
+          },
+          {
             "type": "class_selector",
             "named": true
           },
@@ -3813,23 +3802,11 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
           "type": "function",
-          "named": true
-        },
-        {
-          "type": "hash",
           "named": true
         }
       ]
@@ -3950,6 +3927,10 @@
         "required": true,
         "types": [
           {
+            "type": "function",
+            "named": true
+          },
+          {
             "type": "number",
             "named": true
           }
@@ -3959,6 +3940,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "function",
+            "named": true
+          },
           {
             "type": "number",
             "named": true
@@ -3984,7 +3969,7 @@
     },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "combinator",
@@ -4198,6 +4183,16 @@
           {
             "type": "identifier",
             "named": true
+          }
+        ]
+      },
+      "operator": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "/",
+            "named": false
           }
         ]
       },
@@ -4428,6 +4423,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "string_content",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "style_feature",
@@ -4664,6 +4664,16 @@
     "type": "syntax_component",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "keyword": {
         "multiple": false,
         "required": false,
@@ -4748,23 +4758,7 @@
       "required": false,
       "types": [
         {
-          "type": "at_keyword",
-          "named": true
-        },
-        {
-          "type": "dimension",
-          "named": true
-        },
-        {
           "type": "escape",
-          "named": true
-        },
-        {
-          "type": "hash",
-          "named": true
-        },
-        {
-          "type": "identifier",
           "named": true
         },
         {
@@ -5367,10 +5361,6 @@
   },
   {
     "type": "number_sign",
-    "named": true
-  },
-  {
-    "type": "string_content",
     "named": true
   },
   {
