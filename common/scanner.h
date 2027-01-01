@@ -1367,7 +1367,8 @@ static inline bool calculation_word(const char *words, const Name *name) {
   if (!words) return false;
   if (*words == '*') return true;
   while (*words) {
-    size_t length = strcspn(words, " ");
+    size_t length = 0;
+    while (words[length] && words[length] != ' ') length++;
     if (length == name->length && !strncmp(words, name->keyword, length))
       return true;
     words += length + (words[length] == ' ');
