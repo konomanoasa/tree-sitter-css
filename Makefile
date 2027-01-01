@@ -1,5 +1,5 @@
 NAME := tree-sitter-css
-VERSION := 0.8.0
+VERSION := 0.8.1
 DESCRIPTION := Tree-sitter grammars for CSS.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-css
 
